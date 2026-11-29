@@ -48,6 +48,7 @@ class RegistroAlteracao(models.Model):
         ("impedimento", "Impedimentos"),
         ("material", "Material"),
         ("cadastro", "Cadastros"),
+        ("acesso", "Acessos e delegações"),
         ("sistema", "Configuração e sistema"),
     ]
 
@@ -77,4 +78,9 @@ def registrar(usuario, texto, categoria="sistema"):
     categoria: escala, presenca, impedimento, material, cadastro ou sistema."""
     if usuario is not None and not getattr(usuario, "is_authenticated", False):
         usuario = None
+    deleg = getattr(usuario, "_via_delegacao", None)
+    if deleg is not None:
+        from acessos.models import nome_usuario
+
+        texto = f"{texto} · por delegação de {nome_usuario(deleg.delegante)}"
     return RegistroAlteracao.objects.create(usuario=usuario, texto=texto[:500], categoria=categoria)

@@ -11,6 +11,7 @@ from materiais.models import Cautela
 from monitores.models import Monitor, Presenca
 
 from .models import Configuracao, RegistroAlteracao
+from .permissoes import exige_tela
 from .utils import contexto_data, data_da_tela, hoje
 
 
@@ -24,6 +25,7 @@ def montar_escala_do_dia(data):
 
 
 @login_required
+@exige_tela("painel")
 def painel(request):
     data = data_da_tela(request)
     ctx = contexto_data(data)
@@ -67,6 +69,11 @@ def painel(request):
     for c in Cautela.objects.filter(devolucao__isnull=True, retirada__date__lte=limite).select_related("item__tipo", "aluno"):
         alertas.append({"tipo": "material", "cautela": c})
 
+    from acessos.models import Delegacao
+
+    for d in Delegacao.objects.ativas().select_related("usuario__acesso__aluno", "delegante__acesso__monitor"):
+        alertas.append({"tipo": "delegacao", "delegacao": d})
+
     indisponiveis = Aluno.objects.filter(ativo=True, impedimentos__in=Impedimento.objects.em(data)).distinct()
     cautelas_abertas = Cautela.objects.filter(devolucao__isnull=True)
 
@@ -92,6 +99,7 @@ def painel(request):
 
 
 @login_required
+@exige_tela("registro")
 def registro(request):
     """Registro de alterações com filtros por período, tipo, usuário e texto."""
     from django.contrib.auth.models import User
@@ -131,6 +139,7 @@ def registro(request):
 
 
 @login_required
+@exige_tela("relatorio")
 def relatorio(request):
     """Resumo de um período para o comando: monitores, alunos, impedimentos e material."""
     from monitores.models import frequencia

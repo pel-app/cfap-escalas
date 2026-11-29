@@ -42,16 +42,42 @@ Para rodar os testes automáticos: `python manage.py test`
 
 ---
 
-## Perfis de acesso
+## Acesso ao sistema
 
-| Perfil | Pode |
-|---|---|
-| **Comando** | Ver tudo: painel, escala, monitores, alunos, material, relatório, registro e ficha de cada aluno. **Não altera nada.** |
-| **Administrador** | Tudo, inclusive gerar escala, Cadastros e criar usuários. Não consegue se tornar superusuário. |
-| **Monitor** | Marcar presença, registrar impedimentos, ajustar e substituir na escala, registrar cautela. |
-| **Reserva de material** | Registrar cautela e devolução. |
+**Cada pessoa tem o próprio usuário.** Nunca compartilhe senha: tudo o que é feito com um usuário fica registrado em nome dele.
 
-O perfil é escolhido em Cadastros > Usuários > Grupos. As regras ficam em `core/permissoes.py`.
+| Perfil | Quem | Pode |
+|---|---|---|
+| **Comando** | Capitão e oficiais | Ver tudo. **Não altera nada.** |
+| **Administrador** | Cabo designado e um substituto | Tudo: cadastros, usuários, gerar escala, configurações. Não consegue se tornar superusuário. |
+| **Monitor** | Monitores das grades A e B | Presença, impedimentos, ajustes e substituições na escala, cautela. **Pode delegar tarefas a alunos.** |
+| **Reserva de material** | Responsável pela reserva | Cautela e devolução. |
+| **Aluno** | Alunos | Só vê a própria ficha. Só faz algo se receber uma **delegação**. |
+
+### Delegação (monitor → aluno)
+
+Na tela **Acessos**, o monitor escolhe:
+- o aluno (os escalados do dia aparecem primeiro);
+- o motivo (por exemplo, "Aluno de Dia");
+- as tarefas;
+- até quando a delegação vale (padrão: 08h do dia seguinte, máximo de 72 horas).
+
+- Só podem ser delegados o registro de material, o de impedimentos e os ajustes na escala. **Nunca** podem ser delegados: gerar escala, presença dos monitores, cadastros e configurações.
+- Ninguém delega o que não pode fazer.
+- A delegação termina sozinha no horário marcado. Antes disso, quem delegou ou o administrador pode revogá-la.
+- O que o aluno fizer aparece no Registro como "… por delegação de Cb PM Fulano".
+- O Comando vê as delegações ativas no Painel e na tela Acessos.
+
+### Como criar os acessos (administrador)
+
+1. Em **Cadastros › Alunos** (ou **Monitores**), selecione as pessoas e use a ação **"Criar acesso ao sistema"**.
+2. O sistema cria os usuários com senha provisória: `al101` para o aluno nº 101, e a matrícula para os monitores.
+3. Entregue as senhas pessoalmente. No primeiro acesso a pessoa **é obrigada a trocar a senha**.
+4. Para o Comando, a Reserva e outro Administrador: em **Cadastros › Usuários**, crie o usuário e escolha o perfil em "Grupos".
+5. Se alguém esquecer a senha: **Cadastros › Usuários** → selecione a pessoa → **"Gerar senha provisória"**.
+6. Se alguém sair do CFAP: desmarque **"Ativo"** no usuário. Não exclua, para não perder o histórico.
+
+A sessão expira em 12 horas ou quando o navegador é fechado. As regras ficam em `core/permissoes.py`.
 
 ## O que o comando acompanha
 

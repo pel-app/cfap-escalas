@@ -1,6 +1,9 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group, User
+
+from acessos.models import Acesso
+from acessos.servicos import nova_senha_provisoria
 
 from .admin_base import AdminRegistrado
 from .models import Configuracao, RegistroAlteracao, registrar
@@ -39,10 +42,33 @@ class RegistroAlteracaoAdmin(admin.ModelAdmin):
 admin.site.unregister(User)
 
 
+class AcessoInline(admin.StackedInline):
+    model = Acesso
+    can_delete = False
+    extra = 0
+    max_num = 1
+    verbose_name = "vínculo com o cadastro"
+    autocomplete_fields = []
+    fields = ["monitor", "aluno", "deve_trocar_senha"]
+
+
+@admin.action(description="Gerar senha provisória (troca obrigatória no próximo acesso)")
+def acao_nova_senha(modeladmin, request, queryset):
+    linhas = []
+    for u in queryset:
+        if u.is_superuser and not request.user.is_superuser:
+            continue
+        linhas.append(f"{u.username}: {nova_senha_provisoria(u, request.user)}")
+    if linhas:
+        messages.success(request, "Senhas provisórias — entregue pessoalmente: " + " | ".join(linhas))
+
+
 @admin.register(User)
 class UsuarioAdmin(UserAdmin):
-    list_display = ["username", "first_name", "last_name", "perfis", "is_active", "last_login"]
+    list_display = ["username", "first_name", "perfis", "is_active", "last_login"]
     list_filter = ["groups", "is_active"]
+    inlines = [AcessoInline]
+    actions = [acao_nova_senha]
 
     @admin.display(description="perfil")
     def perfis(self, obj):

@@ -114,19 +114,36 @@ class Command(BaseCommand):
 
         from core.permissoes import ADMINISTRADOR, COMANDO, MONITOR, RESERVA
 
-        for login, nome, perfil, staff in [
-            ("capitao", "Capitão (demonstração)", COMANDO, False),
-            ("cabo", "Cabo administrador (demonstração)", ADMINISTRADOR, True),
-            ("monitor", "Monitor (demonstração)", MONITOR, False),
-            ("reserva", "Reserva de material (demonstração)", RESERVA, False),
+        from acessos.models import Acesso, Delegacao
+        from core.permissoes import ALUNO
+
+        User.objects.filter(acesso__aluno__isnull=False).delete()
+        Delegacao.objects.all().delete()
+        usuarios = {}
+        de_hoje = {s.funcao.nome: s.aluno for s in Servico.objects.filter(data=hoje, vaga=1).select_related("funcao", "aluno")}
+        for login, nome, perfil, staff, monitor, aluno in [
+            ("capitao", "Capitão (demonstração)", COMANDO, False, None, None),
+            ("cabo", "Cabo administrador (demonstração)", ADMINISTRADOR, True, None, None),
+            ("monitor", "", MONITOR, False, de_servico[1], None),
+            ("reserva", "Reserva de material (demonstração)", RESERVA, False, None, None),
+            ("aluno", "", ALUNO, False, None, de_hoje.get("Aluno de Dia")),
+            ("aluno2", "", ALUNO, False, None, alunos["Ronaldo"]),
         ]:
             u, _ = User.objects.get_or_create(username=login)
-            u.first_name, u.is_staff, u.is_superuser = nome, staff, False
+            u.first_name, u.is_staff, u.is_superuser = nome or str(monitor or aluno), staff, False
             u.set_password(SENHA_DEMO)
             u.save()
             u.groups.set([Group.objects.get(name=perfil)])
+            Acesso.objects.update_or_create(usuario=u, defaults={"monitor": monitor, "aluno": aluno, "deve_trocar_senha": False})
+            usuarios[login] = u
+
+        # o monitor delegou ao Aluno de Dia de hoje o registro de material e de atestados
+        Delegacao.objects.create(
+            delegante=usuarios["monitor"], usuario=usuarios["aluno"], acoes=["material", "impedimento"],
+            funcao="Aluno de Dia", inicio=timezone.now(), fim=momento(hoje + timedelta(days=1), 8, 0),
+        )
 
         registrar(None, "Dados de exemplo carregados")
         self.stdout.write(self.style.SUCCESS("Dados de exemplo carregados (nomes e registros fictícios)."))
-        self.stdout.write(f"Usuários de demonstração: capitao, cabo, monitor, reserva · senha: {SENHA_DEMO}")
+        self.stdout.write(f"Usuários de demonstração: capitao, cabo, monitor, reserva, aluno (Aluno de Dia, com delegação), aluno2 · senha: {SENHA_DEMO}")
         self.stdout.write(self.style.WARNING("Nunca use este comando no sistema real: ele apaga os dados."))

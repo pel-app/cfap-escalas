@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 
 from alunos.models import Aluno
 from core.models import Configuracao, registrar
-from core.permissoes import exige
+from core.permissoes import exige, exige_tela
 from core.utils import hoje
 from monitores.models import Monitor, grade_do_dia
 
@@ -17,6 +17,7 @@ from .models import Cautela, Item, TipoMaterial
 
 
 @login_required
+@exige_tela("material")
 def tela(request):
     cfg = Configuracao.atual()
     grade = grade_do_dia(hoje())

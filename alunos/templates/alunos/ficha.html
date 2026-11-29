@@ -2,7 +2,7 @@
 {% block titulo %}{{ aluno }} · Escalas CFAP{% endblock %}
 {% block conteudo %}
 <div class="pagehead">
-  <div><p class="hint" style="margin:0 0 4px"><a href="{% url 'alunos' %}">Alunos</a> › Ficha</p>
+  <div>{% if not so_aluno %}<p class="hint" style="margin:0 0 4px"><a href="{% url 'alunos' %}">Alunos</a> › Ficha</p>{% endif %}
   <h1>Al {{ aluno.numero }} {{ aluno.nome_guerra }}</h1>
   <p class="muted" style="margin:4px 0 0">{{ aluno.nome_completo|default:"" }}{% if aluno.nome_completo and aluno.pelotao %} · {% endif %}{{ aluno.pelotao }}{% if not aluno.ativo %} · <span class="pill crit">Desligado</span>{% endif %}</p></div>
   {% if user.is_staff %}<a class="btn ghost sm" href="{% url 'admin:alunos_aluno_change' aluno.pk %}">Editar cadastro</a>{% endif %}

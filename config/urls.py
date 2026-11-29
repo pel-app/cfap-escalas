@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
+from acessos import views as acessos
 from alunos import views as alunos
 from core import views as core
 from escalas import views as escalas
@@ -18,6 +19,12 @@ urlpatterns = [
     # Login
     path("entrar/", auth_views.LoginView.as_view(), name="login"),
     path("sair/", auth_views.LogoutView.as_view(), name="logout"),
+    path("senha/", acessos.TrocarSenhaView.as_view(), name="trocar_senha"),
+
+    # Acessos e delegações
+    path("acessos/", acessos.tela, name="acessos"),
+    path("acessos/delegar/", acessos.delegar, name="delegar"),
+    path("acessos/revogar/<int:delegacao_id>/", acessos.revogar, name="revogar"),
 
     # Painel do dia
     path("", core.painel, name="painel"),
@@ -41,6 +48,7 @@ urlpatterns = [
     # Alunos e impedimentos
     path("alunos/", alunos.tela, name="alunos"),
     path("alunos/<int:aluno_id>/", alunos.ficha, name="aluno_ficha"),
+    path("minha-ficha/", alunos.minha_ficha, name="minha_ficha"),
     path("alunos/impedimento/", alunos.registrar_impedimento, name="impedimento_registrar"),
     path("alunos/impedimento/<int:impedimento_id>/encerrar/", alunos.encerrar_impedimento, name="impedimento_encerrar"),
 

@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "alunos",      # alunos e impedimentos (dispensa médica, licença...)
     "escalas",     # funções e escala de serviço dos alunos
     "materiais",   # inventário e cautela de material
+    "acessos",     # vínculo usuário↔pessoa, delegações, troca de senha
 ]
 
 MIDDLEWARE = [
@@ -46,6 +47,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "acessos.middleware.TrocaDeSenhaObrigatoria",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -90,6 +92,10 @@ AUTH_PASSWORD_VALIDATORS = [
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "painel"
 LOGOUT_REDIRECT_URL = "login"
+
+# A sessão expira após 12 horas e ao fechar o navegador (computadores compartilhados).
+SESSION_COOKIE_AGE = 12 * 60 * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # --- Idioma e fuso ---------------------------------------------------------
 LANGUAGE_CODE = "pt-br"

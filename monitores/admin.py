@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from acessos.admin import acao_criar_acessos
 from core.admin_base import AdminRegistrado
 
 from .models import Monitor, Presenca
@@ -11,6 +12,7 @@ class MonitorAdmin(AdminRegistrado):
     list_filter = ["grade", "posto", "ativo"]
     list_editable = ["grade", "ativo"]
     search_fields = ["nome_guerra", "matricula"]
+    actions = [acao_criar_acessos]
 
 
 @admin.register(Presenca)

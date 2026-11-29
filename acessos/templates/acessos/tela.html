@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block titulo %}Acessos e delegações · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Acessos e delegações</h1>{% if pode.cadastros %}<a class="btn ghost sm" href="{% url 'admin:auth_user_changelist' %}">Gerenciar usuários</a>{% endif %}</div>
+<p class="hint">Um monitor pode passar a um aluno, por tempo limitado, uma tarefa que ele mesmo pode fazer. Por exemplo, o Aluno de Dia pode registrar atestados ou a cautela de material. A delegação termina sozinha no horário marcado e pode ser revogada antes. Tudo o que o aluno fizer aparece no registro como feito "por delegação de" quem delegou.</p>
+
+{% if pode.delegar %}
+<section class="panel"><h2>Delegar tarefa a um aluno</h2>
+  {% if opcoes %}
+  <form class="form" method="post" action="{% url 'delegar' %}" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">{% csrf_token %}
+    <div class="field"><label for="dl-aluno">Aluno</label>
+      <select id="dl-aluno" name="usuario" required><option value="">Selecione o aluno</option>
+        {% for o in opcoes %}<option value="{{ o.usuario.pk }}">{{ o.aluno }}{% if o.funcao_hoje %} — hoje: {{ o.funcao_hoje }}{% endif %}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="dl-funcao">Motivo / função</label><input id="dl-funcao" name="funcao" required maxlength="120" placeholder="Ex.: Aluno de Dia" autocomplete="off"></div>
+    <div class="field"><label for="dl-fim">Vale até</label><input type="datetime-local" id="dl-fim" name="fim" value="{{ fim_padrao }}" required></div>
+    <div class="field" style="grid-column:1/-1"><label>Tarefas permitidas</label>
+      <div class="checks">{% for valor, rotulo in delegaveis %}<label class="ck" style="font-family:inherit"><input type="checkbox" name="acoes" value="{{ valor }}">{{ rotulo }}</label>{% endfor %}</div></div>
+    <div><button class="btn" type="submit">Delegar</button></div>
+  </form>
+  <p class="hint">Limite de {{ max_horas }} horas por delegação. Só aparecem os alunos que já têm acesso ao sistema, com os escalados de hoje primeiro.</p>
+  {% else %}
+  <p class="muted" style="margin:0">Nenhum aluno tem acesso ao sistema ainda. O administrador cria os acessos em Cadastros › Alunos: selecione os alunos e use a ação "Criar acesso ao sistema".</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel"><div class="ph"><h2>Delegações ativas</h2><span class="muted">{{ ativas|length }}</span></div>
+  {% if ativas %}
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Aluno</th><th>Função</th><th>Pode</th><th>Delegado por</th><th>Até</th><th></th></tr></thead>
+    <tbody>
+    {% for d in ativas %}<tr>
+      <td>{{ d.usuario.acesso.aluno|default:d.usuario.username }}</td><td>{{ d.funcao }}</td>
+      <td>{% for a in d.acoes %}<span class="pill info" style="margin:1px">{% if a == "material" %}Material{% elif a == "impedimento" %}Impedimentos{% elif a == "escala_editar" %}Ajustar escala{% else %}{{ a }}{% endif %}</span> {% endfor %}</td>
+      <td>{{ d.delegante.acesso.monitor|default:d.delegante.get_full_name|default:d.delegante.username }}</td>
+      <td class="num">{{ d.fim|date:"d/m H:i" }}</td>
+      <td class="r">{% if d.delegante_id == user.pk or pode.cadastros %}<form method="post" action="{% url 'revogar' d.pk %}">{% csrf_token %}<button class="btn ghost sm danger" data-confirmar="Confirmar?">Revogar</button></form>{% endif %}</td>
+    </tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted" style="margin:0">Nenhuma delegação ativa.</p>{% endif %}
+</section>
+
+<section class="panel"><h2>Quem pode fazer o quê</h2>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Ação</th>{% for p in perfis_matriz %}<th style="text-align:center">{{ p }}</th>{% endfor %}<th style="text-align:center">Aluno (por delegação)</th></tr></thead>
+    <tbody>
+    {% for linha in matriz %}<tr><td>{{ linha.descricao }}</td>
+      {% for ok in linha.perfis %}<td style="text-align:center">{% if ok %}<span class="pill ok">Sim</span>{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
+      <td style="text-align:center">{% if linha.delegavel %}<span class="pill warn">Se delegado</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+    {% endfor %}
+    <tr><td>Consultar painel, escala, relatório e registro</td>{% for p in perfis_matriz %}<td style="text-align:center"><span class="pill ok">Sim</span></td>{% endfor %}<td style="text-align:center"><span class="muted">Só a própria ficha</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="hint">O perfil Comando consulta tudo e não altera nada. As regras ficam no arquivo <code>core/permissoes.py</code>.</p>
+</section>
+
+<section class="panel"><div class="ph"><h2>Usuários ativos</h2><span class="muted">{{ usuarios|length }}</span></div>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Usuário</th><th>Pessoa</th><th>Perfil</th><th>Último acesso</th><th></th></tr></thead>
+    <tbody>
+    {% for x in usuarios %}<tr><td class="num">{{ x.u.username }}</td><td>{{ x.nome }}</td><td>{{ x.perfis }}</td><td class="num">{{ x.u.last_login|date:"d/m H:i"|default:"nunca entrou" }}</td>
+      <td>{% if x.trocar_senha %}<span class="pill warn">Senha provisória</span>{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+{% if historico %}
+<section class="panel"><h2>Delegações encerradas</h2>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Aluno</th><th>Função</th><th>Delegado por</th><th>Período</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for d in historico %}<tr><td>{{ d.usuario.acesso.aluno|default:d.usuario.username }}</td><td>{{ d.funcao }}</td><td>{{ d.delegante.acesso.monitor|default:d.delegante.username }}</td>
+      <td class="num">{{ d.inicio|date:"d/m H:i" }} → {{ d.fim|date:"d/m H:i" }}</td>
+      <td>{% if d.revogada_em %}<span class="pill crit">Revogada {{ d.revogada_em|date:"d/m H:i" }}</span>{% else %}<span class="pill mute">Encerrada</span>{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

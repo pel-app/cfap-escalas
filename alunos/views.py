@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core.models import registrar
-from core.permissoes import exige
+from core.permissoes import exige, exige_tela
 from core.utils import contexto_data, data_da_tela
 from escalas import regras
 from escalas.models import Servico
@@ -34,6 +34,7 @@ class ImpedimentoForm(forms.ModelForm):
 
 
 @login_required
+@exige_tela("alunos")
 def tela(request, form=None):
     data = data_da_tela(request)
     ctx = contexto_data(data)
@@ -110,13 +111,29 @@ def encerrar_impedimento(request, impedimento_id):
 
 
 @login_required
+def minha_ficha(request):
+    """Página inicial do aluno: a própria ficha e as delegações que recebeu."""
+    acesso = getattr(request.user, "acesso", None) if hasattr(request.user, "acesso") else None
+    if not acesso or not acesso.aluno_id:
+        messages.info(request, "Seu usuário não está vinculado a um aluno.")
+        return redirect("painel")
+    return ficha(request, acesso.aluno_id)
+
+
+@login_required
 def ficha(request, aluno_id):
     """Tudo sobre um aluno em uma tela: para o comando conferir."""
     from core.models import RegistroAlteracao
     from core.utils import hoje
     from materiais.models import Cautela
 
+    from core.permissoes import e_so_aluno
+
     aluno = get_object_or_404(Aluno, pk=aluno_id)
+    if e_so_aluno(request.user):
+        proprio = getattr(getattr(request.user, "acesso", None), "aluno_id", None)
+        if proprio != aluno.pk:
+            return redirect("minha_ficha")
     dia = hoje()
     p = regras.Planejador(dia)
     servicos = Servico.objects.filter(aluno=aluno).select_related("funcao").order_by("-data")
@@ -137,5 +154,5 @@ def ficha(request, aluno_id):
         "material_atual": [c for c in cautelas if c.devolucao is None],
         "historico_material": cautelas[:40],
         "registros": RegistroAlteracao.objects.filter(texto__contains=str(aluno)).select_related("usuario")[:30],
-        "aba": "alunos",
+        "aba": "minha" if e_so_aluno(request.user) else "alunos",
     })

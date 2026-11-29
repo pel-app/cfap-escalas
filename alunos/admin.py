@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from core.admin_base import AdminRegistrado
+from acessos.admin import acao_criar_acessos
 from core.models import registrar
 
 from .models import Aluno, Impedimento
@@ -18,6 +19,7 @@ class AlunoAdmin(AdminRegistrado):
     list_filter = ["pelotao", "ativo"]
     search_fields = ["numero", "nome_guerra", "nome_completo"]
     inlines = [ImpedimentoInline]
+    actions = [acao_criar_acessos]
 
     def save_formset(self, request, form, formset, change):
         super().save_formset(request, form, formset, change)

@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand
 from core.permissoes import ADMINISTRADOR, PERFIS
 
 # Apps cujos cadastros o Administrador pode gerenciar em "Cadastros"
-APPS_CADASTRO = ["alunos", "monitores", "escalas", "materiais"]
+APPS_CADASTRO = ["alunos", "monitores", "escalas", "materiais", "acessos"]
 
 
 class Command(BaseCommand):

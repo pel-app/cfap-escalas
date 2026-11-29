@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core.models import Configuracao, registrar
-from core.permissoes import exige
+from core.permissoes import exige, exige_tela
 from core.utils import contexto_data, data_da_tela, hoje, ler_data
 
 from .models import Monitor, Presenca, grade_do_dia
@@ -18,6 +18,7 @@ MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
 
 
 @login_required
+@exige_tela("monitores")
 def tela(request):
     data = data_da_tela(request)
     ctx = contexto_data(data)

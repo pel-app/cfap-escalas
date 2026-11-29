@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 
 from alunos.models import Aluno
 from core.models import Configuracao, registrar
-from core.permissoes import exige
+from core.permissoes import exige, exige_tela
 from core.utils import DIAS_SEMANA, contexto_data, data_da_tela
 from monitores.models import grade_do_dia
 
@@ -21,6 +21,7 @@ def voltar(data):
 
 
 @login_required
+@exige_tela("escala")
 def tela(request):
     data = data_da_tela(request)
     ctx = contexto_data(data)
