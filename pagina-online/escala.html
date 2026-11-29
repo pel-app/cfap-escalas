@@ -514,16 +514,115 @@ ADJUNTO AO OF. DE DIA: ${e.adjunto||"________________"}`,{cs:5, fill:CINZA, size
   doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: cfg.escalante || "CFAP"});
   return doc.output("blob");
 }
-async function baixarPDF(data){
-  const e = S.escalas[data]; if (!e) return;
-  if (!window.jspdf){ flash("Não foi possível carregar o gerador de PDF. Recarregue a página.", "crit"); render(); return; }
-  const blob = montarPDF(e, 0.84);  // mesma escala de letras e linhas do documento original
-  if (!downloads){ flash("Este visualizador não permite salvar arquivos. Abra a página no navegador (claude.ai) para baixar o PDF.", "warn"); render(); return; }
-  try { await downloads.save({filename: nomeArquivo(data), data: blob}); flash(`PDF salvo: ${nomeArquivo(data)}. Agora é só enviar no grupo.`); }
-  catch(err){ if (err && err.code !== "declined") flash("O PDF não foi salvo ("+(err && err.code || "erro")+"). Tente de novo.", "warn"); }
-  render();
+/* ===================== download do PDF =====================
+   Funciona para qualquer pessoa com o link, em computador, Android e iPhone:
+   1) recurso de salvar arquivo do claude.ai (pede confirmação ao usuário);
+   2) se ele não existir nesta tela ou recusar (ex.: app do Android), download direto do navegador;
+   3) se nada disso iniciar, a página mostra o PDF pronto com "Abrir/baixar", "Compartilhar"
+      e a imagem da escala para salvar com toque longo. O PDF sai sempre da escala exibida. */
+const LIBS_PDF = {
+  jspdf: ["https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
+          "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
+          "https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"],
+  autotable: ["https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js",
+              "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js",
+              "https://unpkg.com/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"]
+};
+function carregarScript(urls){
+  return new Promise((ok, falha)=>{
+    let i = 0;
+    const tentar = ()=>{
+      if (i >= urls.length) return falha(new Error("não foi possível baixar o gerador de PDF (verifique a internet ou a VPN)"));
+      const sc = document.createElement("script"); sc.src = urls[i++]; sc.async = true;
+      sc.onload = ()=>ok(); sc.onerror = ()=>{ sc.remove(); tentar(); };
+      document.head.appendChild(sc);
+    };
+    tentar();
+  });
 }
-
+async function garantirGeradorPDF(){
+  if (!(window.jspdf && window.jspdf.jsPDF)) await carregarScript(LIBS_PDF.jspdf);
+  if (typeof new window.jspdf.jsPDF().autoTable !== "function") await carregarScript(LIBS_PDF.autotable);
+  if (typeof new window.jspdf.jsPDF().autoTable !== "function") throw new Error("o complemento de tabelas do PDF não carregou");
+}
+function baixarDireto(url, nome){
+  try { const a = document.createElement("a"); a.href = url; a.download = nome; a.rel = "noopener"; a.style.display = "none";
+        document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(), 1000); return true; }
+  catch(_){ return false; }
+}
+async function baixarPDF(data){
+  const e = S.escalas[data];
+  if (!e){ flash(`Ainda não há escala gerada para ${fmt(data)}. Quem administra a escala precisa gerá-la primeiro.`, "warn"); render(); return; }
+  const nome = nomeArquivo(data);
+  let blob;
+  try {
+    await garantirGeradorPDF();
+    blob = montarPDF(e, 0.84);  // gera a partir da escala exibida, com as mudanças feitas na tela
+    if (!blob || !blob.size) throw new Error("o arquivo saiu vazio");
+  } catch(err){
+    console.error("Falha ao gerar o PDF:", err);
+    flash(`Não foi possível gerar o PDF: ${err && err.message ? err.message : "erro desconhecido"}. Recarregue a página e tente de novo.`, "crit");
+    render(); return;
+  }
+  if (ui.pdf && ui.pdf.url) URL.revokeObjectURL(ui.pdf.url);
+  ui.pdf = {data, nome, blob, url: URL.createObjectURL(blob), salvo:false, previa:null};
+  // 1) recurso do claude.ai
+  if (downloads){
+    try {
+      const r = await downloads.save({filename: nome, data: blob});
+      ui.pdf.salvo = true;
+      flash(r && r.status === "delivered" ? `PDF enviado: ${nome}.` : `PDF salvo: ${nome}. Agora é só enviar no grupo.`);
+      render(); return;
+    } catch(err){
+      const c = err && err.code;
+      if (c === "declined"){ URL.revokeObjectURL(ui.pdf.url); ui.pdf = null; flash("Download cancelado. Toque em “Baixar PDF” de novo quando quiser.", "warn"); render(); return; }
+      if (c === "rate_limited"){ flash("Já existe um pedido de download aberto. Confirme ou feche a janela e tente de novo.", "warn"); render(); return; }
+      console.warn("Recurso de salvar indisponível (" + c + "), usando o download do navegador.");
+    }
+  }
+  // 2) download direto do navegador  3) painel com o PDF pronto (abaixo, na tela)
+  baixarDireto(ui.pdf.url, nome);
+  flash(`PDF gerado: ${nome}. Se o download não começar, use as opções do quadro “PDF pronto” logo abaixo.`, "info");
+  render();
+  mostrarPreviaPDF();
+}
+async function compartilharPDF(){
+  const p = ui.pdf; if (!p) return;
+  try {
+    const arq = new File([p.blob], p.nome, {type:"application/pdf"});
+    if (navigator.canShare && navigator.canShare({files:[arq]})){ await navigator.share({files:[arq], title:p.nome}); return; }
+    flash("Este aparelho não permite compartilhar daqui. Use “Abrir / baixar o PDF” ou salve a imagem da escala.", "warn"); render();
+  } catch(err){ if (!err || err.name !== "AbortError"){ flash("Não foi possível compartilhar daqui. Use “Abrir / baixar o PDF”.", "warn"); render(); } }
+}
+// mostra a escala do PDF como imagem (toque longo para salvar no celular), usando o leitor de PDF
+async function mostrarPreviaPDF(){
+  const p = ui.pdf; if (!p) return;
+  try {
+    if (!p.previa){
+      if (!window.pdfjsLib) throw new Error("leitor de PDF indisponível");
+      const pdf = await window.pdfjsLib.getDocument({data: new Uint8Array(await p.blob.arrayBuffer())}).promise;
+      const pg = await pdf.getPage(1), vp = pg.getViewport({scale: 2});
+      const cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+      await pg.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+      p.previa = cv.toDataURL("image/png");
+    }
+    const box = document.getElementById("pdf-previa");
+    if (box){ box.innerHTML = ""; const img = new Image(); img.src = p.previa; img.alt = "Escala em imagem: " + p.nome; img.style.cssText = "width:100%;max-width:820px;border:1px solid var(--line);background:#fff"; box.appendChild(img); }
+  } catch(_){ const box = document.getElementById("pdf-previa"); if (box) box.textContent = "Não foi possível mostrar a imagem da escala neste aparelho."; }
+}
+function painelPDF(d){
+  const p = ui.pdf;
+  if (!p || p.data !== d || p.salvo) return "";
+  return `<section class="panel destaque" id="pdf-pronto"><div class="ph"><h2>PDF pronto</h2><span class="muted">${esc(p.nome)}</span></div>
+    <p class="hint">Se o download não começou sozinho, use uma destas opções. Todas usam o mesmo PDF da escala exibida.</p>
+    <div class="toolbar">
+      <a class="btn grande" href="${p.url}" download="${esc(p.nome)}" target="_blank" rel="noopener">Abrir / baixar o PDF</a>
+      ${navigator.share ? '<button class="btn grande ghost" data-act="pdf-compartilhar">Compartilhar (WhatsApp…)</button>' : ""}
+      <button class="btn ghost" data-act="pdf-fechar">Fechar</button>
+    </div>
+    <p class="hint"><b>No celular:</b> se nenhum botão funcionar, toque e segure na imagem abaixo e escolha “Salvar imagem” ou “Compartilhar”. Também dá para abrir este link no navegador (Chrome, Safari) em vez do app: <span class="num">${esc(location.href.split("#")[0])}</span></p>
+    <div id="pdf-previa"><span class="muted">Preparando a imagem da escala…</span></div></section>`;
+}
 /* ===================== leitura de documentos (alunos) ===================== */
 const RX_PREFIXO = /\bAL\.?\s*SD\.?\s*PM\.?\s*(?:N[º°O]?\.?\s*)?(\d{3,5})\s*[-–—:]?\s*([A-ZÀ-ÖØ-Ý][A-ZÀ-ÖØ-Ý'’.\- ]*?)(?=\s*(?:\bAL\.?\s*SD|[\/|;,()\d]|\s{2,}|\n|$))/gi;
 const RX_LINHA = /^\s*(\d{3,5})\s*[-–—.;:,]?\s*([A-Za-zÀ-ÖØ-öø-ý][A-Za-zÀ-ÖØ-öø-ý'’.\- ]{1,60}?)\s*$/gm;
@@ -613,6 +712,7 @@ function vEscala(){
     return h + `<section class="panel destaque"><h2>Gerar a escala deste dia</h2>
       <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
         <div class="field"><label for="g-mod">Modelo</label><select id="g-mod">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===modeloPadrao(d)?" selected":""}>${esc(m.nome)}</option>`).join("")}</select></div>
+        ${podeEscrever ? "" : '<p class="hint" style="grid-column:1/-1"><b>Seu acesso é só de leitura.</b> A escala deste dia ainda não foi gerada por quem administra. Quando for gerada, o botão “Baixar PDF” aparece aqui para você.</p>'}
         <div class="toolbar"><button class="btn grande" data-act="gerar-pdf" ${podeEscrever?"":"disabled"}>Gerar e baixar PDF</button><button class="btn grande ghost" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar e conferir antes</button></div>
       </div>
       <p class="hint">O sistema segue a ordem dos números (601, 602, 603…), não repete Aluno de Dia nem Auxiliar até todos cumprirem, pula quem está impedido e promove o sobreaviso de ontem a titular. <b>Gerar e baixar PDF</b>: sai pronto para o WhatsApp. <b>Gerar e conferir antes</b>: você pode trocar alunos e mudar qualquer texto, horário ou local antes de baixar.</p></section>`;
@@ -628,6 +728,7 @@ function vEscala(){
     </div>
     <p class="hint">Modelo: <b>${esc(M.nome)}</b>. O PDF sai em uma página, no layout oficial, pronto para enviar no grupo ou assinar no gov.br.${bloq.length ? ` <b style="color:var(--crit)">Atenção: ${bloq.length} aluno(s) indisponível(is) — resolva abaixo antes de enviar.</b>` : ""}</p>
   </section>`;
+  h += painelPDF(d);
   if (probs.length) h += `<div style="display:flex;flex-direction:column;gap:8px">${probs.map(p=>`<div class="flash ${p.nivel==="bloqueio"?"crit":"warn"}"><b>${esc(rotuloVaga(p.v))}:</b> ${esc(p.v.n?nomeAl(p.v.n):"")} ${esc(p.motivo)}
       ${p.nivel==="bloqueio" && podeEscrever ? ` <button class="mini" data-act="subst" data-f="${p.v.f}" data-cia="${esc(p.v.cia||"")}" data-v="${p.v.v}" data-t="${p.v.t}">${p.v.t==="tit"&&FUNCOES[p.v.f].sob?"Substituir pelo sobreaviso":"Substituir"}</button>`:""}</div>`).join("")}</div>`;
   h += `<section class="panel"><h2>Oficial de Dia e Adjunto</h2><div class="form">
@@ -946,7 +1047,10 @@ document.addEventListener("click", async ev=>{
       flash(pb.length ? `Escala gerada, mas há ${pb.length} vaga(s) sem aluno disponível. Confira abaixo.` : "Escala gerada. Confira e baixe o PDF para enviar no grupo.", pb.length?"warn":"");
     }
     else if (act==="pdf"){ await baixarPDF(ui.data); return; }
-    else if (act==="gerar-pdf"){ const e = gerarEscala(ui.data, ($("#g-mod")||{}).value); await salvarEscala(e);
+    else if (act==="pdf-compartilhar"){ await compartilharPDF(); return; }
+    else if (act==="pdf-fechar"){ ui.pdf = null; }
+    else if (act==="gerar-pdf"){ const e = gerarEscala(ui.data, ($("#g-mod")||{}).value);
+      try { await salvarEscala(e); } catch(_){ flash("A escala foi gerada, mas não foi salva (sem permissão de edição). O PDF sai mesmo assim.", "warn"); }
       const pb = problemas(e); if (pb.length) flash(`Escala gerada, mas ${pb.length} vaga(s) ficaram sem aluno disponível. Confira antes de enviar.`, "warn");
       await baixarPDF(ui.data); return; }
     else if (act==="escolher"){ ui.esc = {f:b.dataset.f, cia:b.dataset.cia, v:+b.dataset.v, t:b.dataset.t}; ui.busca2 = ""; render();
@@ -986,7 +1090,10 @@ document.addEventListener("click", async ev=>{
     else if (act==="rm-imp"){ S.imp = S.imp.filter(i=>i.id!==b.dataset.id); await salvarImp(); flash("Impedimento removido."); }
     else if (act==="apagar-alunos"){ S.alunos = []; await salvarAlunos(); flash("Todos os alunos foram apagados."); }
     else if (act==="apagar-escalas"){ const ids = Object.keys(S.escalas); S.escalas = {}; if (db) for (const d of ids) await db.collection("escalas").doc(d).delete(); flash("Todas as escalas foram apagadas."); }
-  } catch(err){ flash("Não foi possível salvar. Confira se você tem permissão para editar esta página e tente de novo.", "crit"); }
+  } catch(err){ console.error(err);
+    const perm = err && /not_granted|not_writer|permission|denied/i.test(String(err.code||err.message||""));
+    flash(perm ? "Seu acesso a esta página é só de leitura: você pode ver e baixar o PDF, mas não alterar a escala. Peça permissão de edição a quem compartilhou."
+               : `Algo deu errado: ${err && err.message ? err.message : "erro desconhecido"}. Recarregue a página e tente de novo.`, "crit"); }
   render();
 });
 let tCfg = null;
@@ -1035,7 +1142,7 @@ document.addEventListener("toggle", ev=>{ if (ev.target.id==="edit-doc") ui.edit
 
 /* datalist com os alunos (uma vez por renderização das telas que usam) */
 const _render = render;
-render = function(){ _render(); const dl = document.getElementById("lista-al") || (()=>{ const x = document.createElement("datalist"); x.id = "lista-al"; main.appendChild(x); return x; })();
+render = function(){ _render(); if (document.getElementById("pdf-previa") && ui.pdf && ui.pdf.previa) mostrarPreviaPDF(); const dl = document.getElementById("lista-al") || (()=>{ const x = document.createElement("datalist"); x.id = "lista-al"; main.appendChild(x); return x; })();
   if (dl.childElementCount !== S.ativos.length){ dl.innerHTML = ""; const frag = document.createDocumentFragment(); S.ativos.forEach(a=>{ const o = document.createElement("option"); o.value = a.n; o.label = a.g; frag.appendChild(o); }); dl.appendChild(frag); } };
 
 function editando(){ const a = document.activeElement; return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "file" && a.type !== "checkbox"; }
