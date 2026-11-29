@@ -10,7 +10,7 @@
       <input type="hidden" name="data" value="{{ data_iso }}">
       <input type="hidden" name="voltar_para" value="{{ voltar_para }}">
       {% for valor, rotulo in situacoes %}
-      <button class="segb {{ valor|classe_situacao }}" name="situacao" value="{{ valor }}" aria-pressed="{% if m.situacao == valor %}true{% else %}false{% endif %}">{{ rotulo }}</button>
+      <button class="segb {{ valor|classe_situacao }}" name="situacao" value="{{ valor }}" aria-pressed="{% if m.situacao == valor %}true{% else %}false{% endif %}"{% if not pode.presenca %} disabled{% endif %}>{{ rotulo }}</button>
       {% endfor %}
     </form>
   </li>

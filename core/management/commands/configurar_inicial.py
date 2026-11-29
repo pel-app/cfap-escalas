@@ -1,9 +1,10 @@
-"""Cria as funções da escala e os tipos de material padrão.
+"""Cria as funções da escala, os tipos de material padrão e os perfis de acesso.
 Não cria pessoas. Pode ser executado várias vezes sem duplicar nada.
 
     python manage.py configurar_inicial
 """
 
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from core.models import Configuracao
@@ -30,4 +31,5 @@ class Command(BaseCommand):
             Funcao.objects.get_or_create(nome=nome, defaults={"vagas": vagas, "ordem": ordem, "sobreaviso": sobreaviso})
         for nome in TIPOS_MATERIAL_PADRAO:
             TipoMaterial.objects.get_or_create(nome=nome)
+        call_command("criar_perfis", stdout=self.stdout)
         self.stdout.write(self.style.SUCCESS("Funções, tipos de material e configuração prontos."))

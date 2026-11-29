@@ -22,6 +22,7 @@ urlpatterns = [
     # Painel do dia
     path("", core.painel, name="painel"),
     path("registro/", core.registro, name="registro"),
+    path("relatorio/", core.relatorio, name="relatorio"),
 
     # Escala de alunos
     path("escala/", escalas.tela, name="escala"),
@@ -39,6 +40,7 @@ urlpatterns = [
 
     # Alunos e impedimentos
     path("alunos/", alunos.tela, name="alunos"),
+    path("alunos/<int:aluno_id>/", alunos.ficha, name="aluno_ficha"),
     path("alunos/impedimento/", alunos.registrar_impedimento, name="impedimento_registrar"),
     path("alunos/impedimento/<int:impedimento_id>/encerrar/", alunos.encerrar_impedimento, name="impedimento_encerrar"),
 

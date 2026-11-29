@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from alunos.models import Aluno
 from core.models import Configuracao, registrar
+from core.permissoes import exige
 from core.utils import DIAS_SEMANA, contexto_data, data_da_tela
 from monitores.models import grade_do_dia
 
@@ -86,6 +87,7 @@ def tela(request):
 
 @login_required
 @require_POST
+@exige("escala_gerar")
 def gerar(request):
     data = data_da_tela(request)
     regras.gerar_dia(data, request.user)
@@ -95,6 +97,7 @@ def gerar(request):
 
 @login_required
 @require_POST
+@exige("escala_gerar")
 def gerar_semana(request):
     data = data_da_tela(request)
     gerados = regras.gerar_periodo(data, 7, request.user)
@@ -107,6 +110,7 @@ def gerar_semana(request):
 
 @login_required
 @require_POST
+@exige("escala_gerar")
 def apagar(request):
     data = data_da_tela(request)
     regras.apagar_dia(data, request.user)
@@ -116,6 +120,7 @@ def apagar(request):
 
 @login_required
 @require_POST
+@exige("escala_editar")
 def definir_vaga(request):
     data = data_da_tela(request)
     funcao = get_object_or_404(Funcao, pk=request.POST.get("funcao"))
@@ -133,6 +138,7 @@ def definir_vaga(request):
 
 @login_required
 @require_POST
+@exige("escala_editar")
 def substituir(request, servico_id):
     servico = get_object_or_404(Servico.objects.select_related("funcao", "aluno"), pk=servico_id)
     ok, msg = regras.substituir(servico, request.user)
@@ -145,6 +151,7 @@ def substituir(request, servico_id):
 
 @login_required
 @require_POST
+@exige("configurar")
 def ajustar_folga(request):
     data = data_da_tela(request)
     try:

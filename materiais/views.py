@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from alunos.models import Aluno
 from core.models import Configuracao, registrar
+from core.permissoes import exige
 from core.utils import hoje
 from monitores.models import Monitor, grade_do_dia
 
@@ -61,6 +62,7 @@ def tela(request):
 
 @login_required
 @require_POST
+@exige("material")
 def cautelar(request):
     aluno = Aluno.objects.filter(pk=request.POST.get("aluno") or 0, ativo=True).first()
     ids = request.POST.getlist("itens")
@@ -87,19 +89,20 @@ def cautelar(request):
         return redirect("material")
 
     descricao = ", ".join(str(i) for i in itens)
-    registrar(request.user, f"Cautela: {aluno} retirou {descricao}")
+    registrar(request.user, f"Cautela: {aluno} retirou {descricao}", "material")
     messages.success(request, f"Cautela registrada: {aluno} retirou {descricao}.")
     return redirect("material")
 
 
 @login_required
 @require_POST
+@exige("material")
 def devolver(request, cautela_id):
     c = get_object_or_404(Cautela.objects.select_related("item__tipo", "aluno"), pk=cautela_id, devolucao__isnull=True)
     c.devolucao = timezone.now()
     c.recebido_por = Monitor.objects.filter(pk=request.POST.get("recebido_por") or 0).first()
     c.save()
-    registrar(request.user, f"Devolução: {c.aluno} devolveu {c.item}")
+    registrar(request.user, f"Devolução: {c.aluno} devolveu {c.item}", "material")
     messages.success(request, f"{c.item} devolvido por {c.aluno}.")
     destino = request.POST.get("voltar_para")
     if destino == "painel":

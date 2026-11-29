@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}{{ aluno }} · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead">
+  <div><p class="hint" style="margin:0 0 4px"><a href="{% url 'alunos' %}">Alunos</a> › Ficha</p>
+  <h1>Al {{ aluno.numero }} {{ aluno.nome_guerra }}</h1>
+  <p class="muted" style="margin:4px 0 0">{{ aluno.nome_completo|default:"" }}{% if aluno.nome_completo and aluno.pelotao %} · {% endif %}{{ aluno.pelotao }}{% if not aluno.ativo %} · <span class="pill crit">Desligado</span>{% endif %}</p></div>
+  {% if user.is_staff %}<a class="btn ghost sm" href="{% url 'admin:alunos_aluno_change' aluno.pk %}">Editar cadastro</a>{% endif %}
+</div>
+
+<section class="tiles">
+  <div class="tile {% if impedimento_hoje %}crit{% elif funcao_hoje %}info{% else %}ok{% endif %}"><span class="lbl">Situação hoje</span>
+    <span class="val" style="font-size:1.4rem">{% if impedimento_hoje %}{{ impedimento_hoje.get_tipo_display }}{% elif funcao_hoje %}{{ funcao_hoje.nome }}{% else %}Disponível{% endif %}</span>
+    <span class="sub">{% if impedimento_hoje %}até {{ impedimento_hoje.fim|date:"d/m" }}{% elif funcao_hoje %}de serviço hoje{% else %}apto para escala{% endif %}</span></div>
+  <div class="tile"><span class="lbl">Serviços tirados</span><span class="val">{{ total_servicos }}</span><span class="sub">+ {{ total_sobreavisos }} sobreaviso(s) · {{ carga|floatformat:"-1" }} nos últimos {{ janela }} dias</span></div>
+  <div class="tile"><span class="lbl">Próximo serviço</span><span class="val" style="font-size:1.4rem">{% if futuros %}{{ futuros.0.data|date:"d/m" }}{% else %}—{% endif %}</span><span class="sub">{% if futuros %}{{ futuros.0.funcao.nome }}{% else %}nenhum escalado{% endif %}</span></div>
+  <div class="tile {% if material_atual %}warn{% else %}ok{% endif %}"><span class="lbl">Material com o aluno</span><span class="val">{{ material_atual|length }}</span>
+    <span class="sub">{% for c in material_atual %}{{ c.item }}{% if not forloop.last %}, {% endif %}{% empty %}nada em cautela{% endfor %}</span></div>
+</section>
+
+<div class="cols2">
+  <section class="panel"><h2>Serviços</h2>
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th>Data</th><th>Função</th><th></th></tr></thead>
+      <tbody>
+      {% for s in futuros %}<tr><td class="num">{{ s.data|date:"d/m/Y" }}</td><td>{{ s.funcao.nome }}</td><td><span class="pill info">Escalado</span></td></tr>{% endfor %}
+      {% for s in passados %}<tr><td class="num">{{ s.data|date:"d/m/Y" }}</td><td>{{ s.funcao.nome }}</td><td><span class="pill mute">Cumprido</span></td></tr>{% endfor %}
+      {% if not futuros and not passados %}<tr><td colspan="3" class="muted">Nenhum serviço registrado.</td></tr>{% endif %}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="panel"><h2>Impedimentos</h2>
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th>Tipo</th><th>Período</th><th>Documento</th><th>Registrado por</th></tr></thead>
+      <tbody>
+      {% for i in impedimentos %}<tr><td>{{ i.get_tipo_display }}</td><td class="num">{{ i.inicio|date:"d/m/y" }} a {{ i.fim|date:"d/m/y" }}</td><td>{{ i.documento|default:"—" }}</td><td>{{ i.criado_por|default:"—" }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="muted">Nenhum impedimento registrado.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<section class="panel"><h2>Material</h2>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Item</th><th>Retirada</th><th>Entregue por</th><th>Devolução</th><th>Recebido por</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for c in historico_material %}<tr><td>{{ c.item }}</td><td class="num">{{ c.retirada|date:"d/m H:i" }}</td><td>{{ c.entregue_por|default:"—" }}</td>
+      <td class="num">{{ c.devolucao|date:"d/m H:i"|default:"—" }}</td><td>{{ c.recebido_por|default:"—" }}</td>
+      <td>{% if c.devolucao %}<span class="pill ok">Devolvido</span>{% else %}<span class="pill warn">Com o aluno</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Nenhuma cautela registrada.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="panel"><div class="ph"><h2>Alterações envolvendo o aluno</h2><a href="{% url 'registro' %}?q={{ aluno|urlencode }}">Ver no registro</a></div>
+  <ul class="loglist">
+    {% for r in registros %}<li><time>{{ r.momento|date:"d/m H:i" }}</time>{{ r.texto }}{% if r.usuario %} <span class="muted">· {{ r.usuario }}</span>{% endif %}</li>
+    {% empty %}<li class="muted">Sem registros.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

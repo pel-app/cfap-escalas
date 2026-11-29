@@ -42,6 +42,15 @@ class Configuracao(models.Model):
 class RegistroAlteracao(models.Model):
     """Trilha de auditoria: o que foi alterado, quando e por quem."""
 
+    CATEGORIAS = [
+        ("escala", "Escala de alunos"),
+        ("presenca", "Presença de monitores"),
+        ("impedimento", "Impedimentos"),
+        ("material", "Material"),
+        ("cadastro", "Cadastros"),
+        ("sistema", "Configuração e sistema"),
+    ]
+
     momento = models.DateTimeField("momento", auto_now_add=True, db_index=True)
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -51,6 +60,7 @@ class RegistroAlteracao(models.Model):
         blank=True,
     )
     texto = models.CharField("descrição", max_length=500)
+    categoria = models.CharField("tipo", max_length=12, choices=CATEGORIAS, default="sistema", db_index=True)
 
     class Meta:
         verbose_name = "registro de alteração"
@@ -61,9 +71,10 @@ class RegistroAlteracao(models.Model):
         return self.texto
 
 
-def registrar(usuario, texto):
+def registrar(usuario, texto, categoria="sistema"):
     """Grava uma linha no registro de alterações.
-    Use em toda ação que muda dados (escala, presença, cautela...)."""
+    Use em toda ação que muda dados (escala, presença, cautela...).
+    categoria: escala, presenca, impedimento, material, cadastro ou sistema."""
     if usuario is not None and not getattr(usuario, "is_authenticated", False):
         usuario = None
-    return RegistroAlteracao.objects.create(usuario=usuario, texto=texto[:500])
+    return RegistroAlteracao.objects.create(usuario=usuario, texto=texto[:500], categoria=categoria)

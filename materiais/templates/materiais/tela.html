@@ -11,6 +11,7 @@
   {% empty %}<p class="muted">Nenhum tipo de material cadastrado.</p>{% endfor %}
 </section>
 
+{% if pode.material %}
 <section class="panel"><h2>Registrar cautela</h2>
   <form class="form" method="post" action="{% url 'material_cautelar' %}" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">{% csrf_token %}
     <div class="field"><label for="ct-aluno">Aluno</label>
@@ -28,6 +29,7 @@
     <div><button class="btn" type="submit">Registrar cautela</button></div>
   </form>
 </section>
+{% endif %}
 
 <section class="panel"><div class="ph"><h2>Itens em cautela agora</h2><span class="muted">{{ abertas|length }} itens</span></div>
   {% if abertas %}
@@ -35,10 +37,10 @@
     <thead><tr><th>Item</th><th>Nº</th><th>Aluno</th><th>Retirada</th><th>Tempo</th><th>Entregue por</th><th></th></tr></thead>
     <tbody>
     {% for c in abertas %}
-      <tr><td>{{ c.item.tipo }}</td><td class="num">{{ c.item.numero }}</td><td>{{ c.aluno }}</td><td class="num">{{ c.retirada|date:"d/m H:i" }}</td>
+      <tr><td>{{ c.item.tipo }}</td><td class="num">{{ c.item.numero }}</td><td><a href="{% url 'aluno_ficha' c.aluno.pk %}">{{ c.aluno }}</a></td><td class="num">{{ c.retirada|date:"d/m H:i" }}</td>
         <td>{% if c.atrasada %}<span class="pill warn">{{ c.dias }} dias</span>{% elif c.dias == 1 %}<span class="pill mute">desde ontem</span>{% else %}<span class="pill ok">hoje</span>{% endif %}</td>
         <td>{{ c.entregue_por|default:"—" }}</td>
-        <td class="r"><form method="post" action="{% url 'material_devolver' c.pk %}">{% csrf_token %}<button class="btn ghost sm">Registrar devolução</button></form></td></tr>
+        <td class="r">{% if pode.material %}<form method="post" action="{% url 'material_devolver' c.pk %}">{% csrf_token %}<button class="btn ghost sm">Registrar devolução</button></form>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>

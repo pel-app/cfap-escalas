@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core.models import registrar
+from core.permissoes import exige
 from core.utils import contexto_data, data_da_tela
 from escalas import regras
 from escalas.models import Servico
@@ -73,6 +74,7 @@ def tela(request, form=None):
 
 @login_required
 @require_POST
+@exige("impedimento")
 def registrar_impedimento(request):
     form = ImpedimentoForm(request.POST)
     if not form.is_valid():
@@ -81,7 +83,7 @@ def registrar_impedimento(request):
     imp = form.save(commit=False)
     imp.criado_por = request.user
     imp.save()
-    registrar(request.user, f"Impedimento: {imp.aluno} · {imp.get_tipo_display()} de {imp.inicio:%d/%m} a {imp.fim:%d/%m}")
+    registrar(request.user, f"Impedimento: {imp.aluno} · {imp.get_tipo_display()} de {imp.inicio:%d/%m} a {imp.fim:%d/%m}", "impedimento")
 
     afetados = Servico.objects.filter(aluno=imp.aluno, data__range=(imp.inicio, imp.fim)).select_related("funcao")
     if afetados:
@@ -98,9 +100,42 @@ def registrar_impedimento(request):
 
 @login_required
 @require_POST
+@exige("impedimento")
 def encerrar_impedimento(request, impedimento_id):
     imp = get_object_or_404(Impedimento, pk=impedimento_id)
-    registrar(request.user, f"Impedimento removido: {imp}")
+    registrar(request.user, f"Impedimento removido: {imp}", "impedimento")
     imp.delete()
     messages.success(request, "Impedimento removido.")
     return redirect(f"{reverse('alunos')}?data={data_da_tela(request).isoformat()}")
+
+
+@login_required
+def ficha(request, aluno_id):
+    """Tudo sobre um aluno em uma tela: para o comando conferir."""
+    from core.models import RegistroAlteracao
+    from core.utils import hoje
+    from materiais.models import Cautela
+
+    aluno = get_object_or_404(Aluno, pk=aluno_id)
+    dia = hoje()
+    p = regras.Planejador(dia)
+    servicos = Servico.objects.filter(aluno=aluno).select_related("funcao").order_by("-data")
+    passados = [s for s in servicos if s.data < dia]
+    futuros = sorted([s for s in servicos if s.data >= dia], key=lambda s: s.data)
+    cautelas = Cautela.objects.filter(aluno=aluno).select_related("item__tipo", "entregue_por", "recebido_por")
+    return render(request, "alunos/ficha.html", {
+        "aluno": aluno,
+        "impedimento_hoje": p.impedimento(aluno.pk, dia),
+        "funcao_hoje": p.funcao_em(aluno.pk, dia),
+        "carga": p.carga(aluno.pk, dia),
+        "janela": regras.JANELA_CARGA,
+        "total_servicos": sum(1 for s in passados if not s.funcao.sobreaviso),
+        "total_sobreavisos": sum(1 for s in passados if s.funcao.sobreaviso),
+        "futuros": futuros,
+        "passados": passados[:40],
+        "impedimentos": aluno.impedimentos.order_by("-inicio"),
+        "material_atual": [c for c in cautelas if c.devolucao is None],
+        "historico_material": cautelas[:40],
+        "registros": RegistroAlteracao.objects.filter(texto__contains=str(aluno)).select_related("usuario")[:30],
+        "aba": "alunos",
+    })

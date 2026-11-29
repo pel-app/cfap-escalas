@@ -93,5 +93,98 @@ def painel(request):
 
 @login_required
 def registro(request):
-    pagina = Paginator(RegistroAlteracao.objects.select_related("usuario"), 50).get_page(request.GET.get("pagina"))
-    return render(request, "core/registro.html", {"pagina": pagina, "aba": "registro"})
+    """Registro de alterações com filtros por período, tipo, usuário e texto."""
+    from django.contrib.auth.models import User
+
+    from .utils import ler_data
+
+    qs = RegistroAlteracao.objects.select_related("usuario")
+    de = ler_data(request.GET.get("de"), padrao=None) if request.GET.get("de") else None
+    ate = ler_data(request.GET.get("ate"), padrao=None) if request.GET.get("ate") else None
+    if de:
+        qs = qs.filter(momento__date__gte=de)
+    if ate:
+        qs = qs.filter(momento__date__lte=ate)
+    categoria = request.GET.get("categoria", "")
+    if categoria:
+        qs = qs.filter(categoria=categoria)
+    usuario = request.GET.get("usuario", "")
+    if usuario.isdigit():
+        qs = qs.filter(usuario_id=int(usuario))
+    busca = request.GET.get("q", "").strip()
+    if busca:
+        qs = qs.filter(texto__icontains=busca)
+
+    filtros = request.GET.copy()
+    filtros.pop("pagina", None)
+    pagina = Paginator(qs, 50).get_page(request.GET.get("pagina"))
+    return render(request, "core/registro.html", {
+        "pagina": pagina,
+        "total": qs.count(),
+        "categorias": RegistroAlteracao.CATEGORIAS,
+        "usuarios": User.objects.filter(registroalteracao__isnull=False).distinct().order_by("username"),
+        "f": {"de": request.GET.get("de", ""), "ate": request.GET.get("ate", ""),
+              "categoria": categoria, "usuario": usuario, "q": busca},
+        "query_filtros": filtros.urlencode(),
+        "aba": "registro",
+    })
+
+
+@login_required
+def relatorio(request):
+    """Resumo de um período para o comando: monitores, alunos, impedimentos e material."""
+    from monitores.models import frequencia
+
+    from .utils import ler_data
+
+    fim_padrao = hoje()
+    inicio_padrao = fim_padrao.replace(day=1)
+    inicio = ler_data(request.GET.get("de"), padrao=inicio_padrao) if request.GET.get("de") else inicio_padrao
+    fim = ler_data(request.GET.get("ate"), padrao=fim_padrao) if request.GET.get("ate") else fim_padrao
+    if fim < inicio:
+        inicio, fim = fim, inicio
+    if (fim - inicio).days > 366:
+        inicio = fim - timedelta(days=366)
+
+    # monitores (só até hoje: dias futuros ainda não têm presença)
+    freq = frequencia(inicio, min(fim, hoje())) if inicio <= hoje() else []
+    tot = {k: sum(l[k] for l in freq) for k in ["servicos", "presente", "atraso", "falta", "dispensado", "sem_registro"]}
+
+    # alunos
+    servicos = Servico.objects.filter(data__range=(inicio, fim), aluno__isnull=False).select_related("funcao")
+    por_aluno = {}
+    for s in servicos:
+        d = por_aluno.setdefault(s.aluno_id, {"servicos": 0, "sobreavisos": 0})
+        d["sobreavisos" if s.funcao.sobreaviso else "servicos"] += 1
+    impedimentos = Impedimento.objects.filter(inicio__lte=fim, fim__gte=inicio).select_related("aluno")
+    dias_imp = {}
+    for i in impedimentos:
+        dias = (min(i.fim, fim) - max(i.inicio, inicio)).days + 1
+        dias_imp[i.aluno_id] = dias_imp.get(i.aluno_id, 0) + dias
+    alunos = []
+    for a in Aluno.objects.filter(ativo=True):
+        d = por_aluno.get(a.pk, {"servicos": 0, "sobreavisos": 0})
+        alunos.append({"aluno": a, **d, "dias_impedido": dias_imp.get(a.pk, 0)})
+    qtd = [x["servicos"] for x in alunos] or [0]
+
+    # escala e material
+    registros = RegistroAlteracao.objects.filter(momento__date__range=(inicio, fim))
+    substituicoes = registros.filter(categoria="escala", texto__contains="substituído por").select_related("usuario")
+    cautelas_periodo = Cautela.objects.filter(retirada__date__range=(inicio, fim))
+    cfg = Configuracao.atual()
+    pendentes = Cautela.objects.filter(
+        devolucao__isnull=True, retirada__date__lte=hoje() - timedelta(days=cfg.dias_alerta_cautela)
+    ).select_related("item__tipo", "aluno")
+
+    return render(request, "core/relatorio.html", {
+        "inicio": inicio, "fim": fim,
+        "monitores": freq, "tot": tot,
+        "alunos": alunos, "max_servicos": max(qtd), "min_servicos": min(qtd),
+        "impedimentos": impedimentos.order_by("inicio"),
+        "substituicoes": substituicoes,
+        "retiradas": cautelas_periodo.count(),
+        "devolvidas": cautelas_periodo.filter(devolucao__isnull=False).count(),
+        "pendentes": pendentes,
+        "alteracoes": registros.count(),
+        "aba": "relatorio",
+    })

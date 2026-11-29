@@ -29,7 +29,7 @@
 
 <div class="cols">
   <section class="panel">
-    <div class="ph"><h2>Escala de alunos</h2><a href="{% url 'escala' %}?data={{ data_iso }}">Editar escala</a></div>
+    <div class="ph"><h2>Escala de alunos</h2><a href="{% url 'escala' %}?data={{ data_iso }}">{% if pode.escala_editar %}Editar escala{% else %}Ver escala{% endif %}</a></div>
     {% if tem_escala %}
     <div class="tblwrap"><table class="tbl"><tbody>
       {% for funcao, servicos in escala %}
@@ -40,16 +40,16 @@
             <form class="chip bad" method="post" action="{% url 'escala_substituir' s.pk %}">{% csrf_token %}
               <input type="hidden" name="voltar_para" value="painel"><input type="hidden" name="data" value="{{ data_iso }}">
               <b>{{ s.aluno.numero }}</b><span class="nm">{{ s.aluno.nome_guerra }}</span><em>{{ s.impedimento.get_tipo_display }}</em>
-              <button class="mini" type="submit">Substituir</button>
+              {% if pode.escala_editar %}<button class="mini" type="submit">Substituir</button>{% endif %}
             </form>
-          {% else %}<span class="chip"><b>{{ s.aluno.numero }}</b>{{ s.aluno.nome_guerra }}</span>{% endif %}
+          {% else %}<a class="chip" href="{% url 'aluno_ficha' s.aluno.pk %}"><b>{{ s.aluno.numero }}</b>{{ s.aluno.nome_guerra }}</a>{% endif %}
         {% empty %}<span class="pill crit">Vaga em aberto</span>{% endfor %}
       </div></td></tr>
       {% endfor %}
     </tbody></table></div>
     {% else %}
     <div class="empty"><p>Nenhuma escala gerada para {{ data|date:"d/m" }}.</p>
-      <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn">Gerar escala automaticamente</button></form>
+      <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">{% if pode.escala_gerar %}<button class="btn">Gerar escala automaticamente</button>{% endif %}</form>
     </div>
     {% endif %}
   </section>
@@ -65,12 +65,12 @@
   {% for a in alertas %}
     {% if a.tipo == "sem_escala" %}
       <div class="alert info"><span class="pill info">Pendente</span><div><b>{{ a.data|date:"d/m" }}:</b> escala de alunos ainda não gerada.</div>
-        <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ a.data|date:'Y-m-d' }}"><button class="btn sm">Gerar</button></form></div>
+        <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ a.data|date:'Y-m-d' }}">{% if pode.escala_gerar %}<button class="btn sm">Gerar</button>{% endif %}</form></div>
     {% elif a.tipo == "conflito" %}
       <div class="alert {% if a.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">
         <span class="pill {% if a.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">{% if a.nivel == 'bloqueio' %}Indisponível{% else %}Atenção{% endif %}</span>
         <div><b>{{ a.data|date:"d/m" }} · {{ a.servico.funcao.nome }}:</b> {{ a.servico.aluno }} — {{ a.motivo }}</div>
-        {% if a.nivel == 'bloqueio' %}
+        {% if a.nivel == 'bloqueio' and pode.escala_editar %}
         <form method="post" action="{% url 'escala_substituir' a.servico.pk %}">{% csrf_token %}<input type="hidden" name="voltar_para" value="painel"><input type="hidden" name="data" value="{{ data_iso }}">
           <button class="btn sm">{% if a.servico.funcao.sobreaviso %}Substituir{% else %}Substituir pelo sobreaviso{% endif %}</button></form>
         {% endif %}
@@ -81,7 +81,7 @@
       <div class="alert info"><span class="pill mute">Presença</span><div>{{ a.monitores|length }} monitor(es) da Grade {{ grade }} sem registro: {% for m in a.monitores %}{{ m }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div></div>
     {% elif a.tipo == "material" %}
       <div class="alert warn"><span class="pill warn">Material</span><div>{{ a.cautela.item }} com {{ a.cautela.aluno }} desde {{ a.cautela.retirada|date:"d/m H:i" }}.</div>
-        <form method="post" action="{% url 'material_devolver' a.cautela.pk %}">{% csrf_token %}<input type="hidden" name="voltar_para" value="painel"><button class="btn sm ghost">Registrar devolução</button></form></div>
+        <form method="post" action="{% url 'material_devolver' a.cautela.pk %}">{% csrf_token %}<input type="hidden" name="voltar_para" value="painel">{% if pode.material %}<button class="btn sm ghost">Registrar devolução</button>{% endif %}</form></div>
     {% endif %}
   {% endfor %}
   </div>

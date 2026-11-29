@@ -16,7 +16,7 @@
     <form method="post" action="{% url 'monitores_alternancia' %}" class="inl">{% csrf_token %}
       <input type="hidden" name="data" value="{{ data_iso }}">
       <label for="cfg-ref">Grade A de serviço em</label>
-      <input type="date" id="cfg-ref" name="data_referencia" value="{{ config.data_referencia_grade_a|date:'Y-m-d' }}" style="width:auto" data-auto>
+      <input type="date" id="cfg-ref" name="data_referencia" value="{{ config.data_referencia_grade_a|date:'Y-m-d' }}" style="width:auto" data-auto{% if not pode.configurar %} disabled{% endif %}>
     </form>
   </section>
 </div>

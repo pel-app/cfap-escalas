@@ -28,6 +28,9 @@ ITENS = {"Colete balístico": ("CB", 12, 4), "Tonfa": ("TF", 10, 2), "Algema": (
          "Rádio HT": ("RD", 4, 2), "Lanterna": ("LT", 4, 2)}
 
 
+SENHA_DEMO = "demo-cfap-2026"
+
+
 def momento(dia, h, m):
     return timezone.make_aware(datetime.combine(dia, time(h, m)))
 
@@ -106,5 +109,24 @@ class Command(BaseCommand):
         cautela("Santos", "CB-0003", hoje - timedelta(days=2), 7, 0, mons[8],
                 devolucao=momento(hoje - timedelta(days=1), 18, 40))
 
+        # usuários de demonstração, um por perfil
+        from django.contrib.auth.models import Group, User
+
+        from core.permissoes import ADMINISTRADOR, COMANDO, MONITOR, RESERVA
+
+        for login, nome, perfil, staff in [
+            ("capitao", "Capitão (demonstração)", COMANDO, False),
+            ("cabo", "Cabo administrador (demonstração)", ADMINISTRADOR, True),
+            ("monitor", "Monitor (demonstração)", MONITOR, False),
+            ("reserva", "Reserva de material (demonstração)", RESERVA, False),
+        ]:
+            u, _ = User.objects.get_or_create(username=login)
+            u.first_name, u.is_staff, u.is_superuser = nome, staff, False
+            u.set_password(SENHA_DEMO)
+            u.save()
+            u.groups.set([Group.objects.get(name=perfil)])
+
         registrar(None, "Dados de exemplo carregados")
         self.stdout.write(self.style.SUCCESS("Dados de exemplo carregados (nomes e registros fictícios)."))
+        self.stdout.write(f"Usuários de demonstração: capitao, cabo, monitor, reserva · senha: {SENHA_DEMO}")
+        self.stdout.write(self.style.WARNING("Nunca use este comando no sistema real: ele apaga os dados."))

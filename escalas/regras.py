@@ -164,7 +164,7 @@ def gerar_dia(data, usuario=None, planejador=None):
     with transaction.atomic():
         Servico.objects.filter(data=data).delete()
         Servico.objects.bulk_create(novos)
-        registrar(usuario, f"Escala de {data:%d/%m/%Y} gerada automaticamente")
+        registrar(usuario, f"Escala de {data:%d/%m/%Y} gerada automaticamente", "escala")
     return novos
 
 
@@ -185,7 +185,7 @@ def gerar_periodo(inicio, dias, usuario=None):
 def apagar_dia(data, usuario=None):
     with transaction.atomic():
         Servico.objects.filter(data=data).delete()
-        registrar(usuario, f"Escala de {data:%d/%m/%Y} apagada")
+        registrar(usuario, f"Escala de {data:%d/%m/%Y} apagada", "escala")
 
 
 def conflitos(data, planejador=None):
@@ -235,6 +235,7 @@ def definir_vaga(data, funcao, vaga, aluno, usuario=None):
     registrar(
         usuario,
         f"Escala {data:%d/%m} · {funcao.nome}: {anterior or 'vaga em aberto'} → {aluno or 'vaga em aberto'}",
+        "escala",
     )
     if aluno is not None:
         sit = p.situacao(aluno.pk, data, funcao)
@@ -283,13 +284,13 @@ def substituir(servico, usuario=None):
                 novo, origem = fila[0], "próximo da fila"
 
         if novo is None:
-            registrar(usuario, f"Escala {data:%d/%m} · {servico.funcao.nome}: {saindo} retirado, sem substituto disponível")
+            registrar(usuario, f"Escala {data:%d/%m} · {servico.funcao.nome}: {saindo} retirado, sem substituto disponível", "escala")
             return False, f"Nenhum aluno disponível para substituir {saindo}. A vaga ficou em aberto."
 
         servico.aluno = novo
         servico.save()
         p.marcar(data, novo.pk, servico.funcao)
-        registrar(usuario, f"Escala {data:%d/%m} · {servico.funcao.nome}: {saindo} substituído por {novo} ({origem})")
+        registrar(usuario, f"Escala {data:%d/%m} · {servico.funcao.nome}: {saindo} substituído por {novo} ({origem})", "escala")
 
         # repõe o sobreaviso que foi usado
         if vaga_sobreaviso:
@@ -297,7 +298,7 @@ def substituir(servico, usuario=None):
             if fila:
                 vaga_sobreaviso.aluno = fila[0]
                 vaga_sobreaviso.save()
-                registrar(usuario, f"Escala {data:%d/%m} · {vaga_sobreaviso.funcao.nome}: {fila[0]} incluído")
+                registrar(usuario, f"Escala {data:%d/%m} · {vaga_sobreaviso.funcao.nome}: {fila[0]} incluído", "escala")
 
     return True, f"{novo} assumiu {servico.funcao.nome} em {data:%d/%m} no lugar de {saindo}."
 

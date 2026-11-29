@@ -67,3 +67,30 @@ def grade_do_dia(data):
     As grades se revezam a cada dia a partir da data de referência."""
     ref = Configuracao.atual().data_referencia_grade_a
     return "A" if (data - ref).days % 2 == 0 else "B"
+
+
+def frequencia(inicio, fim):
+    """Frequência de cada monitor ativo entre duas datas (inclusive).
+    Conta como serviço cada dia em que a grade do monitor estava de serviço."""
+    from datetime import timedelta
+
+    dias_por_grade = {"A": 0, "B": 0}
+    d = inicio
+    while d <= fim:
+        dias_por_grade[grade_do_dia(d)] += 1
+        d += timedelta(days=1)
+    contagens = {}
+    for p in Presenca.objects.filter(data__range=(inicio, fim)):
+        contagens.setdefault(p.monitor_id, {}).setdefault(p.situacao, 0)
+        contagens[p.monitor_id][p.situacao] += 1
+    linhas = []
+    for m in Monitor.objects.filter(ativo=True):
+        c = contagens.get(m.pk, {})
+        servicos = dias_por_grade[m.grade]
+        linhas.append({
+            "monitor": m, "servicos": servicos,
+            "presente": c.get("presente", 0), "atraso": c.get("atraso", 0),
+            "falta": c.get("falta", 0), "dispensado": c.get("dispensado", 0),
+            "sem_registro": max(0, servicos - sum(c.values())),
+        })
+    return linhas

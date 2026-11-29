@@ -1,10 +1,12 @@
 from django.contrib import admin
 
+from core.admin_base import AdminRegistrado
+
 from .models import Monitor, Presenca
 
 
 @admin.register(Monitor)
-class MonitorAdmin(admin.ModelAdmin):
+class MonitorAdmin(AdminRegistrado):
     list_display = ["nome_guerra", "posto", "grade", "matricula", "ativo"]
     list_filter = ["grade", "posto", "ativo"]
     list_editable = ["grade", "ativo"]
@@ -12,7 +14,7 @@ class MonitorAdmin(admin.ModelAdmin):
 
 
 @admin.register(Presenca)
-class PresencaAdmin(admin.ModelAdmin):
+class PresencaAdmin(AdminRegistrado):
     list_display = ["data", "monitor", "situacao", "registrado_por", "registrado_em"]
     list_filter = ["situacao", "monitor__grade"]
     date_hierarchy = "data"

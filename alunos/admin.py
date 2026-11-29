@@ -1,5 +1,8 @@
 from django.contrib import admin
 
+from core.admin_base import AdminRegistrado
+from core.models import registrar
+
 from .models import Aluno, Impedimento
 
 
@@ -10,15 +13,24 @@ class ImpedimentoInline(admin.TabularInline):
 
 
 @admin.register(Aluno)
-class AlunoAdmin(admin.ModelAdmin):
+class AlunoAdmin(AdminRegistrado):
     list_display = ["numero", "nome_guerra", "nome_completo", "pelotao", "ativo"]
     list_filter = ["pelotao", "ativo"]
     search_fields = ["numero", "nome_guerra", "nome_completo"]
     inlines = [ImpedimentoInline]
 
+    def save_formset(self, request, form, formset, change):
+        super().save_formset(request, form, formset, change)
+        for obj in formset.new_objects:
+            registrar(request.user, f"Impedimento (cadastros): {obj}", "impedimento")
+        for obj, _ in formset.changed_objects:
+            registrar(request.user, f"Impedimento alterado (cadastros): {obj}", "impedimento")
+        for obj in formset.deleted_objects:
+            registrar(request.user, f"Impedimento excluído (cadastros): {obj}", "impedimento")
+
 
 @admin.register(Impedimento)
-class ImpedimentoAdmin(admin.ModelAdmin):
+class ImpedimentoAdmin(AdminRegistrado):
     list_display = ["aluno", "tipo", "inicio", "fim", "documento", "criado_por"]
     list_filter = ["tipo"]
     search_fields = ["aluno__nome_guerra", "aluno__numero", "documento"]

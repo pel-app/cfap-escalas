@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Relatório do período · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead">
+  <h1>Relatório de {{ inicio|date:"d/m/Y" }} a {{ fim|date:"d/m/Y" }}</h1>
+  <form class="toolbar" method="get">
+    <label class="inl" for="r-de">De</label><input class="dn-date" type="date" id="r-de" name="de" value="{{ inicio|date:'Y-m-d' }}">
+    <label class="inl" for="r-ate">até</label><input class="dn-date" type="date" id="r-ate" name="ate" value="{{ fim|date:'Y-m-d' }}">
+    <button class="btn" type="submit">Ver</button>
+  </form>
+</div>
+
+<section class="tiles">
+  <div class="tile {% if tot.falta %}crit{% else %}ok{% endif %}"><span class="lbl">Faltas de monitores</span><span class="val">{{ tot.falta }}</span><span class="sub">{{ tot.atraso }} atraso(s) · {{ tot.sem_registro }} dia(s) sem registro</span></div>
+  <div class="tile info"><span class="lbl">Substituições na escala</span><span class="val">{{ substituicoes|length }}</span><span class="sub">alunos trocados por indisponibilidade</span></div>
+  <div class="tile {% if pendentes %}warn{% else %}ok{% endif %}"><span class="lbl">Material pendente</span><span class="val">{{ pendentes|length }}</span><span class="sub">{{ retiradas }} retirada(s) no período · {{ devolvidas }} devolvida(s)</span></div>
+  <div class="tile"><span class="lbl">Alterações registradas</span><span class="val">{{ alteracoes }}</span><span class="sub"><a href="{% url 'registro' %}?de={{ inicio|date:'Y-m-d' }}&ate={{ fim|date:'Y-m-d' }}">ver todas</a></span></div>
+</section>
+
+<section class="panel"><h2>Frequência dos monitores</h2>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Monitor</th><th>Grade</th><th class="r">Serviços</th><th class="r">Presente</th><th class="r">Atraso</th><th class="r">Falta</th><th class="r">Dispensado</th><th class="r">Sem registro</th></tr></thead>
+    <tbody>
+    {% for f in monitores %}<tr><td><span class="posto">{{ f.monitor.posto }}</span>{{ f.monitor.nome_guerra }}</td><td>{{ f.monitor.grade }}</td>
+      <td class="r num">{{ f.servicos }}</td><td class="r num">{{ f.presente }}</td><td class="r num">{% if f.atraso %}<span class="pill warn">{{ f.atraso }}</span>{% else %}0{% endif %}</td>
+      <td class="r num">{% if f.falta %}<span class="pill crit">{{ f.falta }}</span>{% else %}0{% endif %}</td><td class="r num">{{ f.dispensado }}</td><td class="r num">{{ f.sem_registro }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">Sem dados de presença no período.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<div class="cols2">
+  <section class="panel"><div class="ph"><h2>Serviços por aluno</h2><span class="muted">de {{ min_servicos }} a {{ max_servicos }} por aluno</span></div>
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th>Aluno</th><th class="r">Serviços</th><th class="r">Sobreaviso</th><th class="r">Dias impedido</th></tr></thead>
+      <tbody>
+      {% for a in alunos %}<tr><td><a href="{% url 'aluno_ficha' a.aluno.pk %}">{{ a.aluno }}</a></td><td class="r num">{{ a.servicos }}</td><td class="r num">{{ a.sobreavisos }}</td><td class="r num">{{ a.dias_impedido|default:"—" }}</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+    <section class="panel"><h2>Impedimentos no período</h2>
+      <div class="tblwrap"><table class="tbl">
+        <thead><tr><th>Aluno</th><th>Tipo</th><th>Período</th></tr></thead>
+        <tbody>
+        {% for i in impedimentos %}<tr><td><a href="{% url 'aluno_ficha' i.aluno.pk %}">{{ i.aluno }}</a></td><td>{{ i.get_tipo_display }}</td><td class="num">{{ i.inicio|date:"d/m" }} a {{ i.fim|date:"d/m" }}</td></tr>
+        {% empty %}<tr><td colspan="3" class="muted">Nenhum.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+    <section class="panel"><h2>Substituições</h2>
+      <ul class="loglist">{% for r in substituicoes %}<li><time>{{ r.momento|date:"d/m H:i" }}</time>{{ r.texto }}{% if r.usuario %} <span class="muted">· {{ r.usuario }}</span>{% endif %}</li>{% empty %}<li class="muted">Nenhuma.</li>{% endfor %}</ul>
+    </section>
+    <section class="panel"><h2>Material não devolvido</h2>
+      <ul class="loglist">{% for c in pendentes %}<li><time>{{ c.retirada|date:"d/m" }}</time>{{ c.item }} com <a href="{% url 'aluno_ficha' c.aluno.pk %}">{{ c.aluno }}</a></li>{% empty %}<li class="muted">Nenhum.</li>{% endfor %}</ul>
+    </section>
+  </div>
+</div>
+{% endblock %}
