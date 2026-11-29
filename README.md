@@ -205,6 +205,11 @@ Entre em **Cadastros** (no menu, só para administradores) ou em `/admin`. Lá d
 
 ---
 
+## Duas partes do projeto
+
+1. **Página online** (`pagina-online/escala.html`): a escala de alunos que vocês usam hoje no claude.ai. Veja `pagina-online/LEIAME.md`.
+2. **Sistema completo em Python/Django** (o restante deste repositório): escala, monitores e grades, cautela de material, perfis de acesso, relatórios. Precisa ser instalado num computador ou servidor do CFAP.
+
 ## Trabalhando em dupla (Git)
 
 1. Antes de começar: `git pull`

@@ -1,0 +1,1063 @@
+<title>Escalas CFAP</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* Layout: faixa institucional verde-oliva, abas, painéis de até 1180px; números em mono tabular */
+:root{
+  --bg:#eceee7;--surface:#fafbf7;--surface2:#f1f3ec;--fg:#1a2018;--muted:#5a6455;--line:#d3d8cb;
+  --accent:#33502c;--accent-fg:#f4f6ef;--brass:#94701a;
+  --hdr-bg:#25381f;--hdr-fg:#eef2e8;--hdr-muted:#b9c6ad;
+  --ok:#2b7a34;--warn:#9c5a08;--crit:#b0281f;--info:#2f5c88;
+  --font-d:"Barlow Condensed","Arial Narrow",sans-serif;
+  --font-b:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-m:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f130e;--surface:#161c14;--surface2:#1c2319;--fg:#e3e8dc;--muted:#97a28e;--line:#2c3528;
+  --accent:#93b585;--accent-fg:#0f150d;--brass:#d2af57;--hdr-bg:#141b12;--hdr-fg:#e3e8dc;--hdr-muted:#97a28e;
+  --ok:#6cc072;--warn:#e3a54a;--crit:#ef7d74;--info:#82b2e2;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f130e;--surface:#161c14;--surface2:#1c2319;--fg:#e3e8dc;--muted:#97a28e;--line:#2c3528;
+  --accent:#93b585;--accent-fg:#0f150d;--brass:#d2af57;--hdr-bg:#141b12;--hdr-fg:#e3e8dc;--hdr-muted:#97a28e;
+  --ok:#6cc072;--warn:#e3a54a;--crit:#ef7d74;--info:#82b2e2;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-b);font-size:14px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--font-d);font-weight:700;letter-spacing:.01em;text-wrap:balance;margin:0}
+h1{font-size:1.9rem;line-height:1.1}
+h2{font-size:1.2rem;text-transform:uppercase;letter-spacing:.04em}
+.num{font-family:var(--font-m);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.top{background:var(--hdr-bg);color:var(--hdr-fg);border-bottom:3px solid var(--brass)}
+.top .wrap{display:flex;align-items:center;gap:14px;padding-block:14px;flex-wrap:wrap}
+.crest{width:40px;height:46px;flex:none}
+.brand{display:flex;flex-direction:column;min-width:0}
+.brand b{font-family:var(--font-d);font-size:1.5rem;letter-spacing:.08em;line-height:1}
+.brand span{color:var(--hdr-muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.08em}
+.top .spacer{flex:1}
+.estado{font-size:.82rem;color:var(--hdr-muted)}
+.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs a{flex:none;padding:12px 14px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a:hover{color:var(--fg)}
+.tabs a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent)}
+main.wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:18px}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+.datenav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dn-date{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+.dn-date input{border:0;background:transparent;font-family:var(--font-m);font-size:.85rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:var(--accent-fg);border:1px solid var(--accent);border-radius:6px;padding:7px 14px;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.55;cursor:default;filter:none}
+.btn.ghost{background:var(--surface);color:var(--fg);border-color:var(--line)}
+.btn.danger{color:var(--crit)}
+.btn.sm{padding:4px 10px;font-size:.85rem}
+.btn.grande{padding:11px 22px;font-size:1.02rem}
+.btn[data-armed]{background:var(--crit);border-color:var(--crit);color:#fff}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.panel.destaque{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.ph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:860px){.cols2{grid-template-columns:minmax(0,1fr)}}
+.hint{color:var(--muted);font-size:.88rem;margin:0;max-width:80ch}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;border:1px solid currentColor}
+.pill.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--surface))}
+.pill.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--surface))}
+.pill.crit{color:var(--crit);background:color-mix(in srgb,var(--crit) 10%,var(--surface))}
+.pill.info{color:var(--info);background:color-mix(in srgb,var(--info) 10%,var(--surface))}
+.pill.mute{color:var(--muted);background:var(--surface2)}
+.tblwrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl thead th{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;white-space:nowrap}
+.tbl tbody th{font-weight:600;font-size:.88rem}
+.tbl tbody th small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
+.tbl tr:last-child>*{border-bottom:0}
+.vaga{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px;border-radius:6px;min-width:190px}
+.vaga.bad{background:color-mix(in srgb,var(--crit) 10%,var(--surface))}
+.vaga.rep{background:color-mix(in srgb,var(--warn) 10%,var(--surface))}
+.vaga input{width:76px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-family:var(--font-m)}
+.vaga.empty input{border-style:dashed}
+.vaga .nm{font-weight:500}
+.mini{border:1px solid var(--crit);background:var(--surface);color:var(--crit);border-radius:4px;font-size:.75rem;padding:1px 6px;cursor:pointer;font-weight:600}
+.flash{padding:10px 14px;border-radius:6px;border:1px solid var(--line);border-left:4px solid var(--ok);background:var(--surface)}
+.flash.warn{border-left-color:var(--warn)}.flash.crit{border-left-color:var(--crit)}.flash.info{border-left-color:var(--info)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.field input,.field select,.field textarea{padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:0;width:100%}
+.field textarea{resize:vertical}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:var(--surface2)}
+.drop.over{border-color:var(--accent)}
+.empty{color:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.empty p{margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;border-top:4px solid var(--line)}
+.tile.ok{border-top-color:var(--ok)}.tile.warn{border-top-color:var(--warn)}.tile.crit{border-top-color:var(--crit)}.tile.info{border-top-color:var(--info)}
+.tile .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.tile .val{font-family:var(--font-d);font-size:1.8rem;font-weight:700;line-height:1.1}
+.tile .sub{font-size:.85rem;color:var(--muted)}
+.semana{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.dia{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--surface);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:4px}
+.dia.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.dia .d{font-family:var(--font-m);font-size:.8rem;text-transform:uppercase;color:var(--muted)}
+footer.wrap{padding-block:0 32px;color:var(--muted);font-size:.8rem}
+code{font-family:var(--font-m);font-size:.85em}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <svg class="crest" viewBox="0 0 40 46" aria-hidden="true"><path d="M20 2 37 8v14c0 11-7.5 18.5-17 22C10.5 40.5 3 33 3 22V8z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 11l2.6 5.4 5.9.8-4.3 4.1 1 5.8L20 24.3l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/><path d="M11 32h18" stroke="currentColor" stroke-width="2.4"/></svg>
+    <div class="brand"><b>CFAP</b><span>Escala de Expediente e Serviço Interno</span></div>
+    <div class="spacer"></div>
+    <div class="estado" id="estado">Conectando…</div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Seções">
+  <div class="wrap">
+    <a href="#escala" data-view="escala">Escala</a>
+    <a href="#alunos" data-view="alunos">Alunos</a>
+    <a href="#alteracoes" data-view="alteracoes">Alterações (DM, fora do CFAP…)</a>
+    <a href="#ajustes" data-view="ajustes">Ajustes</a>
+  </div>
+</nav>
+<main class="wrap" id="main">
+  <section class="panel"><h2>Carregando os dados do CFAP…</h2><p class="hint">A lista de alunos e as escalas aparecem aqui em instantes. Depois, use <b>Alunos</b> para subir a lista e <b>Escala</b> para gerar o documento em PDF.</p></section>
+</main>
+<footer class="wrap">Os dados ficam salvos nesta página e são os mesmos para todos que a abrem. O sistema completo (monitores, cautela de material, perfis de acesso) está no programa em Python.</footer>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== constantes do CFAP ===================== */
+const DIAS = ["DOMINGO","SEGUNDA-FEIRA","TERÇA-FEIRA","QUARTA-FEIRA","QUINTA-FEIRA","SEXTA-FEIRA","SÁBADO"];
+const DIAS_C = ["dom","seg","ter","qua","qui","sex","sáb"];
+// funções da escala. ciclo = não repete até todos do grupo cumprirem; bloco = alunos seguidos do mesmo pelotão
+const FUNCOES = {
+  aux:    {nome:"AUXILIAR AO OFICIAL DE DIA", vagas:1, sob:true, ciclo:true, inicio:0.1},
+  adia:   {nome:"ALUNO DE DIA", vagas:1, sob:true, ciclo:true, porCia:true},
+  baliz:  {nome:"BALIZADOR", vagas:8, bloco:true, inicio:0.3},
+  hast:   {nome:"HASTEAMENTO/ ARRIAMENTO DO PAVILHÃO NACIONAL", vagas:2, bloco:true, inicio:0.5},
+  dobra:  {nome:"AUXILIAR NA DOBRA DO PAVILHÃO NACIONAL", vagas:2, bloco:true, inicio:0.7},
+  mestre: {nome:"MESTRE DE CERIMONIA / CERIMONIALISTA", vagas:2, bloco:true, inicio:0.9}
+};
+const LOCAIS = [["REFEITÓRIO",1],["ANEXO I",2],["ANEXO II",1],["MATERIAL DO PALANQUE",1]];
+const TXT = {
+  obs1:["OBS¹: Um monitor, designado pelo monitor mais antigo, deverá acompanhar os alunos para retirada do material do palanque no Prédio do Comando."],
+  obs2:["OBS²: Ao término da faxina das salas entrar em forma com o pelotão"],
+  palanque:["PRINCIPAIS ATRIBUIÇÕES DO PELOTÃO RESPONSÁVEL PELO MATERIAL DO PALANQUE:","a) montagem às 06h30min da estrutura para a realização da parada matinal;","b) montagem às 18h20min da estrutura do material do palanque;","c) recolhimento do material após o término do expediente.","d) cautelar o Bumbo e tablado.","e) distribuição das balizas."],
+  adia:["PRINCIPAIS ATRIBUIÇÕES ALUNO DE DIA À CIA:","a) Zelar pela disciplina da Companhia durante as formaturas diárias;","b) Zelar pela guarda e conservação dos meios auxiliares utilizados nas formaturas diárias;","c) Controlar as faltas e ausências nos Pelotões e informar ao Comandante da CIA;","d) Coordenar e controlar o serviço de faxina e manutenção do aquartelamento;","e) Entregar ao Comandante do Corpo de Alunos ou Comandante da CIA ou Oficial de Dia, na parada matinal, a Ficha de Controle de Alterações dos Pelotões;","f) Registrar nos documentos inerentes ao serviço de Aluno de Dia (Livro de Partes do Aluno de Dia, Mapa de efetivo diário da CIA) todas as ocorrências havidas no seu serviço;","h) Controlar, através de protocolo, a entrada e saída de documentações da CIA;"],
+  aux:["ATRIBUIÇÃO DO AUXILIAR AO OFICIAL DE DIA:","a) Confeccionar o Relatório Circunstancial de Ocorrência.","b) Apresentar todas as companhias ao Oficial de Dia e repassar as demais alterações;"],
+  chefe:["PRINCIPAIS ATRIBUIÇÕES DO CHEFE DE TURMA:","a) Zelar pela disciplina do pelotão durante as instruções;","b) Zelar pela guarda e conservação dos meios auxiliares e materiais didáticos da sala de aula (Projetor multimídia, quadro, carteiras, vídeo, aparelho de ar condicionado, caneta piloto, apagador etc.);","c) Controlar as faltas e ausências de alunos durante as instruções, informando imediatamente as alterações ao monitor, comandante de Pelotão ou comandante do C.A;","d) Informar ao monitor ou comandante de pelotão a falta ou ausência de instrutor tão logo tenha conhecimento, ou quando extrapolar 10 (dez) minutos do horário previsto para o início da instrução."]
+};
+const MODELOS = {
+  util: {nome:"Dia útil · Parque da Cidade (Dispositivo 3)",
+    turma:[["{T}","6º AO 30º PELOTÕES","06H45MIN ÀS 19H00 (PARQUE DA CIDADE)"],["{T}","6º AO 30º PELOTÕES","APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00."],["{T}","DISPOSITIVO 3 DE ORGANIZAÇÃO DA TROPA","(PARQUE DA CIDADE)"]],
+    funcoes:["aux","baliz","adia","hast","dobra","mestre"], balizHorario:"06H00/19H00\n(ESTACIONAMENTO DO PARQUE DA CIDADE)", manut:true,
+    textos:["obs1","obs2","palanque","adia","aux","chefe"]},
+  sabado: {nome:"Sábado",
+    turma:[["{T}","6º AO 30º PELOTÕES","06H45MIN ÀS 14H00 (CFAP)"],["{T}","6º AO 30º PELOTÕES","APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00."]],
+    funcoes:["aux","baliz","adia","hast","dobra","mestre"], balizHorario:"06H00/14H00\n(ESTACIONAMENTO DO PARQUE DA CIDADE)", manut:true,
+    textos:["obs1","obs2","palanque","adia","aux","chefe"]},
+  domingo: {nome:"Domingo e feriado",
+    turma:[["{T}","6º AO 30º PELOTÕES","06H45MIN ÀS 19H00 (CFAP)"]],
+    funcoes:["aux","adia"], manut:false, textos:["adia","aux"], sufixoCia:" CFP"}
+};
+const CONFIG_PADRAO = {
+  cabecalho:"SECRETARIA DE ESTADO DE SEGURANÇA PÚBLICA E DEFESA SOCIAL\nPOLICIA MILITAR DO PARÁ\nDEPARTAMENTO GERAL DE EDUCAÇÃO E CULTURA\nCENTRO DE FORMAÇÃO E APERFEIÇOAMENTO DE PRAÇAS \"CEL MOREIRA\"",
+  titulo:"ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", turma:"CFP 2026/2027", escalante:"", assinante:"",
+  cargo:"Chefe do Corpo de Alunos - CFAP", companhias:"2ª CIA: 6-10\n3ª CIA: 11-15\n4ª CIA: 16-20\n5ª CIA: 21-25\n6ª CIA: 26-30",
+  diasAntecedencia:3, auto:true
+};
+// alterações que impedem o aluno de ser escalado (palavras para reconhecer na lista colada)
+const TIPOS_IMP = [
+  {t:"DM", nome:"DM (Dispensa Médica)", rx:/\b(DM|DISPENSA|ATESTADO|MEDIC)/i},
+  {t:"Fora do CFAP", nome:"Fora do CFAP", rx:/FORA/i},
+  {t:"Licença", nome:"Licença", rx:/LICEN/i},
+  {t:"Férias", nome:"Férias", rx:/F[ÉE]RIAS/i},
+  {t:"Missão", nome:"Missão / representação", rx:/MISS|REPRESENT|CURSO|EVENTO/i},
+  {t:"Baixa hospitalar", nome:"Baixa hospitalar", rx:/BAIXA|HOSPITAL|INTERNA/i},
+  {t:"Luto / núpcias", nome:"Luto / núpcias", rx:/LUTO|N[ÚU]PCIAS|NOJO|GALA/i},
+  {t:"Outro", nome:"Outro motivo", rx:/$^/}
+];
+
+/* ===================== utilidades ===================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const iso = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d); };
+const hoje = () => iso(new Date());
+const addDias = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const fmt = s => s.slice(8,10)+"/"+s.slice(5,7);
+const fmtLongo = s => s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4);
+const pelDe = n => Math.floor(n/100);
+const copia = o => JSON.parse(JSON.stringify(o));  // os dados recebidos vêm congelados: copiar antes de editar
+
+/* ===================== estado ===================== */
+let db = null, downloads = null, podeEscrever = true;
+const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, pronto:{alunos:false, escalas:false} };
+const ui = { view:"escala", data:hoje(), flash:null, previa:null, destaque:false, filtro:"", esc:null, busca2:"", altPrevia:null };
+
+function aluno(n){ return S.alunosMap.get(n); }
+function nomeAl(n){ const a = aluno(n); return a ? `AL SD PM ${a.n} ${a.g}` : (n ? `AL SD PM ${n}` : "—"); }
+function reindex(){
+  S.alunos.sort((a,b)=>a.n-b.n);
+  S.alunosMap = new Map(S.alunos.map(a=>[a.n,a]));
+  S.ativos = S.alunos.filter(a=>a.a!==0);
+  S.cias = parseCias(S.cfg.companhias);
+}
+function parseCias(txt){
+  const out = [];
+  String(txt||"").split("\n").forEach(l=>{
+    const m = l.match(/^\s*(.+?)\s*:\s*(\d+)\s*[-–a]+\s*(\d+)/i);
+    if (m) out.push({nome:m[1].trim(), de:+m[2], ate:+m[3]});
+  });
+  return out;
+}
+function ciaDoAluno(n){ const p = pelDe(n); return S.cias.find(c=>p>=c.de && p<=c.ate); }
+function faixa(c){ return `${c.de}° AO ${c.ate}° PEL`; }
+function impedimento(n, data){ return S.imp.find(i=>i.n===n && i.ini<=data && data<=i.fim); }
+// (motivos: DM, fora do CFAP, licença, férias, missão, baixa, luto/núpcias, outro)
+
+/* ===================== regras da escala ===================== */
+function modeloPadrao(data){ const w = parse(data).getDay(); return w===0 ? "domingo" : w===6 ? "sabado" : "util"; }
+function servicosDe(data){ return (S.escalas[data] && S.escalas[data].vagas) || []; }
+function titularEm(n, data){ return servicosDe(data).some(v=>v.n===n && v.t==="tit"); }
+function datasAntes(data){ return Object.keys(S.escalas).filter(d=>d<data).sort(); }
+function contagem(f, data){
+  const c = new Map();
+  for (const d in S.escalas){ if (d===data) continue;
+    for (const v of servicosDe(d)) if (v.f===f && v.t==="tit" && v.n) c.set(v.n,(c.get(v.n)||0)+1); }
+  return c;
+}
+function ultimoNumero(f, data){
+  const ds = datasAntes(data);
+  for (let i=ds.length-1;i>=0;i--){
+    const vs = servicosDe(ds[i]).filter(v=>v.f===f && v.n);
+    if (vs.length) return vs.reduce((m,v)=>v.v>=m.v?v:m).n;
+  }
+  return null;
+}
+function elegivel(n, data, usados, tipo){
+  const a = aluno(n);
+  if (!a || a.a===0 || usados.has(n) || impedimento(n,data)) return false;
+  if (titularEm(n, addDias(data,-1))) return false;               // folga: tirou serviço ontem
+  if (tipo==="sob" && (impedimento(n, addDias(data,1)) || titularEm(n, addDias(data,2)))) return false; // amanhã vira titular
+  return true;
+}
+function filaDe(f, cia){
+  const lista = cia ? S.ativos.filter(a=>{ const p=pelDe(a.n); return p>=cia.de && p<=cia.ate; }) : S.ativos.slice();
+  return lista.map(a=>a.n);
+}
+function girar(fila, i){ return fila.slice(i).concat(fila.slice(0,i)); }
+// funções sem repetição: o menor número (a partir do início da fila) que ainda não cumpriu
+function escolherCiclo(f, cia, data, usados, tipo, qtd){
+  let fila = filaDe(f, cia);
+  if (!fila.length) return [];
+  const ini = cia ? 0 : Math.floor((FUNCOES[f].inicio||0) * fila.length) % fila.length;
+  fila = girar(fila, ini);
+  const cont = contagem(f, data);
+  const aptos = fila.filter(n=>elegivel(n,data,usados,tipo));
+  if (!aptos.length) return [];
+  const min = Math.min(...aptos.map(n=>cont.get(n)||0));
+  return aptos.filter(n=>(cont.get(n)||0)===min).slice(0,qtd);
+}
+// funções livres em bloco: continua depois do último escalado, números seguidos do mesmo pelotão
+function escolherBloco(f, data, usados, qtd){
+  let fila = filaDe(f, null);
+  if (!fila.length) return [];
+  const ult = ultimoNumero(f, data);
+  let i = ult == null ? Math.floor((FUNCOES[f].inicio||0)*fila.length) % fila.length : fila.findIndex(n=>n>ult);
+  if (i < 0) i = 0;
+  fila = girar(fila, i);
+  const aptos = fila.filter(n=>elegivel(n,data,usados,"tit"));
+  const tentados = new Set();
+  for (const n of aptos){
+    const p = pelDe(n); if (tentados.has(p)) continue; tentados.add(p);
+    const bloco = aptos.filter(x=>pelDe(x)===p && x>=n);
+    if (bloco.length >= qtd) return bloco.slice(0,qtd);
+  }
+  return aptos.slice(0,qtd);
+}
+function gerarManutencao(data){
+  const pels = [...new Set(S.ativos.map(a=>pelDe(a.n)))].sort((a,b)=>a-b);
+  if (!pels.length) return [];
+  let ultimo = null;
+  const ds = datasAntes(data);
+  for (let i=ds.length-1;i>=0 && ultimo==null;i--){ const m = S.escalas[ds[i]].manut; if (m && m.length) ultimo = m[m.length-1].p; }
+  let k = ultimo==null ? 0 : pels.findIndex(p=>p>ultimo); if (k<0) k=0;
+  const out = [];
+  LOCAIS.forEach(([local,q])=>{ for (let j=0;j<q;j++){ out.push({local, p:pels[k % pels.length]}); k++; } });
+  return out;
+}
+function gerarEscala(data, modelo){
+  modelo = modelo || modeloPadrao(data);
+  const M = MODELOS[modelo], usados = new Set(), vagas = [];
+  const ontem = servicosDe(addDias(data,-1));
+  const ordem = M.funcoes.slice().sort((a,b)=>(FUNCOES[b].ciclo?1:0)-(FUNCOES[a].ciclo?1:0)); // sem repetição primeiro
+  for (const f of ordem){
+    const F = FUNCOES[f];
+    const grupos = F.porCia ? S.cias : [null];
+    for (const cia of grupos){
+      const ciaNome = cia ? cia.nome : null;
+      const tit = [];
+      for (let v=1; v<=F.vagas; v++){
+        let n = null;
+        if (F.sob){
+          const s = ontem.find(x=>x.f===f && x.cia===ciaNome && x.v===v && x.t==="sob");
+          if (s && s.n && aluno(s.n) && aluno(s.n).a!==0 && !usados.has(s.n) && !impedimento(s.n,data)) n = s.n;
+        }
+        if (n) usados.add(n);
+        tit.push(n);
+      }
+      const faltam = tit.filter(n=>!n).length;
+      if (faltam){
+        const extra = F.ciclo ? escolherCiclo(f,cia,data,usados,"tit",faltam) : escolherBloco(f,data,usados,faltam);
+        let k = 0;
+        for (let i=0;i<tit.length;i++) if (!tit[i] && extra[k]!=null){ tit[i]=extra[k++]; usados.add(tit[i]); }
+      }
+      tit.forEach((n,i)=>vagas.push({f, cia:ciaNome, v:i+1, t:"tit", n:n||null}));
+      if (F.sob){
+        const sob = escolherCiclo(f,cia,data,usados,"sob",F.vagas);
+        for (let i=0;i<F.vagas;i++){ const n = sob[i]||null; if (n) usados.add(n); vagas.push({f, cia:ciaNome, v:i+1, t:"sob", n}); }
+      }
+    }
+  }
+  const anterior = S.escalas[data] || {};
+  return {data, modelo, vagas, manut: M.manut ? gerarManutencao(data) : [],
+          oficial: anterior.oficial||"", adjunto: anterior.adjunto||"", situacao:"rascunho", geradaEm:new Date().toISOString()};
+}
+// Por que o aluno não pode (ou só pode com aviso) entrar nesta vaga
+function textoImp(imp){ return `${imp.tipo}${imp.det ? " — "+imp.det : ""} até ${fmt(imp.fim)} (pode a partir de ${fmt(addDias(imp.fim,1))})`; }
+function motivo(n, e, vObj){
+  const a = aluno(n);
+  if (!a) return {nivel:"bloqueio", texto:"Não cadastrado"};
+  if (a.a===0) return {nivel:"bloqueio", texto:"Desligado"};
+  const imp = impedimento(n, e.data);
+  if (imp) return {nivel:"bloqueio", texto:textoImp(imp)};
+  const outro = e.vagas.find(x=>x!==vObj && x.n===n);
+  if (outro) return {nivel:"bloqueio", texto:"Já escalado hoje: "+rotuloVaga(outro)};
+  const F = FUNCOES[vObj.f];
+  if (F.porCia){ const c = ciaDoAluno(n); if (!c || c.nome!==vObj.cia) return {nivel:"bloqueio", texto:`É da ${c?c.nome:"outra companhia"}`}; }
+  if (titularEm(n, addDias(e.data,-1))) return {nivel:"aviso", texto:"Tirou serviço ontem (sem folga)"};
+  if (vObj.t==="sob" && impedimento(n, addDias(e.data,1))) return {nivel:"aviso", texto:"Impedido amanhã: "+textoImp(impedimento(n, addDias(e.data,1)))};
+  if (F.ciclo){ const c = contagem(vObj.f, e.data).get(n)||0; if (c) return {nivel:"aviso", texto:`Já foi ${F.nome.toLowerCase()} (${c}x)`}; }
+  return {nivel:"ok", texto:"Disponível"};
+}
+// Textos do documento: o padrão do modelo, com o que foi mudado à mão nesta escala
+function docInfo(e){
+  const M = MODELOS[e.modelo], d = e.doc || {}, nomes = {};
+  Object.keys(FUNCOES).forEach(f=>nomes[f] = (d.nomes && d.nomes[f]) || FUNCOES[f].nome);
+  return {
+    titulo: d.titulo != null ? d.titulo : S.cfg.titulo,
+    turma: d.turma || M.turma.map(r=>r.map(x=>x.replace("{T}", S.cfg.turma))),
+    baliz: d.baliz != null ? d.baliz : (M.balizHorario || ""),
+    adia: d.adia != null ? d.adia : "06H45MIN ATÉ O NECESSÁRIO",
+    missao: d.missao != null ? d.missao : "A CARGO DO OFICIAL DE DIA",
+    nomes,
+    textos: d.textos || M.textos.map(t=>TXT[t].join("\n"))
+  };
+}
+function problemas(e){
+  const out = [];
+  for (const v of e.vagas){
+    if (!v.n){ if (v.t==="tit") out.push({v, nivel:"vaga", motivo:"vaga em aberto"}); continue; }
+    const imp = impedimento(v.n, e.data);
+    if (imp) out.push({v, nivel:"bloqueio", motivo:"não pode: " + textoImp(imp)});
+  }
+  return out;
+}
+
+/* ===================== gravação ===================== */
+async function salvarEscala(e){
+  S.escalas[e.data] = e;
+  if (db) await db.collection("escalas").doc(e.data).set(copia(e));
+}
+async function salvarAlunos(){
+  reindex();
+  if (db) await db.doc("cfap/alunos").set({lista: S.alunos.map(a=>[a.n,a.g,a.a===0?0:1])});
+}
+async function salvarImp(){ if (db) await db.doc("cfap/impedimentos").set({lista:S.imp}); }
+async function salvarCfg(){ reindex(); if (db) await db.doc("cfap/config").set(S.cfg); }
+
+// geração automática: hoje e os próximos dias sempre prontos (nunca altera dia já gerado)
+let gerandoAuto = false;
+async function geracaoAutomatica(){
+  if (gerandoAuto || !podeEscrever || !S.cfg.auto || !S.ativos.length || !S.pronto.escalas) return;
+  gerandoAuto = true;
+  try {
+    if (db){ const r = await db.doc("cfap/geracao").acquire({ttlMs:30000}).catch(()=>({acquired:false})); if (!r.acquired) return; }
+    let n = 0;
+    for (let k=0;k<=(+S.cfg.diasAntecedencia||3);k++){
+      const d = addDias(hoje(),k);
+      if (!S.escalas[d]){ await salvarEscala(gerarEscala(d)); n++; }
+    }
+    if (n){ flash(`Geração automática: ${n} escala(s) dos próximos dias pronta(s) para conferir.`, "info"); render(); }
+  } catch(e){ /* tenta de novo na próxima abertura */ }
+  finally { gerandoAuto = false; }
+}
+
+/* ===================== PDF no modelo oficial ===================== */
+function nomeArquivo(data){ const d=parse(data); return `ESCALA DE SERVICO INTERNO CFP - ${pad(d.getDate())}.${pad(d.getMonth()+1)}.${String(d.getFullYear()).slice(2)} (${DIAS[d.getDay()]}).pdf`; }
+function montarPDF(e, escala){
+  // Reproduz o documento oficial (feito em Excel): moldura em volta de tudo, linhas compactas,
+  // mesmas cores e larguras de coluna do PDF de 30/11.
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:"mm", format:"a4"});
+  const M = MODELOS[e.modelo], cfg = S.cfg, k = escala, I = docInfo(e);
+  // cores medidas no PDF oficial assinado
+  const VERM=[250,95,95], CINZA=[231,230,230], CINZA_ESC=[217,217,217], AZUL=[214,220,228], AMAR=[255,255,0], BRANCO=[255,255,255];
+  const X0 = 7.5, LARG = 195;
+  const COLS = [0.193, 0.153, 0.233, 0.231, 0.19].map(f=>f*LARG);
+  const C = (content, o={}) => ({content, colSpan:o.cs||1, rowSpan:o.rs||1,
+      styles:Object.assign({fillColor:o.fill||BRANCO}, o.left?{halign:"left"}:{}, {fontSize:(o.size||7.2)*k}, o.normal?{fontStyle:"normal"}:{})});
+  const al = v => v && v.n ? nomeAl(v.n).toUpperCase() : "—";
+  const vs = e.vagas;
+  const get = (f,cia,v,t) => vs.find(x=>x.f===f && x.cia===cia && x.v===v && x.t===t);
+
+  // ---- cabeçalho dentro da moldura
+  const Y0 = 19;  // a moldura começa na mesma altura do original
+  const linhas = cfg.cabecalho.split("\n").filter(Boolean);
+  const passo = 3.85*k;
+  let y = Y0 + 1.2;
+  doc.setTextColor(0);
+  linhas.forEach((l,i)=>{ doc.setFont("helvetica", i===linhas.length-1 ? "bold":"normal"); doc.setFontSize(9.6*k); doc.text(l, X0 + LARG/2, y + 2.9*k + i*passo, {align:"center"}); });
+  const altCab = Math.max(linhas.length*passo + 1.2, 13.5*k);
+  const brasao = (img, lado) => { try { const pr = doc.getImageProperties(img), h = altCab - 0.8, w = h * pr.width / pr.height;
+      doc.addImage(img, "PNG", lado==="esq" ? X0 + 0.8 : X0 + LARG - 0.8 - w, Y0 + 0.4, w, h); } catch(_){} };
+  if (S.bras.esq) brasao(S.bras.esq, "esq");
+  if (S.bras.dir) brasao(S.bras.dir, "dir");
+  y = Y0 + altCab;
+
+  // ---- corpo
+  const body = [];
+  body.push([C(I.titulo,{cs:5, fill:VERM, size:10.5})]);
+  const aux1 = get("aux",null,1,"tit"), aux2 = get("aux",null,1,"sob");
+  body.push([C(`DATA: ${fmtLongo(e.data)} (${DIAS[parse(e.data).getDay()]})
+OFICIAL DE DIA: ${e.oficial||"________________"}
+ADJUNTO AO OF. DE DIA: ${e.adjunto||"________________"}`,{cs:5, fill:CINZA, size:8.6})]);
+  if (M.funcoes.includes("aux")) body.push([C(`${I.nomes.aux}: ${al(aux1)}${aux2?"  / SOBREAVISO: "+al(aux2):""}`,{cs:5, size:8.6})]);
+  body.push([C("",{cs:4, fill:CINZA_ESC}), C("HORÁRIO",{fill:CINZA_ESC, size:6.4})]);
+  I.turma.forEach(([t,p,h])=>body.push([C(t,{cs:2, size:7}), C(p,{cs:2, size:6.6}), C(h,{size:6})]));
+  if (M.funcoes.includes("baliz")){
+    body.push([C("FUNÇÃO",{cs:2, fill:CINZA_ESC}), C("ALUNOS",{cs:2, fill:CINZA_ESC}), C("HORÁRIO",{fill:CINZA_ESC})]);
+    const b = vs.filter(x=>x.f==="baliz").sort((a,b)=>a.v-b.v);
+    for (let i=0;i<b.length;i+=2){
+      const row = [C(I.nomes.baliz,{cs:2}), C(al(b[i])), C(al(b[i+1]))];
+      if (i===0) row.push(C(I.baliz,{rs:Math.ceil(b.length/2), size:6}));
+      body.push(row);
+    }
+  }
+  body.push(["COMPANHIAS","PELOTÕES","ALUNO DE DIA","SOBREAVISO","HORÁRIO"].map(t=>C(t,{fill:VERM, size:7})));
+  S.cias.forEach((c,i)=>{
+    const row = [C(`${I.nomes.adia} DA ${c.nome}${M.sufixoCia||""}`,{fill:CINZA, size:8.6}), C(faixa(c),{fill:CINZA, size:8.6}),
+                 C(al(get("adia",c.nome,1,"tit"))), C(al(get("adia",c.nome,1,"sob")))];
+    if (i===0) row.push(C(I.adia,{rs:S.cias.length, size:6.4}));
+    body.push(row);
+  });
+  const missoes = ["hast","dobra","mestre"].filter(f=>M.funcoes.includes(f));
+  if (missoes.length){
+    body.push([C("MISSÃO",{cs:2, fill:AZUL, size:8.4}), C("ALUNO ESCALADO"), C("ALUNO ESCALADO"), C("HORÁRIO")]);
+    missoes.forEach((f,i)=>{
+      const row = [C(I.nomes[f],{cs:2, fill:AZUL, size:6.8}), C(al(get(f,null,1,"tit"))), C(al(get(f,null,2,"tit")))];
+      if (i===0) row.push(C(I.missao,{rs:missoes.length, size:6.4}));
+      body.push(row);
+    });
+  }
+  if (e.manut && e.manut.length){
+    body.push([C("MANUTENÇÃO DO CFAP",{cs:5, fill:VERM, size:10})]);
+    body.push([C("LOCAL",{cs:3, fill:CINZA, size:8.4}), C("PELOTÕES",{cs:2, fill:CINZA, size:8.4})]);
+    const por = {}; e.manut.forEach(m=>{ (por[m.local]=por[m.local]||[]).push(m.p); });
+    Object.keys(por).forEach(l=>body.push([C(l,{cs:3, size:8.2}), C(por[l].map(p=>p ? p+"° PELOTÃO" : "—").join("/ "),{cs:2, size:8.2})]));
+  }
+  I.textos.forEach(bloco=>{
+    const ls = String(bloco||"").split("\n").map(x=>x.trim()).filter(Boolean);
+    if (!ls.length) return;
+    if (/^OBS/i.test(ls[0])) body.push([C(ls.join(" "),{cs:5, fill:AMAR, size:6.4})]);
+    else { body.push([C(ls[0],{cs:5, fill:CINZA, size:6.8})]); ls.slice(1).forEach(l=>body.push([C(l,{cs:5, left:true, size:6.8})])); }
+  });
+  if (e.obs) body.push([C("OBS.: "+e.obs,{cs:5, left:true, size:6})]);
+  body.push([C("ESCALANTE: "+(cfg.escalante||"________________"),{cs:5, left:true, size:6.8})]);
+
+  doc.autoTable({
+    startY:y, margin:{left:X0, right:210-X0-LARG}, theme:"grid", body, tableWidth:LARG,
+    styles:{font:"helvetica", fontStyle:"bold", fontSize:6.6*k, cellPadding:{top:0.22*k, bottom:0.22*k, left:0.6, right:0.6},
+            halign:"center", valign:"middle", lineColor:[0,0,0], lineWidth:0.18, textColor:[0,0,0], overflow:"linebreak", minCellHeight:0},
+    columnStyles:{0:{cellWidth:COLS[0]},1:{cellWidth:COLS[1]},2:{cellWidth:COLS[2]},3:{cellWidth:COLS[3]},4:{cellWidth:COLS[4]}}
+  });
+  // ---- assinatura dentro da moldura
+  const fimTab = doc.lastAutoTable.finalY;
+  const yAss = fimTab + 13*k;
+  doc.setFont("helvetica","normal"); doc.setFontSize(6.8*k); doc.setTextColor(0);
+  doc.text(cfg.assinante || "________________________________", X0 + LARG/2, yAss, {align:"center"});
+  doc.setFontSize(6*k);
+  doc.text(cfg.cargo || "", X0 + LARG/2, yAss + 2.8*k, {align:"center"});
+  const Y1 = yAss + 4.2*k;
+  doc.setDrawColor(0); doc.setLineWidth(0.25);
+  doc.rect(X0, Y0, LARG, Y1 - Y0);                       // moldura em volta de tudo
+  doc.line(X0, fimTab, X0, Y1); doc.line(X0+LARG, fimTab, X0+LARG, Y1);
+  if ((doc.getNumberOfPages() > 1 || Y1 > 287) && k > 0.5) return montarPDF(e, k - 0.05); // sempre numa página
+  doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: cfg.escalante || "CFAP"});
+  return doc.output("blob");
+}
+async function baixarPDF(data){
+  const e = S.escalas[data]; if (!e) return;
+  if (!window.jspdf){ flash("Não foi possível carregar o gerador de PDF. Recarregue a página.", "crit"); render(); return; }
+  const blob = montarPDF(e, 0.84);  // mesma escala de letras e linhas do documento original
+  if (!downloads){ flash("Este visualizador não permite salvar arquivos. Abra a página no navegador (claude.ai) para baixar o PDF.", "warn"); render(); return; }
+  try { await downloads.save({filename: nomeArquivo(data), data: blob}); flash(`PDF salvo: ${nomeArquivo(data)}. Agora é só enviar no grupo.`); }
+  catch(err){ if (err && err.code !== "declined") flash("O PDF não foi salvo ("+(err && err.code || "erro")+"). Tente de novo.", "warn"); }
+  render();
+}
+
+/* ===================== leitura de documentos (alunos) ===================== */
+const RX_PREFIXO = /\bAL\.?\s*SD\.?\s*PM\.?\s*(?:N[º°O]?\.?\s*)?(\d{3,5})\s*[-–—:]?\s*([A-ZÀ-ÖØ-Ý][A-ZÀ-ÖØ-Ý'’.\- ]*?)(?=\s*(?:\bAL\.?\s*SD|[\/|;,()\d]|\s{2,}|\n|$))/gi;
+const RX_LINHA = /^\s*(\d{3,5})\s*[-–—.;:,]?\s*([A-Za-zÀ-ÖØ-öø-ý][A-Za-zÀ-ÖØ-öø-ý'’.\- ]{1,60}?)\s*$/gm;
+const FORA = new Set(["HORÁRIO","HORARIO","SOBREAVISO","ALUNO","ALUNOS","PELOTÃO","PELOTAO","CIA","ESCALADO"]);
+function limparNome(s){ let p = s.replace(/\s+/g," ").replace(/^[\s.\-–—]+|[\s.\-–—]+$/g,"").toUpperCase().split(" "); while (p.length && FORA.has(p[p.length-1])) p.pop(); return p.join(" "); }
+function extrairAlunos(texto){
+  let achados = [...texto.matchAll(RX_PREFIXO)].map(m=>[+m[1], limparNome(m[2])]);
+  if (!achados.length) achados = [...texto.matchAll(RX_LINHA)].map(m=>[+m[1], limparNome(m[2])]);
+  const vistos = new Set(), out = [];
+  for (const [n,g] of achados){ if (vistos.has(n) || !g || g.length<2) continue; vistos.add(n);
+    const atual = aluno(n); out.push({n, g, pel:pelDe(n), sit: !atual ? "novo" : atual.g===g ? "igual" : "alterado", atual: atual ? atual.g : "", marcado: !atual || atual.g!==g}); }
+  return out.sort((a,b)=>a.n-b.n);
+}
+async function textoDoArquivo(file){
+  const nome = file.name.toLowerCase(), buf = await file.arrayBuffer();
+  if (nome.endsWith(".pdf")){
+    if (!window.pdfjsLib) throw new Error("leitor de PDF indisponível");
+    const pdf = await window.pdfjsLib.getDocument({data:new Uint8Array(buf), disableWorker:true}).promise;
+    let t = "";
+    for (let i=1;i<=pdf.numPages;i++){ const c = await (await pdf.getPage(i)).getTextContent(); t += c.items.map(it=>it.str+(it.hasEOL?"\n":" ")).join("") + "\n"; }
+    return t;
+  }
+  if (nome.endsWith(".docx") || nome.endsWith(".odt")){
+    const zip = await window.JSZip.loadAsync(buf);
+    const xml = await (zip.file(nome.endsWith(".docx") ? "word/document.xml" : "content.xml")).async("string");
+    const sep = xml.replace(/<\/w:p>|<\/w:tc>|<w:br\/>|<\/text:p>|<\/text:h>|<\/table:table-cell>|<text:line-break\/>/g,"\n").replace(/<[^>]+>/g,"");
+    const ta = document.createElement("textarea"); ta.innerHTML = sep; return ta.value;
+  }
+  if (nome.endsWith(".doc")){
+    const a = new TextDecoder("utf-16le").decode(buf), b = new TextDecoder("windows-1252").decode(buf);
+    return (a+"\n"+b).replace(/[^\wÀ-ÿ\s.,;:\/()ºª°'’\-–]/g,"\n");
+  }
+  if (/\.(xlsx|xls|ods|csv)$/.test(nome)){
+    const wb = window.XLSX.read(buf, {type:"array"});
+    const linhas = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:""});
+    const cab = (linhas[0]||[]).map(c=>String(c).toUpperCase());
+    const iN = cab.findIndex(c=>/N[UÚ]MERO|^N[º°O]?$/.test(c)), iG = cab.findIndex(c=>/NOME/.test(c) && !/COMPLETO/.test(c));
+    if (iN>=0 && iG>=0) return linhas.slice(1).map(l=>`${l[iN]} ${l[iG]}`).join("\n");
+    return linhas.map(l=>l.join("  ")).join("\n");
+  }
+  return new TextDecoder("utf-8").decode(buf);
+}
+async function lerArquivo(file){
+  try {
+    const texto = await textoDoArquivo(file);
+    const lista = extrairAlunos(texto);
+    if (!lista.length){ flash(`Nenhum aluno encontrado em “${file.name}”. O documento precisa ter linhas como “AL SD PM 1018 YONE” ou “1018 YONE”. PDF escaneado (foto) não tem texto: cole a lista.`, "warn"); }
+    else ui.previa = {origem:`documento “${file.name}”`, lista};
+  } catch(err){ flash(`Não foi possível ler “${file.name}”. Envie PDF, Word (.doc/.docx), LibreOffice (.odt), planilha (.xlsx/.csv) ou texto.`, "crit"); }
+  render();
+}
+
+/* ===================== telas ===================== */
+const main = $("#main");
+function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
+function setView(){
+  const h = location.hash.replace("#","");
+  ui.view = ["escala","alunos","alteracoes","ajustes"].includes(h) ? h : "escala";
+  document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===ui.view ? "page":"false"));
+  render();
+}
+function render(){
+  const v = {escala:vEscala, alunos:vAlunos, alteracoes:vImp, ajustes:vAjustes}[ui.view];
+  let html = "";
+  if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
+  main.innerHTML = html + v();
+  $("#estado").textContent = db ? (podeEscrever ? `${S.ativos.length} alunos · dados compartilhados` : `${S.ativos.length} alunos · somente consulta`) : "Modo local (sem salvar)";
+}
+function vazioAlunos(){
+  return `<section class="panel"><h2>Primeiro, suba a lista de alunos</h2>
+    <div class="empty"><p>A escala é montada a partir da lista de alunos do CFAP (número e nome de guerra). Envie um PDF, Word ou planilha com a relação, ou cole a lista.</p>
+    <a class="btn grande" href="#alunos">Subir lista de alunos</a></div></section>`;
+}
+function vEscala(){
+  if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
+  if (!S.ativos.length) return vazioAlunos();
+  const d = ui.data, e = S.escalas[d], w = parse(d).getDay();
+  let h = `<div class="pagehead"><h1>Escala de ${DIAS_C[w]}, ${fmtLongo(d)}</h1>
+    <div class="datenav"><button class="btn ghost" data-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
+    <label class="dn-date"><input type="date" id="dn" value="${d}" data-chg="data" aria-label="Escolher data"></label>
+    <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button>
+    ${d===hoje() ? '<span class="pill info">Hoje</span>' : '<button class="btn ghost sm" data-act="hoje">Hoje</button>'}</div></div>`;
+  // próximos dias
+  h += `<div class="semana">${[0,1,2,3,4,5,6].map(k=>{ const x=addDias(hoje(),k), ex=S.escalas[x], pb = ex ? problemas(ex).filter(p=>p.nivel==="bloqueio").length : 0;
+    return `<button class="dia${x===d?' on':''}" data-act="ir" data-d="${x}"><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}</span>${!ex?'<span class="pill mute">Não gerada</span>':pb?`<span class="pill crit">${pb} indisponível</span>`:ex.situacao==="publicada"?'<span class="pill ok">Publicada</span>':'<span class="pill warn">Conferir</span>'}</button>`; }).join("")}</div>`;
+  if (!e){
+    return h + `<section class="panel destaque"><h2>Gerar a escala deste dia</h2>
+      <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <div class="field"><label for="g-mod">Modelo</label><select id="g-mod">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===modeloPadrao(d)?" selected":""}>${esc(m.nome)}</option>`).join("")}</select></div>
+        <div class="toolbar"><button class="btn grande" data-act="gerar-pdf" ${podeEscrever?"":"disabled"}>Gerar e baixar PDF</button><button class="btn grande ghost" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar e conferir antes</button></div>
+      </div>
+      <p class="hint">O sistema segue a ordem dos números (601, 602, 603…), não repete Aluno de Dia nem Auxiliar até todos cumprirem, pula quem está impedido e promove o sobreaviso de ontem a titular. <b>Gerar e baixar PDF</b>: sai pronto para o WhatsApp. <b>Gerar e conferir antes</b>: você pode trocar alunos e mudar qualquer texto, horário ou local antes de baixar.</p></section>`;
+  }
+  const M = MODELOS[e.modelo], probs = problemas(e), bloq = probs.filter(p=>p.nivel==="bloqueio");
+  h += `<section class="panel destaque">
+    <div class="ph"><h2>Documento da escala</h2><span class="muted">${esc(nomeArquivo(d))}</span></div>
+    <div class="toolbar">
+      <button class="btn grande" data-act="pdf">Baixar PDF para enviar no grupo</button>
+      ${e.situacao!=="publicada" && podeEscrever ? '<button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill ok">Publicada</span>'}
+      ${podeEscrever ? `<select id="r-mod" class="dn-date" aria-label="Modelo">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===e.modelo?" selected":""}>${esc(m.nome)}</option>`).join("")}</select>
+      <button class="btn ghost" data-act="refazer" data-confirm>Refazer</button>` : ""}
+    </div>
+    <p class="hint">Modelo: <b>${esc(M.nome)}</b>. O PDF sai em uma página, no layout oficial, pronto para enviar no grupo ou assinar no gov.br.${bloq.length ? ` <b style="color:var(--crit)">Atenção: ${bloq.length} aluno(s) indisponível(is) — resolva abaixo antes de enviar.</b>` : ""}</p>
+  </section>`;
+  if (probs.length) h += `<div style="display:flex;flex-direction:column;gap:8px">${probs.map(p=>`<div class="flash ${p.nivel==="bloqueio"?"crit":"warn"}"><b>${esc(rotuloVaga(p.v))}:</b> ${esc(p.v.n?nomeAl(p.v.n):"")} ${esc(p.motivo)}
+      ${p.nivel==="bloqueio" && podeEscrever ? ` <button class="mini" data-act="subst" data-f="${p.v.f}" data-cia="${esc(p.v.cia||"")}" data-v="${p.v.v}" data-t="${p.v.t}">${p.v.t==="tit"&&FUNCOES[p.v.f].sob?"Substituir pelo sobreaviso":"Substituir"}</button>`:""}</div>`).join("")}</div>`;
+  h += `<section class="panel"><h2>Oficial de Dia e Adjunto</h2><div class="form">
+      <div class="field"><label for="e-of">Oficial de Dia</label><input id="e-of" value="${esc(e.oficial)}" placeholder="1° TEN PM NOME" data-chg="cab" data-k="oficial"${podeEscrever?"":" disabled"}></div>
+      <div class="field"><label for="e-adj">Adjunto ao Oficial de Dia</label><input id="e-adj" value="${esc(e.adjunto)}" placeholder="SUB TEN PM NOME" data-chg="cab" data-k="adjunto"${podeEscrever?"":" disabled"}></div>
+      <div class="field"><label for="e-obs">Observação (sai no documento)</label><input id="e-obs" value="${esc(e.obs||"")}" data-chg="cab" data-k="obs"${podeEscrever?"":" disabled"}></div></div></section>`;
+  const I = docInfo(e), dis = podeEscrever ? "" : " disabled";
+  const linha = (rot, sub, cells, hor) => `<tr><th>${esc(rot)}${sub?`<small>${esc(sub)}</small>`:""}</th>${cells.map(c=>`<td>${c}</td>`).join("")}<td class="muted" style="font-size:.82rem">${esc(hor||"")}</td></tr>`;
+  const g = (f,cia,v,t) => e.vagas.find(x=>x.f===f && x.cia===cia && x.v===v && x.t===t);
+  let t = `<section class="panel" id="alunos-escalados"><div class="ph"><h2>Alunos escalados</h2><span class="hint">Cada aluno só pode ter uma função por dia. Para trocar, clique em <b>Trocar</b>: aparece quem pode e quem não pode, com o motivo.</span></div>`;
+  if (ui.esc) t += painelTrocar(e);
+  t += `<div class="tblwrap"><table class="tbl"><thead><tr><th>Função</th><th>Titular</th><th>Sobreaviso</th><th>Horário</th></tr></thead><tbody>`;
+  if (M.funcoes.includes("aux")) t += linha(I.nomes.aux, "", [vaga(e,g("aux",null,1,"tit")), vaga(e,g("aux",null,1,"sob"))], "");
+  S.cias.forEach(c=>{ t += linha(`${I.nomes.adia} DA ${c.nome}`, faixa(c), [vaga(e,g("adia",c.nome,1,"tit")), vaga(e,g("adia",c.nome,1,"sob"))], I.adia); });
+  t += `</tbody></table></div>`;
+  const outras = M.funcoes.filter(f=>!FUNCOES[f].sob);
+  if (outras.length){
+    t += `<div class="tblwrap"><table class="tbl"><thead><tr><th>Função / missão</th><th>Aluno</th><th>Aluno</th><th>Horário</th></tr></thead><tbody>`;
+    outras.forEach(f=>{ const vs = e.vagas.filter(x=>x.f===f).sort((a,b)=>a.v-b.v);
+      for (let i=0;i<vs.length;i+=2) t += linha(I.nomes[f], "", [vaga(e,vs[i]), vs[i+1]?vaga(e,vs[i+1]):""], f==="baliz" ? I.baliz.replace("\n"," ") : I.missao); });
+    t += `</tbody></table></div>`;
+  }
+  t += `</section>`;
+  // ---- tudo do documento pode ser mudado à mão (opcional)
+  const pels = [...new Set(S.ativos.map(a=>pelDe(a.n)))].sort((a,b)=>a-b);
+  t += `<details class="panel"${ui.editDoc?" open":""} id="edit-doc"><summary><h2 style="display:inline">Mudar textos, horários e locais do documento</h2> <span class="muted">(opcional)</span></summary>
+    <p class="hint">Tudo o que você mudar aqui vale só para esta escala e sai no PDF. Se não mudar nada, o documento sai no padrão.</p>
+    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+      <div class="field" style="grid-column:1/-1"><label for="d-tit">Título</label><input id="d-tit" value="${esc(I.titulo)}" data-doc="titulo"${dis}></div>
+    </div>
+    <h3>Linhas da turma (turma · pelotões ou dispositivo · horário)</h3>
+    ${I.turma.map((r,i)=>`<div class="form" style="grid-template-columns:1fr 2fr 1.4fr auto">${r.map((x,j)=>`<div class="field"><input value="${esc(x)}" data-doc="turma" data-r="${i}" data-c="${j}" aria-label="Linha ${i+1}, coluna ${j+1}"${dis}></div>`).join("")}${podeEscrever?`<button class="btn ghost sm danger" data-act="doc-rm-turma" data-i="${i}">Tirar</button>`:""}</div>`).join("")}
+    ${podeEscrever?'<div><button class="btn ghost sm" data-act="doc-add-turma">+ Linha da turma</button></div>':""}
+    <h3>Horários e locais</h3>
+    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      ${M.funcoes.includes("baliz")?`<div class="field"><label for="d-bal">Balizadores (horário e local)</label><textarea id="d-bal" rows="2" data-doc="baliz"${dis}>${esc(I.baliz)}</textarea></div>`:""}
+      <div class="field"><label for="d-adia">Aluno de Dia</label><textarea id="d-adia" rows="2" data-doc="adia"${dis}>${esc(I.adia)}</textarea></div>
+      ${M.funcoes.some(f=>["hast","dobra","mestre"].includes(f))?`<div class="field"><label for="d-mis">Missões</label><textarea id="d-mis" rows="2" data-doc="missao"${dis}>${esc(I.missao)}</textarea></div>`:""}
+    </div>
+    <h3>Nomes das funções</h3>
+    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${M.funcoes.map(f=>`<div class="field"><label for="d-n-${f}">${esc(FUNCOES[f].nome)}</label><input id="d-n-${f}" value="${esc(I.nomes[f])}" data-doc="nome" data-f="${f}"${dis}></div>`).join("")}</div>
+    <h3>Manutenção do CFAP (local e pelotão)</h3>
+    ${(e.manut||[]).map((m,i)=>`<div class="form" style="grid-template-columns:2fr 1fr auto"><div class="field"><input value="${esc(m.local)}" data-doc="manut-local" data-i="${i}" aria-label="Local"${dis}></div>
+      <div class="field"><select data-chg="manut" data-i="${i}" aria-label="Pelotão para ${esc(m.local)}"${dis}><option value="">—</option>${pels.map(p=>`<option value="${p}"${p===m.p?" selected":""}>${p}° PELOTÃO</option>`).join("")}</select></div>
+      ${podeEscrever?`<button class="btn ghost sm danger" data-act="manut-rm" data-i="${i}">Tirar</button>`:""}</div>`).join("") || '<p class="hint">Sem manutenção neste modelo.</p>'}
+    ${podeEscrever?'<div><button class="btn ghost sm" data-act="manut-add">+ Local de manutenção</button></div>':""}
+    <h3>Atribuições e observações (um bloco por quadro; a primeira linha é o título; bloco que começa com “OBS” sai em amarelo)</h3>
+    ${I.textos.map((b,i)=>`<div class="form" style="grid-template-columns:1fr auto"><div class="field"><textarea rows="${Math.min(8, String(b).split("\n").length+1)}" data-doc="texto" data-i="${i}" aria-label="Bloco ${i+1}"${dis}>${esc(b)}</textarea></div>${podeEscrever?`<button class="btn ghost sm danger" data-act="doc-rm-texto" data-i="${i}">Tirar</button>`:""}</div>`).join("")}
+    ${podeEscrever?`<div class="toolbar"><button class="btn ghost sm" data-act="doc-add-texto">+ Bloco de texto</button><button class="btn ghost sm danger" data-act="doc-padrao" data-confirm>Voltar tudo ao padrão</button></div>`:""}
+  </details>`;
+  return h + t;
+}
+function rotuloVaga(v){ const F = FUNCOES[v.f]; return `${F.nome}${v.cia?" DA "+v.cia:""}${v.t==="sob"?" (sobreaviso)":""}`; }
+function vaga(e, v){
+  if (!v) return '<span class="muted">—</span>';
+  const imp = v.n && impedimento(v.n, e.data);
+  const cls = imp ? "bad" : v.manual ? "rep" : !v.n ? "empty" : "";
+  const a = v.n && aluno(v.n);
+  const aberta = ui.esc && ui.esc.f===v.f && (ui.esc.cia||"")===(v.cia||"") && ui.esc.v===v.v && ui.esc.t===v.t;
+  return `<div class="vaga ${cls}"><input value="${v.n||""}" inputmode="numeric" placeholder="nº" list="lista-al" data-chg="vaga" data-f="${v.f}" data-cia="${esc(v.cia||"")}" data-v="${v.v}" data-t="${v.t}" aria-label="${esc(rotuloVaga(v))}"${podeEscrever?"":" disabled"}>
+    <span class="nm">${a ? esc(a.g) : v.n ? "não cadastrado" : '<span class="muted">vaga em aberto</span>'}</span>
+    ${imp?`<span class="pill crit" title="Não pode ser escalado">${esc(textoImp(imp))}</span>`:""}${v.manual?`<span class="pill warn" title="${esc(v.manualMotivo||"")}">escolha manual</span>`:""}
+    ${podeEscrever?`<button class="btn ghost sm${aberta?" on":""}" data-act="escolher" data-f="${v.f}" data-cia="${esc(v.cia||"")}" data-v="${v.v}" data-t="${v.t}">Trocar</button>`:""}</div>`;
+}
+// Painel "Trocar aluno": a fila na ordem da escala + busca; quem não pode aparece bloqueado com o motivo
+function painelTrocar(e){
+  const sel = ui.esc, vObj = e.vagas.find(x=>x.f===sel.f && (x.cia||"")===(sel.cia||"") && x.v===sel.v && x.t===sel.t);
+  if (!vObj) return "";
+  const F = FUNCOES[vObj.f], cia = S.cias.find(c=>c.nome===vObj.cia) || null;
+  let lista;
+  const q = ui.busca2.trim().toUpperCase();
+  if (q){
+    lista = S.alunos.filter(a=>String(a.n).startsWith(q.replace(/\D/g,"")||"x") || (q.replace(/\d/g,"").trim() && a.g.includes(q.replace(/\d/g,"").trim()))).slice(0,40).map(a=>a.n);
+  } else {
+    let fila = filaDe(vObj.f, F.porCia ? cia : null);
+    if (F.ciclo){ const ini = cia ? 0 : Math.floor((F.inicio||0)*fila.length) % Math.max(fila.length,1); fila = girar(fila, ini);
+      const cont = contagem(vObj.f, e.data); fila = fila.map((n,i)=>[n,i]).sort((x,y)=>(cont.get(x[0])||0)-(cont.get(y[0])||0) || x[1]-y[1]).map(x=>x[0]); }
+    else { const ult = ultimoNumero(vObj.f, e.data); let i = ult==null ? 0 : fila.findIndex(n=>n>ult); if (i<0) i=0; fila = girar(fila,i); }
+    lista = fila.slice(0, 20);
+  }
+  const linhas = lista.map(n=>{ const m = motivo(n, e, vObj), a = aluno(n), atual = vObj.n===n;
+    return `<tr><td class="num">${n}</td><td>${esc(a?a.g:"")}</td>
+      <td><span class="pill ${m.nivel==="ok"?"ok":m.nivel==="aviso"?"warn":"crit"}">${esc(atual?"Está nesta vaga":m.texto)}</span></td>
+      <td>${atual ? "" : m.nivel==="bloqueio" ? '<span class="muted" style="font-size:.82rem">Não pode ser escalado</span>' : `<button class="btn sm${m.nivel==="aviso"?" ghost":""}" data-act="pick" data-n="${n}">${m.nivel==="aviso"?"Escalar mesmo assim":"Escalar"}</button>`}</td></tr>`; }).join("");
+  return `<div class="panel" style="background:var(--surface2)"><div class="ph"><h3>Trocar: ${esc(rotuloVaga(vObj))}</h3><button class="btn ghost sm" data-act="fechar-esc">Fechar</button></div>
+    <div class="field" style="max-width:340px"><input id="busca2" placeholder="Buscar por número ou nome" value="${esc(ui.busca2)}" data-chg="busca2" aria-label="Buscar aluno para a vaga"></div>
+    <p class="hint">${q ? "Resultado da busca." : "Próximos na ordem da escala."} Verde: pode. Amarelo: pode, mas fica marcado como escolha manual. Vermelho: não pode, com o motivo.</p>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Nº</th><th>Nome</th><th>Situação</th><th></th></tr></thead><tbody>${linhas || '<tr><td colspan="4" class="muted">Nenhum aluno encontrado.</td></tr>'}</tbody></table></div>
+    <div><button class="btn ghost sm" data-act="pick" data-n="">Deixar a vaga em aberto</button></div></div>`;
+}
+function vAlunos(){
+  if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
+  let h = `<div class="pagehead"><h1>Alunos do CFAP</h1><span class="muted">${S.ativos.length} ativos${S.alunos.length>S.ativos.length?` · ${S.alunos.length-S.ativos.length} desligados`:""}</span></div>`;
+  if (ui.previa) return h + vPrevia();
+  h += `<datalist id="lista-al"></datalist>`;
+  if (podeEscrever) h += `<section class="panel destaque"><h2>Subir lista de alunos</h2>
+    <div class="cols2">
+      <label class="drop" id="drop" for="arq"><b>Enviar documento</b><span class="hint">PDF, Word (.doc/.docx), LibreOffice (.odt), planilha (.xlsx/.csv) ou texto. O sistema encontra os alunos no formato <b>AL SD PM 1018 YONE</b> (ou “1018 YONE”) e mostra uma prévia antes de salvar.</span>
+        <input type="file" id="arq" accept=".pdf,.doc,.docx,.odt,.txt,.xlsx,.xls,.ods,.csv" data-chg="arquivo"><span class="btn">Escolher arquivo</span></label>
+      <div class="field"><label for="colar">Ou cole a lista</label><textarea id="colar" rows="6" placeholder="AL SD PM 602 MANON&#10;AL SD PM 603 FRANCISCO&#10;1018 YONE"></textarea>
+        <div class="toolbar" style="margin-top:6px"><button class="btn ghost" data-act="colar">Ler lista colada</button></div></div>
+    </div>
+    <p class="hint">O pelotão vem do número (1018 = 10º pelotão → ${esc((ciaDoAluno(1018)||{nome:"2ª CIA"}).nome)}). Quem já está cadastrado com o mesmo nome não muda.</p></section>
+  <section class="panel"><h2>Cadastrar um aluno</h2><div class="form">
+    <div class="field"><label for="m-n">Número</label><input id="m-n" inputmode="numeric" placeholder="1018" autocomplete="off"></div>
+    <div class="field"><label for="m-g">Nome de guerra</label><input id="m-g" placeholder="YONE" autocomplete="off"></div>
+    <button class="btn" data-act="manual">Cadastrar</button></div>
+    <p class="hint">Para corrigir um aluno, cadastre de novo com o mesmo número. Para desligar, use o botão na lista abaixo.</p></section>`;
+  const f = ui.filtro.trim().toUpperCase();
+  const lista = S.alunos.filter(a=>!f || String(a.n).startsWith(f) || a.g.includes(f));
+  h += `<section class="panel"><div class="ph"><h2>Lista</h2><div class="field" style="min-width:220px"><input id="busca" placeholder="Buscar por número ou nome" value="${esc(ui.filtro)}" data-chg="busca" aria-label="Buscar aluno"></div></div>`;
+  if (!S.alunos.length) h += `<div class="empty"><p>Nenhum aluno cadastrado ainda. Envie o documento com a relação acima.</p>${podeEscrever?'<button class="btn ghost sm" data-act="ficticios">Testar com 1.000 alunos fictícios</button>':""}</div>`;
+  else {
+    const porCia = {}; lista.forEach(a=>{ const c = ciaDoAluno(a.n); const k = c ? c.nome : "Sem companhia"; (porCia[k]=porCia[k]||[]).push(a); });
+    h += `<div class="tiles">${Object.entries(porCia).map(([k,v])=>`<div class="tile info"><span class="lbl">${esc(k)}</span><span class="val">${v.filter(a=>a.a!==0).length}</span><span class="sub">alunos ativos</span></div>`).join("")}</div>`;
+    const mostrar = lista.slice(0, 300);
+    h += `<div class="tblwrap"><table class="tbl"><thead><tr><th>Nº</th><th>Nome de guerra</th><th>Pelotão</th><th>Companhia</th><th>Situação</th><th></th></tr></thead><tbody>${mostrar.map(a=>{ const c=ciaDoAluno(a.n), imp=impedimento(a.n,hoje());
+      return `<tr><td class="num">${a.n}</td><td>${esc(a.g)}</td><td class="num">${pelDe(a.n)}°</td><td>${esc(c?c.nome:"—")}</td><td>${a.a===0?'<span class="pill mute">Desligado</span>':imp?`<span class="pill crit">${esc(textoImp(imp))}</span>`:'<span class="pill ok">Ativo</span>'}</td>
+      <td>${podeEscrever?`<button class="btn ghost sm" data-act="desligar" data-n="${a.n}">${a.a===0?"Reativar":"Desligar"}</button>`:""}</td></tr>`; }).join("")}</tbody></table></div>`;
+    if (lista.length > mostrar.length) h += `<p class="hint">Mostrando 300 de ${lista.length}. Use a busca para encontrar um aluno.</p>`;
+  }
+  return h + `</section>`;
+}
+function vPrevia(){
+  const p = ui.previa, novos = p.lista.filter(x=>x.sit==="novo").length, alt = p.lista.filter(x=>x.sit==="alterado").length;
+  return `<section class="panel destaque"><h2>Conferir alunos encontrados</h2>
+    <p class="hint">Origem: ${esc(p.origem)}. Encontrados <b>${p.lista.length}</b>: <b>${novos}</b> novos e <b>${alt}</b> com nome diferente do cadastro. Corrija o que precisar, desmarque o que não deve entrar e salve.</p>
+    <div class="toolbar"><button class="btn grande" data-act="salvar-previa">Salvar alunos marcados</button><button class="btn ghost" data-act="cancelar-previa">Cancelar</button></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th><input type="checkbox" data-chg="todos" checked aria-label="Marcar todos"></th><th>Nº</th><th>Nome de guerra</th><th>Pelotão</th><th>Situação</th></tr></thead><tbody>
+    ${p.lista.map((x,i)=>`<tr><td><input type="checkbox" data-chg="marca" data-i="${i}"${x.marcado?" checked":""} aria-label="Importar ${x.n}"></td><td class="num">${x.n}</td>
+      <td><input class="dn-date" style="width:240px" value="${esc(x.g)}" data-chg="nome-previa" data-i="${i}" aria-label="Nome do aluno ${x.n}"></td><td class="num">${x.pel}°</td>
+      <td>${x.sit==="novo"?'<span class="pill ok">Novo</span>':x.sit==="alterado"?`<span class="pill warn">Cadastrado como ${esc(x.atual)}</span>`:'<span class="pill mute">Já cadastrado</span>'}</td></tr>`).join("")}
+    </tbody></table></div></section>`;
+}
+// Lê alterações coladas: "1018 DM até 02/12", "AL SD PM 602 MANON fora do CFAP 01/12 a 05/12", "1520 licença 3 dias"
+function lerData(dd, mm, aa, base){
+  const b = parse(base); let y = aa ? (+aa < 100 ? 2000 + +aa : +aa) : b.getFullYear();
+  if (!aa && +mm < b.getMonth()+1-6) y++;
+  return `${y}-${pad(+mm)}-${pad(+dd)}`;
+}
+function parseAlteracoes(texto, base){
+  const out = [];
+  texto.split(/\n+/).forEach(l0=>{
+    const l = l0.trim(); if (!l) return;
+    const mN = l.match(/(?:AL\.?\s*SD\.?\s*PM\.?\s*)?(\d{3,5})/i); if (!mN) return;
+    const n = +mN[1];
+    const tipo = (TIPOS_IMP.find(t=>t.rx.test(l)) || TIPOS_IMP[TIPOS_IMP.length-1]).t;
+    const datas = [...l.matchAll(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g)].map(m=>lerData(m[1],m[2],m[3],base));
+    let ini = base, fim = base;
+    if (datas.length >= 2){ ini = datas[0]; fim = datas[1]; }
+    else if (datas.length === 1){ if (/AT[ÉE]/i.test(l)) fim = datas[0]; else { ini = datas[0]; fim = datas[0]; } }
+    const mD = l.match(/(\d+)\s*DIAS?/i); if (mD && datas.length < 2) fim = addDias(ini, Math.max(1,+mD[1]) - 1);
+    if (fim < ini) fim = ini;
+    // detalhe = o que sobra depois de tirar número, nome, datas, tipo e palavras de ligação
+    const a = aluno(n);
+    const fora = new Set(["AL","SD","PM","ATÉ","ATE","A","DE","DO","DA","DIA","DIAS","E","DM","FORA","CFAP","LICENÇA","LICENCA","FÉRIAS","FERIAS",
+      "MISSÃO","MISSAO","DISPENSA","MÉDICA","MEDICA","BAIXA","HOSPITALAR","LUTO","NÚPCIAS","NUPCIAS","ATESTADO","OUTRO","-","–"]);
+    const doNome = new Set(a ? a.g.split(/\s+/) : []);
+    const det = l.replace(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g," ").replace(/\d+\s*DIAS?/ig," ").replace(/\d+/g," ")
+      .split(/[\s,;:]+/).filter(w=>w && !fora.has(w.toUpperCase()) && !doNome.has(w.toUpperCase())).join(" ");
+    out.push({n, tipo, ini, fim, det: det.length > 2 ? det.slice(0,80).toUpperCase() : "", ok: !!a, marcado: !!a});
+  });
+  return out;
+}
+async function registrarAlteracoes(lista){
+  let afetados = [];
+  lista.forEach(x=>{
+    S.imp.push({id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), n:x.n, tipo:x.tipo, det:x.det||"", ini:x.ini, fim:x.fim, em:new Date().toISOString()});
+    Object.keys(S.escalas).filter(d=>d>=x.ini && d<=x.fim && servicosDe(d).some(v=>v.n===x.n)).forEach(d=>afetados.push(`${nomeAl(x.n)} em ${fmt(d)}`));
+  });
+  const limite = addDias(hoje(), -60); S.imp = S.imp.filter(i=>i.fim >= limite);  // guarda só os últimos 60 dias
+  await salvarImp();
+  return afetados;
+}
+function vImp(){
+  const dis = podeEscrever ? "" : " disabled", d = ui.data;
+  let h = `<div class="pagehead"><h1>Alterações dos alunos</h1>
+    <div class="datenav"><button class="btn ghost" data-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
+    <label class="dn-date"><input type="date" value="${d}" data-chg="data" aria-label="Escolher data"></label>
+    <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button></div></div>
+    <p class="hint">Quem tem alteração (DM, fora do CFAP, licença, férias, missão…) <b>não pode ser escalado em nenhum dia do período, do início ao último dia</b>, e volta à escala no dia seguinte ao término. Cada aluno só pode ter <b>uma função por dia</b>. a geração pula esse aluno e, na troca manual, ele aparece bloqueado com o motivo. Se a alteração chegar depois da escala pronta, a escala mostra o alerta e o botão “Substituir”.</p>`;
+  if (ui.altPrevia){
+    const p = ui.altPrevia;
+    return h + `<section class="panel destaque"><h2>Conferir alterações</h2><p class="hint">Confira tipo e período de cada linha. Linhas com aluno não cadastrado ficam desmarcadas.</p>
+      <div class="toolbar"><button class="btn grande" data-act="alt-salvar">Registrar alterações marcadas</button><button class="btn ghost" data-act="alt-cancelar">Cancelar</button></div>
+      <div class="tblwrap"><table class="tbl"><thead><tr><th></th><th>Aluno</th><th>Tipo</th><th>Detalhe</th><th>Início</th><th>Término</th></tr></thead><tbody>
+      ${p.map((x,i)=>`<tr><td><input type="checkbox" data-chg="alt-marca" data-i="${i}"${x.marcado?" checked":""}${x.ok?"":" disabled"} aria-label="Registrar ${x.n}"></td>
+        <td>${x.ok?esc(nomeAl(x.n)):`<span class="pill crit">${x.n}: não cadastrado</span>`}</td>
+        <td><select data-chg="alt-campo" data-k="tipo" data-i="${i}" aria-label="Tipo">${TIPOS_IMP.map(t=>`<option value="${esc(t.t)}"${t.t===x.tipo?" selected":""}>${esc(t.nome)}</option>`).join("")}</select></td>
+        <td><input value="${esc(x.det)}" data-chg="alt-campo" data-k="det" data-i="${i}" aria-label="Detalhe"></td>
+        <td><input type="date" value="${x.ini}" data-chg="alt-campo" data-k="ini" data-i="${i}" aria-label="Início"></td>
+        <td><input type="date" value="${x.fim}" data-chg="alt-campo" data-k="fim" data-i="${i}" aria-label="Término"></td></tr>`).join("")}
+      </tbody></table></div></section>`;
+  }
+  if (podeEscrever) h += `<div class="cols2">
+    <section class="panel"><h2>Lançar uma alteração</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="field"><label for="i-n">Nº do aluno</label><input id="i-n" inputmode="numeric" list="lista-al" autocomplete="off" placeholder="1018"></div>
+      <div class="field"><label for="i-t">Tipo</label><select id="i-t">${TIPOS_IMP.map(t=>`<option value="${esc(t.t)}">${esc(t.nome)}</option>`).join("")}</select></div>
+      <div class="field"><label for="i-det">Detalhe</label><input id="i-det" placeholder="Ex.: curso externo, BI nº…" autocomplete="off"></div>
+      <div class="field"><label for="i-ini">Início</label><input type="date" id="i-ini" value="${d}" data-chg="alt-dias"></div>
+      <div class="field"><label for="i-dias">Quantos dias</label><input type="number" id="i-dias" min="1" max="365" value="1" data-chg="alt-dias"></div>
+      <div class="field"><label for="i-fim">Término (último dia)</label><input type="date" id="i-fim" value="${d}"></div>
+      <button class="btn" data-act="imp">Registrar</button></div>
+      <p class="hint">O término é o último dia em que ele <b>não</b> pode ser escalado. Ex.: DM de 3 dias a partir de 29/11 vai até 01/12 e ele volta à escala em 02/12. Não lance diagnóstico ou CID.</p></section>
+    <section class="panel"><h2>Colar as alterações do dia</h2>
+      <div class="field"><label for="alt-txt">Uma por linha</label><textarea id="alt-txt" rows="6" placeholder="1018 DM até 02/12&#10;AL SD PM 602 MANON fora do CFAP 01/12 a 05/12&#10;1520 licença 3 dias&#10;2030 missão curso externo"></textarea></div>
+      <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button></div>
+      <p class="hint">Sem data, vale para o dia escolhido acima (${fmt(d)}). Aceita “até 02/12”, “01/12 a 05/12” e “3 dias”. Você confere tudo antes de registrar.</p></section></div>`;
+  const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
+  h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
+    ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
+      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span> ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(addDias(i.fim,1))}</td><td>${v?`<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>`:'<span class="pill ok">Fora da escala</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</section>`;
+  const futuras = S.imp.filter(i=>i.fim>=hoje()).sort((a,b)=>a.ini<b.ini?-1:1);
+  h += `<section class="panel"><h2>Todas as alterações em curso e futuras</h2>${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(addDias(i.fim,1))}</td><td class="toolbar">${podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button><button class="btn ghost sm danger" data-act="rm-imp" data-id="${esc(i.id)}" data-confirm>Apagar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</section>`;
+  return h;
+}
+function vAjustes(){
+  const c = S.cfg, dis = podeEscrever ? "" : " disabled";
+  return `<div class="pagehead"><h1>Ajustes</h1></div>
+  <section class="panel"><h2>Documento da escala</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="field" style="grid-column:1/-1"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito)</label><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div>
+    <div class="field"><label for="c-tit">Título</label><input id="c-tit" value="${esc(c.titulo)}" data-cfg="titulo"${dis}></div>
+    <div class="field"><label for="c-tur">Turma</label><input id="c-tur" value="${esc(c.turma)}" data-cfg="turma"${dis}></div>
+    <div class="field"><label for="c-esc">Escalante</label><input id="c-esc" value="${esc(c.escalante)}" placeholder="SD PM NOME" data-cfg="escalante"${dis}></div>
+    <div class="field"><label for="c-ass">Quem assina</label><input id="c-ass" value="${esc(c.assinante)}" placeholder="NOME COMPLETO - CAP QOPM RG ..." data-cfg="assinante"${dis}></div>
+    <div class="field"><label for="c-car">Cargo de quem assina</label><input id="c-car" value="${esc(c.cargo)}" data-cfg="cargo"${dis}></div>
+  </div>
+  <div class="cols2">
+    <div class="field"><label for="b-esq">Brasão da esquerda (PNG/JPG)</label><input type="file" id="b-esq" accept="image/*" data-chg="brasao" data-lado="esq"${dis}>${S.bras.esq?`<img src="${S.bras.esq}" alt="Brasão da esquerda" style="height:56px;width:auto;margin-top:6px">`:""}</div>
+    <div class="field"><label for="b-dir">Brasão da direita (PNG/JPG)</label><input type="file" id="b-dir" accept="image/*" data-chg="brasao" data-lado="dir"${dis}>${S.bras.dir?`<img src="${S.bras.dir}" alt="Brasão da direita" style="height:56px;width:auto;margin-top:6px">`:""}</div>
+  </div></section>
+  <section class="panel"><h2>Companhias</h2><div class="field"><label for="c-cias">Uma por linha: nome: pelotão inicial-final</label><textarea id="c-cias" rows="5" data-cfg="companhias"${dis}>${esc(c.companhias)}</textarea></div>
+    <p class="hint">O Aluno de Dia de cada companhia sai dos alunos dos pelotões dela, em ordem numérica.</p></section>
+  <section class="panel"><h2>Geração automática</h2><div class="form">
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
+    <div class="field"><label for="c-dias">Dias de antecedência</label><input id="c-dias" type="number" min="0" max="14" value="${+c.diasAntecedencia||3}" data-cfg="diasAntecedencia"${dis}></div></div>
+    <p class="hint">Ao abrir a página, hoje e os próximos dias são gerados se ainda não existirem. Dias já gerados nunca são alterados automaticamente.</p></section>
+  ${podeEscrever?`<section class="panel"><h2>Apagar dados</h2><div class="toolbar"><button class="btn ghost danger" data-act="apagar-alunos" data-confirm>Apagar todos os alunos</button><button class="btn ghost danger" data-act="apagar-escalas" data-confirm>Apagar todas as escalas</button></div></section>`:""}`;
+}
+
+/* ===================== ações ===================== */
+function docDe(e){ if (!e.doc) e.doc = {}; return e.doc; }
+let tDoc = null;
+function salvarDocDepois(e){ e.situacao = "rascunho"; clearTimeout(tDoc); tDoc = setTimeout(()=>salvarEscala(e).catch(()=>{}), 700); }
+function acharVaga(e, ds){ return e.vagas.find(x=>x.f===ds.f && (x.cia||"")===(ds.cia||"") && x.v===+ds.v && x.t===ds.t); }
+async function definirVaga(e, v, n){
+  if (n){
+    const m = motivo(n, e, v);
+    if (m.nivel==="bloqueio"){ flash(`${nomeAl(n)} não pode ser escalado: ${m.texto}.`, "crit"); return false; }
+    v.manual = m.nivel==="aviso"; v.manualMotivo = v.manual ? m.texto : "";
+    flash(v.manual ? `${nomeAl(n)} escalado por escolha manual (${m.texto}). Fica marcado na escala.` : `${nomeAl(n)} escalado em ${rotuloVaga(v)}.`, v.manual ? "warn" : "");
+  } else { v.manual = false; v.manualMotivo = ""; flash(`${rotuloVaga(v)}: vaga deixada em aberto.`, "warn"); }
+  v.n = n || null;
+  e.situacao = "rascunho";
+  await salvarEscala(e);
+  return true;
+}
+async function trocarVaga(el){
+  const e = S.escalas[ui.data]; if (!e) return;
+  const v = acharVaga(e, {f:el.dataset.f, cia:el.dataset.cia, v:el.dataset.v, t:el.dataset.t});
+  const txt = el.value.trim(), n = txt ? parseInt(txt.replace(/\D/g,""),10) : null;
+  await definirVaga(e, v, n);
+  render();
+}
+async function substituir(ds){
+  const e = S.escalas[ui.data]; if (!e) return;
+  const v = e.vagas.find(x=>x.f===ds.f && (x.cia||"")===ds.cia && x.v===+ds.v && x.t===ds.t);
+  const F = FUNCOES[v.f], cia = S.cias.find(c=>c.nome===v.cia) || null, saindo = v.n;
+  const usados = new Set(e.vagas.filter(x=>x.n && x!==v).map(x=>x.n));
+  let novo = null, origem = "próximo da fila";
+  if (v.t==="tit" && F.sob){
+    const s = e.vagas.find(x=>x.f===v.f && x.cia===v.cia && x.v===v.v && x.t==="sob");
+    if (s && s.n && !impedimento(s.n, e.data)){
+      novo = s.n; origem = "sobreaviso"; usados.delete(s.n);
+      const rep = escolherCiclo(v.f, cia, e.data, new Set([...usados, novo, saindo]), "sob", 1)[0] || null;
+      s.n = rep; s.manual = false;
+    }
+  }
+  if (!novo){ const fila = F.ciclo ? escolherCiclo(v.f, cia, e.data, new Set([...usados, saindo]), v.t, 1) : escolherBloco(v.f, e.data, new Set([...usados, saindo]), 1); novo = fila[0] || null; }
+  v.n = novo; v.manual = false; e.situacao = "rascunho";
+  flash(novo ? `${nomeAl(novo)} assumiu ${rotuloVaga(v)} no lugar de ${nomeAl(saindo)} (${origem}).` : `Ninguém disponível para substituir ${nomeAl(saindo)}. A vaga ficou em aberto.`, novo ? "" : "warn");
+  await salvarEscala(e); render();
+}
+async function salvarPrevia(){
+  const p = ui.previa; if (!p) return;
+  let novos = 0, atual = 0;
+  p.lista.filter(x=>x.marcado).forEach(x=>{ const g = x.g.trim().toUpperCase(); if (!g) return; const a = aluno(x.n);
+    if (a){ a.g = g; a.a = 1; atual++; } else { S.alunos.push({n:x.n, g, a:1}); novos++; } reindex(); });
+  ui.previa = null;
+  try { await salvarAlunos(); flash(`Alunos salvos: ${novos} incluído(s), ${atual} atualizado(s). Total: ${S.ativos.length} ativos.`); geracaoAutomatica(); }
+  catch(err){ flash("Não foi possível salvar a lista. Confira se você tem permissão para editar esta página.", "crit"); }
+  render();
+}
+function alunosFicticios(){
+  const sob = ["ARAÚJO","BARBOSA","CAMPOS","DIAS","FONSECA","GALVÃO","HOLANDA","JARDIM","LOBATO","MAGNO","NASCIMENTO","PRADO","QUARESMA","REZENDE","SALES","TORRES","VALENTE","AMARAL","BRAGA","CORDEIRO","DUTRA","FROTA","GUSMÃO","LEMOS","MOTA","NERY","PAIXÃO","RIOS","SERRÃO","AGUIAR"];
+  const out = []; let k = 0;
+  for (let p=6;p<=30;p++) for (let i=1;i<=40;i++){ out.push({n:p*100+i, g:(k%3===0?"ABCDEFGHJLMNPRST"[k%16]+". ":"")+sob[k%sob.length]+" (TESTE)", a:1}); k++; }
+  return out;
+}
+
+document.addEventListener("click", async ev=>{
+  const b = ev.target.closest("[data-act]"); if (!b) return;
+  if (b.hasAttribute("data-confirm") && !b.hasAttribute("data-armed")){
+    const t = b.textContent; b.setAttribute("data-armed",""); b.textContent = "Confirmar?";
+    setTimeout(()=>{ if (b.isConnected){ b.removeAttribute("data-armed"); b.textContent = t; } }, 4000); return;
+  }
+  const act = b.dataset.act;
+  try {
+    if (act==="dia"){ ui.data = addDias(ui.data, +b.dataset.n); }
+    else if (act==="hoje"){ ui.data = hoje(); }
+    else if (act==="ir"){ ui.data = b.dataset.d; }
+    else if (act==="gerar" || act==="refazer"){
+      const mod = ($(act==="gerar"?"#g-mod":"#r-mod")||{}).value;
+      const e = gerarEscala(ui.data, mod); await salvarEscala(e);
+      const pb = problemas(e);
+      flash(pb.length ? `Escala gerada, mas há ${pb.length} vaga(s) sem aluno disponível. Confira abaixo.` : "Escala gerada. Confira e baixe o PDF para enviar no grupo.", pb.length?"warn":"");
+    }
+    else if (act==="pdf"){ await baixarPDF(ui.data); return; }
+    else if (act==="gerar-pdf"){ const e = gerarEscala(ui.data, ($("#g-mod")||{}).value); await salvarEscala(e);
+      const pb = problemas(e); if (pb.length) flash(`Escala gerada, mas ${pb.length} vaga(s) ficaram sem aluno disponível. Confira antes de enviar.`, "warn");
+      await baixarPDF(ui.data); return; }
+    else if (act==="escolher"){ ui.esc = {f:b.dataset.f, cia:b.dataset.cia, v:+b.dataset.v, t:b.dataset.t}; ui.busca2 = ""; render();
+      const pn = document.getElementById("alunos-escalados"); if (pn) pn.scrollIntoView({block:"start"}); return; }
+    else if (act==="fechar-esc"){ ui.esc = null; }
+    else if (act==="pick"){ const e = S.escalas[ui.data], v = e && ui.esc && acharVaga(e, ui.esc);
+      if (v && await definirVaga(e, v, b.dataset.n ? +b.dataset.n : null)) ui.esc = null; }
+    else if (act==="doc-add-turma"){ const e = S.escalas[ui.data], d = docDe(e); d.turma = docInfo(e).turma.concat([[S.cfg.turma,"",""]]); ui.editDoc = true; await salvarEscala(e); }
+    else if (act==="doc-rm-turma"){ const e = S.escalas[ui.data], d = docDe(e); const t = docInfo(e).turma; t.splice(+b.dataset.i,1); d.turma = t; ui.editDoc = true; await salvarEscala(e); }
+    else if (act==="doc-add-texto"){ const e = S.escalas[ui.data], d = docDe(e); d.textos = docInfo(e).textos.concat(["TÍTULO DO QUADRO:\nTexto"]); ui.editDoc = true; await salvarEscala(e); }
+    else if (act==="doc-rm-texto"){ const e = S.escalas[ui.data], d = docDe(e); const t = docInfo(e).textos; t.splice(+b.dataset.i,1); d.textos = t; ui.editDoc = true; await salvarEscala(e); }
+    else if (act==="doc-padrao"){ const e = S.escalas[ui.data]; e.doc = {}; ui.editDoc = true; await salvarEscala(e); flash("Textos, horários e nomes voltaram ao padrão do modelo."); }
+    else if (act==="manut-add"){ const e = S.escalas[ui.data]; (e.manut = e.manut||[]).push({local:"NOVO LOCAL", p:null}); ui.editDoc = true; await salvarEscala(e); }
+    else if (act==="manut-rm"){ const e = S.escalas[ui.data]; e.manut.splice(+b.dataset.i,1); ui.editDoc = true; await salvarEscala(e); }
+    else if (act==="publicar"){ const e = S.escalas[ui.data]; const bl = problemas(e).filter(p=>p.nivel!=="vaga" ? true : p.v.t==="tit");
+      if (bl.length){ flash(`Resolva ${bl.length} pendência(s) antes de publicar.`, "crit"); } else { e.situacao = "publicada"; await salvarEscala(e); flash("Escala marcada como publicada."); } }
+    else if (act==="subst"){ await substituir(b.dataset); return; }
+    else if (act==="colar"){ const t = ($("#colar")||{}).value||""; const l = extrairAlunos(t);
+      if (l.length) ui.previa = {origem:"lista colada", lista:l}; else flash("Nenhum aluno encontrado no texto. Use linhas como “AL SD PM 1018 YONE” ou “1018 YONE”.", "warn"); }
+    else if (act==="salvar-previa"){ await salvarPrevia(); return; }
+    else if (act==="cancelar-previa"){ ui.previa = null; }
+    else if (act==="manual"){ const n = parseInt(($("#m-n").value||"").replace(/\D/g,""),10), g = ($("#m-g").value||"").trim().toUpperCase();
+      if (!n || !g){ flash("Informe o número e o nome de guerra.", "crit"); }
+      else { const a = aluno(n); if (a){ a.g = g; a.a = 1; } else S.alunos.push({n, g, a:1}); await salvarAlunos(); flash(`${nomeAl(n)} ${a?"atualizado":"cadastrado"} (${pelDe(n)}º pelotão).`); } }
+    else if (act==="desligar"){ const a = aluno(+b.dataset.n); a.a = a.a===0 ? 1 : 0; await salvarAlunos(); flash(`${nomeAl(a.n)} ${a.a===0?"desligado: sai das próximas escalas":"reativado"}.`); }
+    else if (act==="ficticios"){ S.alunos = alunosFicticios(); await salvarAlunos(); flash("1.000 alunos fictícios carregados para teste (marcados “TESTE”). Apague em Ajustes quando subir a lista real."); geracaoAutomatica(); }
+    else if (act==="imp"){ const n = parseInt(($("#i-n").value||"").replace(/\D/g,""),10), ini = $("#i-ini").value, fim = $("#i-fim").value;
+      if (!aluno(n)) flash("Informe o número de um aluno cadastrado.", "crit");
+      else if (!ini || !fim || fim < ini) flash("O término precisa ser igual ou depois do início.", "crit");
+      else { const afet = await registrarAlteracoes([{n, tipo:$("#i-t").value, det:$("#i-det").value.trim(), ini, fim}]);
+        flash(afet.length ? `Alteração registrada. Atenção: ${afet.join(", ")} já estava escalado. Abra a escala e use “Substituir”.` : `Alteração registrada. ${nomeAl(n)} não pode ser escalado de ${fmt(ini)} a ${fmt(fim)}.`, afet.length?"warn":""); } }
+    else if (act==="alt-ler"){ const l = parseAlteracoes(($("#alt-txt")||{}).value||"", ui.data); if (l.length) ui.altPrevia = l; else flash("Nenhuma alteração encontrada. Use uma linha por aluno, começando pelo número.", "warn"); }
+    else if (act==="alt-cancelar"){ ui.altPrevia = null; }
+    else if (act==="alt-salvar"){ const l = (ui.altPrevia||[]).filter(x=>x.marcado && x.ok && x.fim>=x.ini); ui.altPrevia = null;
+      if (l.length){ const afet = await registrarAlteracoes(l); flash(`${l.length} alteração(ões) registrada(s).` + (afet.length ? ` Atenção: ${afet.join(", ")} já estava escalado — abra a escala e use “Substituir”.` : ""), afet.length?"warn":""); } }
+    else if (act==="imp-encerrar"){ const i = S.imp.find(x=>x.id===b.dataset.id); if (i){ i.fim = addDias(hoje(),-1); if (i.fim < i.ini) S.imp = S.imp.filter(x=>x!==i); await salvarImp(); flash(`${nomeAl(i.n)} volta a poder ser escalado a partir de hoje.`); } }
+    else if (act==="rm-imp"){ S.imp = S.imp.filter(i=>i.id!==b.dataset.id); await salvarImp(); flash("Impedimento removido."); }
+    else if (act==="apagar-alunos"){ S.alunos = []; await salvarAlunos(); flash("Todos os alunos foram apagados."); }
+    else if (act==="apagar-escalas"){ const ids = Object.keys(S.escalas); S.escalas = {}; if (db) for (const d of ids) await db.collection("escalas").doc(d).delete(); flash("Todas as escalas foram apagadas."); }
+  } catch(err){ flash("Não foi possível salvar. Confira se você tem permissão para editar esta página e tente de novo.", "crit"); }
+  render();
+});
+let tCfg = null;
+document.addEventListener("input", ev=>{
+  const el = ev.target;
+  if (el.dataset.cfg && el.type !== "checkbox"){ S.cfg[el.dataset.cfg] = el.type==="number" ? +el.value : el.value; reindex(); clearTimeout(tCfg); tCfg = setTimeout(()=>salvarCfg().catch(()=>{}), 800); }
+  if (el.dataset.chg==="busca"){ ui.filtro = el.value; const pos = el.selectionStart; render(); const nb = $("#busca"); if (nb){ nb.focus(); nb.setSelectionRange(pos,pos); } }
+  if (el.dataset.chg==="nome-previa" && ui.previa){ ui.previa.lista[+el.dataset.i].g = el.value; }
+  if (el.dataset.chg==="busca2"){ ui.busca2 = el.value; const pos = el.selectionStart; render(); const nb = $("#busca2"); if (nb){ nb.focus(); nb.setSelectionRange(pos,pos); } }
+  if (el.dataset.doc){
+    const e = S.escalas[ui.data]; if (!e) return; const d = docDe(e), k = el.dataset.doc, val = el.value;
+    if (k==="turma"){ const t = docInfo(e).turma; t[+el.dataset.r][+el.dataset.c] = val; d.turma = t; }
+    else if (k==="texto"){ const t = docInfo(e).textos; t[+el.dataset.i] = val; d.textos = t; }
+    else if (k==="nome"){ d.nomes = Object.assign({}, d.nomes, {[el.dataset.f]: val}); }
+    else if (k==="manut-local"){ e.manut[+el.dataset.i].local = val; }
+    else d[k] = val;
+    salvarDocDepois(e);
+  }
+});
+document.addEventListener("change", async ev=>{
+  const el = ev.target, k = el.dataset.chg;
+  if (el.dataset.cfg && el.type==="checkbox"){ S.cfg[el.dataset.cfg] = el.checked; await salvarCfg().catch(()=>{}); return; }
+  if (k==="data" && el.value){ ui.data = el.value; render(); }
+  else if (k==="vaga"){ await trocarVaga(el); }
+  else if (k==="cab"){ const e = S.escalas[ui.data]; if (e){ e[el.dataset.k] = el.value.trim().toUpperCase(); await salvarEscala(e).catch(()=>{}); } }
+  else if (k==="manut"){ const e = S.escalas[ui.data]; e.manut[+el.dataset.i].p = el.value ? +el.value : null; e.situacao = "rascunho"; await salvarEscala(e).catch(()=>{}); }
+  else if (k==="arquivo" && el.files[0]){ await lerArquivo(el.files[0]); }
+  else if (k==="marca" && ui.previa){ ui.previa.lista[+el.dataset.i].marcado = el.checked; }
+  else if (k==="alt-dias"){ const ini = $("#i-ini").value, n = Math.max(1, parseInt($("#i-dias").value,10)||1); if (ini) $("#i-fim").value = addDias(ini, n-1); }
+  else if (k==="alt-marca" && ui.altPrevia){ ui.altPrevia[+el.dataset.i].marcado = el.checked; }
+  else if (k==="alt-campo" && ui.altPrevia){ ui.altPrevia[+el.dataset.i][el.dataset.k] = el.value; }
+  else if (k==="todos" && ui.previa){ ui.previa.lista.forEach(x=>x.marcado = el.checked); render(); }
+  else if (k==="brasao" && el.files[0]){
+    const img = new Image(), url = URL.createObjectURL(el.files[0]);
+    img.onload = async ()=>{ const h = 300, w = Math.round(img.width*h/img.height), c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img,0,0,w,h); S.bras[el.dataset.lado] = c.toDataURL("image/png"); URL.revokeObjectURL(url);
+      try { if (db) await db.doc("cfap/brasoes").set(S.bras); flash("Brasão salvo. Ele aparece no PDF."); } catch(_){ flash("Não foi possível salvar o brasão.", "crit"); } render(); };
+    img.src = url;
+  }
+});
+document.addEventListener("dragover", ev=>{ const d = ev.target.closest && ev.target.closest("#drop"); if (d){ ev.preventDefault(); d.classList.add("over"); } });
+document.addEventListener("dragleave", ev=>{ const d = ev.target.closest && ev.target.closest("#drop"); if (d) d.classList.remove("over"); });
+document.addEventListener("drop", ev=>{ const d = ev.target.closest && ev.target.closest("#drop"); if (d){ ev.preventDefault(); d.classList.remove("over"); if (ev.dataTransfer.files[0]) lerArquivo(ev.dataTransfer.files[0]); } });
+window.addEventListener("hashchange", setView);
+document.addEventListener("toggle", ev=>{ if (ev.target.id==="edit-doc") ui.editDoc = ev.target.open; }, true);
+
+/* datalist com os alunos (uma vez por renderização das telas que usam) */
+const _render = render;
+render = function(){ _render(); const dl = document.getElementById("lista-al") || (()=>{ const x = document.createElement("datalist"); x.id = "lista-al"; main.appendChild(x); return x; })();
+  if (dl.childElementCount !== S.ativos.length){ dl.innerHTML = ""; const frag = document.createDocumentFragment(); S.ativos.forEach(a=>{ const o = document.createElement("option"); o.value = a.n; o.label = a.g; frag.appendChild(o); }); dl.appendChild(frag); } };
+
+function editando(){ const a = document.activeElement; return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "file" && a.type !== "checkbox"; }
+function renderSeguro(){ if (ui.previa || ui.altPrevia) return; if (editando()) { ui.pendente = true; return; } render(); }
+document.addEventListener("focusout", ()=>{ setTimeout(()=>{ if (ui.pendente && !editando()){ ui.pendente = false; render(); } }, 250); });
+
+/* ===================== início ===================== */
+reindex();
+setView();
+(async ()=>{
+  const cl = window.claude;
+  if (!cl || !cl.use){ S.pronto.alunos = S.pronto.escalas = true; render(); return; }
+  const [d, dl, u] = await Promise.all([cl.use("db"), cl.use("downloads"), cl.use("user")]);
+  db = d; downloads = dl;
+  if (u){ const pw = await u.can("data.write"); if (pw === false) podeEscrever = false; }
+  if (!db){ S.pronto.alunos = S.pronto.escalas = true; flash("Não foi possível acessar os dados salvos. Entre no claude.ai para usar a página.", "warn"); render(); return; }
+  const timer = setTimeout(()=>{ if (!S.pronto.alunos){ flash("Os dados ainda não responderam. Confira a conexão; a página atualiza sozinha quando chegarem.", "warn"); S.pronto.alunos = S.pronto.escalas = true; render(); } }, 10000);
+  db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
+  db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
+  db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
+  db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
+  db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
+})();
+})();
+</script>
