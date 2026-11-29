@@ -1,0 +1,19 @@
+from django.contrib import admin
+
+from .models import Monitor, Presenca
+
+
+@admin.register(Monitor)
+class MonitorAdmin(admin.ModelAdmin):
+    list_display = ["nome_guerra", "posto", "grade", "matricula", "ativo"]
+    list_filter = ["grade", "posto", "ativo"]
+    list_editable = ["grade", "ativo"]
+    search_fields = ["nome_guerra", "matricula"]
+
+
+@admin.register(Presenca)
+class PresencaAdmin(admin.ModelAdmin):
+    list_display = ["data", "monitor", "situacao", "registrado_por", "registrado_em"]
+    list_filter = ["situacao", "monitor__grade"]
+    date_hierarchy = "data"
+    readonly_fields = ["registrado_por", "registrado_em"]

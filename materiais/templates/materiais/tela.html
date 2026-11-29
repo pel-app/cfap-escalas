@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block titulo %}Cautela de material · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Cautela de material</h1>{% if user.is_staff %}<a class="btn ghost sm" href="{% url 'admin:materiais_item_changelist' %}">Cadastrar ou editar itens</a>{% endif %}</div>
+
+<section class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+  {% for t in tipos %}
+  <div class="tile {% if t.em_cautela %}info{% else %}ok{% endif %}"><span class="lbl">{{ t.nome }}</span>
+    <span class="val">{{ t.disponiveis }}<span class="muted" style="font-size:1.2rem">/{{ t.total }}</span></span>
+    <span class="sub">disponíveis · {{ t.em_cautela }} em cautela</span></div>
+  {% empty %}<p class="muted">Nenhum tipo de material cadastrado.</p>{% endfor %}
+</section>
+
+<section class="panel"><h2>Registrar cautela</h2>
+  <form class="form" method="post" action="{% url 'material_cautelar' %}" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">{% csrf_token %}
+    <div class="field"><label for="ct-aluno">Aluno</label>
+      <select id="ct-aluno" name="aluno" required><option value="">Selecione o aluno</option>{% for a in alunos %}<option value="{{ a.pk }}">{{ a.numero }} · {{ a.nome_guerra }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="ct-resp">Entregue por</label>
+      <select id="ct-resp" name="entregue_por">{% for m in monitores %}<option value="{{ m.pk }}">{{ m }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="ct-obs">Observação</label><input id="ct-obs" name="observacao" maxlength="200" autocomplete="off"></div>
+    <div class="itemgrid" style="grid-column:1/-1">
+      {% for grupo in disponiveis_por_tipo %}
+      <div class="itemgrp"><h3>{{ grupo.tipo.nome }}</h3><div class="checks">
+        {% for i in grupo.itens %}<label class="ck"><input type="checkbox" name="itens" value="{{ i.pk }}">{{ i.numero }}</label>{% empty %}<span class="muted">Nenhum disponível</span>{% endfor %}
+      </div></div>
+      {% endfor %}
+    </div>
+    <div><button class="btn" type="submit">Registrar cautela</button></div>
+  </form>
+</section>
+
+<section class="panel"><div class="ph"><h2>Itens em cautela agora</h2><span class="muted">{{ abertas|length }} itens</span></div>
+  {% if abertas %}
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Item</th><th>Nº</th><th>Aluno</th><th>Retirada</th><th>Tempo</th><th>Entregue por</th><th></th></tr></thead>
+    <tbody>
+    {% for c in abertas %}
+      <tr><td>{{ c.item.tipo }}</td><td class="num">{{ c.item.numero }}</td><td>{{ c.aluno }}</td><td class="num">{{ c.retirada|date:"d/m H:i" }}</td>
+        <td>{% if c.atrasada %}<span class="pill warn">{{ c.dias }} dias</span>{% elif c.dias == 1 %}<span class="pill mute">desde ontem</span>{% else %}<span class="pill ok">hoje</span>{% endif %}</td>
+        <td>{{ c.entregue_por|default:"—" }}</td>
+        <td class="r"><form method="post" action="{% url 'material_devolver' c.pk %}">{% csrf_token %}<button class="btn ghost sm">Registrar devolução</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted" style="margin:0">Nenhum item em cautela.</p>{% endif %}
+</section>
+
+<section class="panel"><h2>Consulta por aluno</h2>
+  <form method="get" class="field" style="max-width:320px"><label for="cons-aluno">Aluno</label>
+    <select id="cons-aluno" name="aluno" data-auto><option value="">Escolha um aluno</option>{% for a in alunos %}<option value="{{ a.pk }}"{% if aluno_sel and aluno_sel.pk == a.pk %} selected{% endif %}>{{ a.numero }} · {{ a.nome_guerra }}</option>{% endfor %}</select>
+  </form>
+  {% if aluno_sel %}
+    {% if historico %}
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th>Item</th><th>Nº</th><th>Retirada</th><th>Entregue por</th><th>Devolução</th><th>Situação</th></tr></thead>
+      <tbody>
+      {% for c in historico %}
+        <tr><td>{{ c.item.tipo }}</td><td class="num">{{ c.item.numero }}</td><td class="num">{{ c.retirada|date:"d/m H:i" }}</td><td>{{ c.entregue_por|default:"—" }}</td>
+          <td class="num">{{ c.devolucao|date:"d/m H:i"|default:"—" }}</td>
+          <td>{% if c.devolucao %}<span class="pill ok">Devolvido</span>{% else %}<span class="pill warn">Com o aluno</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="muted" style="margin:0">Este aluno não tem cautelas registradas.</p>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

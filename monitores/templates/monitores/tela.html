@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Monitores · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Monitores</h1>{% include "includes/datanav.html" with destino="monitores" %}</div>
+
+<div class="cols">
+  <section class="panel">
+    <div class="ph"><h2>Grade {{ grade }} · de serviço em {{ data|date:"d/m" }}</h2></div>
+    {% include "includes/monitores_lista.html" with lista=de_servico voltar_para="monitores" %}
+  </section>
+  <section class="panel">
+    <h2>Grade {{ outra_grade }} · de folga</h2>
+    <p style="margin:0">{% for m in de_folga %}{{ m }}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</p>
+    <h2 style="margin-top:6px">Alternância</h2>
+    <p class="hint">As grades se revezam a cada dia. Informe um dia em que a Grade A esteve ou estará de serviço e o sistema calcula o restante.</p>
+    <form method="post" action="{% url 'monitores_alternancia' %}" class="inl">{% csrf_token %}
+      <input type="hidden" name="data" value="{{ data_iso }}">
+      <label for="cfg-ref">Grade A de serviço em</label>
+      <input type="date" id="cfg-ref" name="data_referencia" value="{{ config.data_referencia_grade_a|date:'Y-m-d' }}" style="width:auto" data-auto>
+    </form>
+  </section>
+</div>
+
+<section class="panel"><div class="ph"><h2>Frequência em {{ nome_mes }}</h2>{% if user.is_staff %}<a href="{% url 'admin:monitores_monitor_changelist' %}">Cadastrar ou editar monitores</a>{% endif %}</div>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Monitor</th><th>Grade</th><th class="r">Serviços</th><th class="r">Presente</th><th class="r">Atraso</th><th class="r">Falta</th><th class="r">Dispensado</th><th class="r">Sem registro</th></tr></thead>
+    <tbody>
+    {% for f in frequencia %}
+      <tr><td><span class="posto">{{ f.monitor.posto }}</span>{{ f.monitor.nome_guerra }}</td><td>{{ f.monitor.grade }}</td>
+        <td class="r num">{{ f.servicos }}</td><td class="r num">{{ f.presente }}</td><td class="r num">{{ f.atraso }}</td>
+        <td class="r num">{% if f.falta %}<span class="pill crit">{{ f.falta }}</span>{% else %}0{% endif %}</td>
+        <td class="r num">{{ f.dispensado }}</td><td class="r num">{{ f.sem_registro }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">Nenhum monitor cadastrado.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

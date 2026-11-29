@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Registro de alterações · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Registro de alterações</h1></div>
+<p class="hint">Tudo o que é alterado no sistema fica registrado aqui, com data, hora e usuário. Este registro não pode ser editado nem apagado.</p>
+<section class="panel">
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Data e hora</th><th>Usuário</th><th>Alteração</th></tr></thead>
+    <tbody>
+    {% for r in pagina %}<tr><td class="num">{{ r.momento|date:"d/m/Y H:i" }}</td><td>{{ r.usuario|default:"sistema" }}</td><td>{{ r.texto }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="muted">Sem registros.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if pagina.has_other_pages %}
+  <div class="pager">
+    {% if pagina.has_previous %}<a class="btn ghost sm" href="?pagina={{ pagina.previous_page_number }}">Mais recentes</a>{% endif %}
+    <span class="muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="btn ghost sm" href="?pagina={{ pagina.next_page_number }}">Mais antigos</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

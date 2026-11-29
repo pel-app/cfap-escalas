@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Alunos e impedimentos · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Alunos e impedimentos</h1>{% include "includes/datanav.html" with destino="alunos" %}</div>
+
+<section class="panel"><h2>Registrar impedimento</h2>
+  <p class="hint">Registre aqui dispensas médicas, licenças, férias e missões. O aluno fica bloqueado na escala durante todo o período. Basta o tipo e o período: não é necessário lançar diagnóstico ou CID.</p>
+  <form class="form" method="post" action="{% url 'impedimento_registrar' %}">{% csrf_token %}
+    <input type="hidden" name="data" value="{{ data_iso }}">
+    {% for campo in form %}
+    <div class="field"><label for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}{{ campo.errors }}</div>
+    {% endfor %}
+    <button class="btn" type="submit">Registrar</button>
+  </form>
+</section>
+
+<section class="panel"><h2>Impedimentos em curso e futuros</h2>
+  {% if impedimentos %}
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Aluno</th><th>Tipo</th><th>Período</th><th>Situação</th><th>Documento</th><th></th></tr></thead>
+    <tbody>
+    {% for i in impedimentos %}
+      <tr><td>{{ i.aluno }}</td><td>{{ i.get_tipo_display }}</td><td class="num">{{ i.inicio|date:"d/m" }} a {{ i.fim|date:"d/m" }}</td>
+        <td>{% if i.em_curso %}<span class="pill crit">Em curso</span>{% else %}<span class="pill info">Programado</span>{% endif %}</td>
+        <td>{{ i.documento|default:"—" }}</td>
+        <td class="r"><form method="post" action="{% url 'impedimento_encerrar' i.pk %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost sm danger" data-confirmar="Confirmar?">Remover</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted" style="margin:0">Nenhum impedimento registrado a partir desta data.</p>{% endif %}
+</section>
+
+<section class="panel"><div class="ph"><h2>Efetivo de alunos</h2><span class="muted">{{ efetivo|length }} alunos · situação em {{ data|date:"d/m" }}{% if user.is_staff %} · <a href="{% url 'admin:alunos_aluno_changelist' %}">Cadastrar ou editar alunos</a>{% endif %}</span></div>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Nº</th><th>Nome</th><th>Pelotão</th><th>Situação</th><th class="r">Serviços {{ janela }} dias</th><th>Último serviço</th><th>Próximo serviço</th><th class="r">Material</th></tr></thead>
+    <tbody>
+    {% for e in efetivo %}
+      <tr><td class="num">{{ e.aluno.numero }}</td><td>{{ e.aluno.nome_guerra }}</td><td>{{ e.aluno.pelotao|default:"—" }}</td>
+        <td>{% if e.impedimento %}<span class="pill crit">{{ e.impedimento.get_tipo_display }} até {{ e.impedimento.fim|date:"d/m" }}</span>{% elif e.funcao_hoje %}<span class="pill info">{{ e.funcao_hoje.nome }}</span>{% else %}<span class="pill ok">Disponível</span>{% endif %}</td>
+        <td class="r num">{{ e.carga|floatformat:"-1" }}</td>
+        <td class="num">{{ e.ultimo|date:"d/m"|default:"—" }}</td><td class="num">{{ e.proximo|date:"d/m"|default:"—" }}</td>
+        <td class="r">{% if e.aluno.material %}<a class="btn ghost sm" href="{% url 'material' %}?aluno={{ e.aluno.pk }}">{{ e.aluno.material }} ite{{ e.aluno.material|pluralize:"m,ns" }}</a>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">Nenhum aluno cadastrado.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

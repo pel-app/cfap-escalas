@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titulo %}Escala de alunos · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Escala de alunos</h1>{% include "includes/datanav.html" with destino="escala" %}</div>
+
+<div class="toolbar">
+  <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+    {% if tem_escala %}<button class="btn" data-confirmar="Confirmar: refazer?">Refazer escala do dia</button>{% else %}<button class="btn">Gerar escala do dia</button>{% endif %}
+  </form>
+  <form method="post" action="{% url 'escala_gerar_semana' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Gerar dias em aberto (7 dias)</button></form>
+  {% if tem_escala %}
+  <form method="post" action="{% url 'escala_apagar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost danger" data-confirmar="Confirmar: apagar?">Apagar escala do dia</button></form>
+  {% endif %}
+  <form method="post" action="{% url 'escala_folga' %}" class="inl">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+    <label for="cfg-folga">Folga mínima</label><input type="number" min="0" max="7" id="cfg-folga" name="folga_minima" value="{{ config.folga_minima }}" data-auto> dias
+  </form>
+</div>
+<p class="hint">A geração automática deixa de fora quem tem impedimento na data (dispensa médica, licença, férias, missão), respeita a folga mínima entre serviços e dá preferência a quem tirou menos serviços nos últimos 30 dias. Na escolha manual, alunos impedidos aparecem bloqueados com o motivo.</p>
+
+{% if conflitos %}
+<div class="alert-list">
+  {% for c in conflitos %}
+  <div class="alert {% if c.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">
+    <span class="pill {% if c.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">{% if c.nivel == 'bloqueio' %}Indisponível{% else %}Atenção{% endif %}</span>
+    <div><b>{{ data|date:"d/m" }} · {{ c.servico.funcao.nome }}:</b> {{ c.servico.aluno }} — {{ c.motivo }}</div>
+    {% if c.nivel == 'bloqueio' %}
+    <form method="post" action="{% url 'escala_substituir' c.servico.pk %}">{% csrf_token %}
+      <button class="btn sm">{% if c.servico.funcao.sobreaviso %}Substituir{% else %}Substituir pelo sobreaviso{% endif %}</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<section class="panel">
+  {% if tem_escala %}
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Função</th><th>Efetivo escalado</th></tr></thead>
+    <tbody>
+    {% for linha in linhas %}
+      <tr><th>{{ linha.funcao.nome }}<small>{{ linha.funcao.vagas }} vaga{{ linha.funcao.vagas|pluralize }}</small></th>
+      <td><div class="slots">
+        {% for v in linha.vagas %}
+        <form class="slotform" method="post" action="{% url 'escala_vaga' %}">{% csrf_token %}
+          <input type="hidden" name="data" value="{{ data_iso }}"><input type="hidden" name="funcao" value="{{ linha.funcao.pk }}"><input type="hidden" name="vaga" value="{{ v.numero }}">
+          <select class="slot {% if v.estado == 'bloqueio' %}bad{% elif v.estado == 'aviso' %}warn{% elif not v.atual %}empty{% endif %}" name="aluno" data-auto aria-label="{{ linha.funcao.nome }}, vaga {{ v.numero }}">
+            <option value="">— vaga em aberto —</option>
+            {% for o in v.opcoes %}<option value="{{ o.id }}"{% if o.selecionado %} selected{% endif %}{% if o.bloqueado %} disabled{% endif %}>{{ o.rotulo }}</option>{% endfor %}
+          </select>
+          <noscript><button class="btn sm">Salvar</button></noscript>
+        </form>
+        {% endfor %}
+      </div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><p>Nenhuma escala gerada para {{ data|date:"d/m" }}. Use “Gerar escala do dia” acima.</p></div>
+  {% endif %}
+</section>
+
+<section class="panel"><h2>Próximos 7 dias</h2>
+  <div class="tblwrap"><table class="tbl week">
+    <thead><tr><th>Função</th>{% for d in semana.dias %}<th><a class="daybtn{% if d.data == data %} on{% endif %}" href="?data={{ d.iso }}">{{ d.dia_semana }} {{ d.data|date:"d/m" }} · {{ d.grade }}</a></th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for linha in semana.linhas %}
+      <tr><th>{{ linha.funcao.nome }}</th>
+      {% for c in linha.celulas %}
+        {% if c.tem_escala %}<td>{% for x in c.alunos %}<div class="{% if x.impedido %}wbad{% endif %}">{{ x.aluno.numero }} {{ x.aluno.nome_guerra }}</div>{% endfor %}</td>
+        {% else %}<td class="na">—</td>{% endif %}
+      {% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

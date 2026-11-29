@@ -1,0 +1,8 @@
+{# Seletor de data usado no topo das telas. Recebe: destino (nome da URL). #}
+<form class="datenav" method="get" action="{% url destino %}">
+  <a class="btn ghost" href="?data={{ anterior }}" aria-label="Dia anterior">‹</a>
+  <label class="dn-date"><span class="muted">{{ dia_semana }}</span><input type="date" name="data" value="{{ data_iso }}" data-auto aria-label="Escolher data"></label>
+  <a class="btn ghost" href="?data={{ proxima }}" aria-label="Próximo dia">›</a>
+  {% if e_hoje %}<span class="pill info">Hoje</span>{% else %}<a class="btn ghost sm" href="?data={{ hoje_iso }}">Voltar para hoje</a>{% endif %}
+  <span class="grade-tag">Grade {{ grade }} de serviço</span>
+</form>

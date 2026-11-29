@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titulo %}Painel do dia · Escalas CFAP{% endblock %}
+{% block body_attrs %} data-atualizar="60"{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Painel do dia</h1>{% include "includes/datanav.html" with destino="painel" %}</div>
+
+<section class="tiles">
+  <div class="tile {% if contagem.falta %}crit{% elif sem_registro %}warn{% else %}ok{% endif %}">
+    <span class="lbl">Monitores presentes</span>
+    <span class="val">{{ presentes }}<span class="muted" style="font-size:1.2rem">/{{ monitores|length }}</span></span>
+    <span class="sub">{{ contagem.falta }} falta · {{ contagem.atraso }} atraso · {{ sem_registro }} sem registro</span>
+  </div>
+  <div class="tile {% if not tem_escala %}warn{% elif bloqueios_hoje %}crit{% else %}ok{% endif %}">
+    <span class="lbl">Escala de alunos</span>
+    <span class="val">{% if tem_escala %}{{ vagas_preenchidas }}<span class="muted" style="font-size:1.2rem">/{{ total_vagas }}</span>{% else %}—{% endif %}</span>
+    <span class="sub">{% if not tem_escala %}escala não gerada{% elif bloqueios_hoje %}{{ bloqueios_hoje }} aluno(s) indisponível(is) escalado(s){% else %}sem conflito{% endif %}</span>
+  </div>
+  <div class="tile {% if indisponiveis %}info{% else %}ok{% endif %}">
+    <span class="lbl">Alunos indisponíveis</span>
+    <span class="val">{{ indisponiveis|length }}</span>
+    <span class="sub">{% for a in indisponiveis %}{{ a.nome_guerra }}{% if not forloop.last %}, {% endif %}{% empty %}todo o efetivo disponível{% endfor %}</span>
+  </div>
+  <div class="tile info">
+    <span class="lbl">Material em cautela</span>
+    <span class="val">{{ itens_em_cautela }}</span>
+    <span class="sub">itens com {{ alunos_com_material }} aluno(s)</span>
+  </div>
+</section>
+
+<div class="cols">
+  <section class="panel">
+    <div class="ph"><h2>Escala de alunos</h2><a href="{% url 'escala' %}?data={{ data_iso }}">Editar escala</a></div>
+    {% if tem_escala %}
+    <div class="tblwrap"><table class="tbl"><tbody>
+      {% for funcao, servicos in escala %}
+      <tr><th>{{ funcao.nome }}</th><td><div class="chips">
+        {% for s in servicos %}
+          {% if not s.aluno %}<span class="pill crit">Vaga em aberto</span>
+          {% elif s.impedimento %}
+            <form class="chip bad" method="post" action="{% url 'escala_substituir' s.pk %}">{% csrf_token %}
+              <input type="hidden" name="voltar_para" value="painel"><input type="hidden" name="data" value="{{ data_iso }}">
+              <b>{{ s.aluno.numero }}</b><span class="nm">{{ s.aluno.nome_guerra }}</span><em>{{ s.impedimento.get_tipo_display }}</em>
+              <button class="mini" type="submit">Substituir</button>
+            </form>
+          {% else %}<span class="chip"><b>{{ s.aluno.numero }}</b>{{ s.aluno.nome_guerra }}</span>{% endif %}
+        {% empty %}<span class="pill crit">Vaga em aberto</span>{% endfor %}
+      </div></td></tr>
+      {% endfor %}
+    </tbody></table></div>
+    {% else %}
+    <div class="empty"><p>Nenhuma escala gerada para {{ data|date:"d/m" }}.</p>
+      <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn">Gerar escala automaticamente</button></form>
+    </div>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <div class="ph"><h2>Monitores · Grade {{ grade }}</h2><a href="{% url 'monitores' %}?data={{ data_iso }}">Ver grades</a></div>
+    {% include "includes/monitores_lista.html" with lista=monitores voltar_para="painel" %}
+  </section>
+</div>
+
+<section class="panel"><h2>Alertas</h2>
+  {% if alertas %}
+  <div class="alert-list">
+  {% for a in alertas %}
+    {% if a.tipo == "sem_escala" %}
+      <div class="alert info"><span class="pill info">Pendente</span><div><b>{{ a.data|date:"d/m" }}:</b> escala de alunos ainda não gerada.</div>
+        <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ a.data|date:'Y-m-d' }}"><button class="btn sm">Gerar</button></form></div>
+    {% elif a.tipo == "conflito" %}
+      <div class="alert {% if a.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">
+        <span class="pill {% if a.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">{% if a.nivel == 'bloqueio' %}Indisponível{% else %}Atenção{% endif %}</span>
+        <div><b>{{ a.data|date:"d/m" }} · {{ a.servico.funcao.nome }}:</b> {{ a.servico.aluno }} — {{ a.motivo }}</div>
+        {% if a.nivel == 'bloqueio' %}
+        <form method="post" action="{% url 'escala_substituir' a.servico.pk %}">{% csrf_token %}<input type="hidden" name="voltar_para" value="painel"><input type="hidden" name="data" value="{{ data_iso }}">
+          <button class="btn sm">{% if a.servico.funcao.sobreaviso %}Substituir{% else %}Substituir pelo sobreaviso{% endif %}</button></form>
+        {% endif %}
+      </div>
+    {% elif a.tipo == "vagas" %}
+      <div class="alert warn"><span class="pill warn">Vagas</span><div><b>{{ a.data|date:"d/m" }}:</b> {{ a.quantidade }} vaga(s) em aberto na escala.</div><a class="btn sm ghost" href="{% url 'escala' %}?data={{ a.data|date:'Y-m-d' }}">Abrir escala</a></div>
+    {% elif a.tipo == "presenca" %}
+      <div class="alert info"><span class="pill mute">Presença</span><div>{{ a.monitores|length }} monitor(es) da Grade {{ grade }} sem registro: {% for m in a.monitores %}{{ m }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div></div>
+    {% elif a.tipo == "material" %}
+      <div class="alert warn"><span class="pill warn">Material</span><div>{{ a.cautela.item }} com {{ a.cautela.aluno }} desde {{ a.cautela.retirada|date:"d/m H:i" }}.</div>
+        <form method="post" action="{% url 'material_devolver' a.cautela.pk %}">{% csrf_token %}<input type="hidden" name="voltar_para" value="painel"><button class="btn sm ghost">Registrar devolução</button></form></div>
+    {% endif %}
+  {% endfor %}
+  </div>
+  {% else %}<p class="muted" style="margin:0">Nenhuma pendência para os próximos dias.</p>{% endif %}
+</section>
+
+<section class="panel"><div class="ph"><h2>Registro de alterações</h2><a href="{% url 'registro' %}">Ver tudo</a></div>
+  <ul class="loglist">
+    {% for r in registros %}<li><time>{{ r.momento|date:"d/m H:i" }}</time>{{ r.texto }}{% if r.usuario %} <span class="muted">· {{ r.usuario }}</span>{% endif %}</li>
+    {% empty %}<li class="muted">Sem registros.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

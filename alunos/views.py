@@ -1,0 +1,106 @@
+from datetime import timedelta
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from core.models import registrar
+from core.utils import contexto_data, data_da_tela
+from escalas import regras
+from escalas.models import Servico
+
+from .models import Aluno, Impedimento
+
+
+class ImpedimentoForm(forms.ModelForm):
+    class Meta:
+        model = Impedimento
+        fields = ["aluno", "tipo", "inicio", "fim", "documento"]
+        widgets = {
+            "inicio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fim": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "documento": forms.TextInput(attrs={"placeholder": "Atestado, BI, ordem de serviço"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["aluno"].queryset = Aluno.objects.filter(ativo=True)
+        self.fields["aluno"].empty_label = "Selecione o aluno"
+
+
+@login_required
+def tela(request, form=None):
+    data = data_da_tela(request)
+    ctx = contexto_data(data)
+    p = regras.Planejador(data)
+
+    impedimentos = Impedimento.objects.filter(fim__gte=data).select_related("aluno").order_by("inicio")
+    for i in impedimentos:
+        i.em_curso = i.inicio <= data
+
+    inicio_carga = data - timedelta(days=regras.JANELA_CARGA)
+    alunos = Aluno.objects.filter(ativo=True).annotate(
+        material=Count("cautelas", filter=Q(cautelas__devolucao__isnull=True), distinct=True),
+    )
+    efetivo = []
+    for a in alunos:
+        proximo = (
+            Servico.objects.filter(aluno=a, data__gt=data, funcao__sobreaviso=False)
+            .order_by("data").values_list("data", flat=True).first()
+        )
+        efetivo.append({
+            "aluno": a,
+            "impedimento": p.impedimento(a.pk, data),
+            "funcao_hoje": p.funcao_em(a.pk, data),
+            "carga": p.carga(a.pk, data),
+            "ultimo": p.ultimo_servico(a.pk, data),
+            "proximo": proximo,
+        })
+
+    ctx.update({
+        "form": form or ImpedimentoForm(initial={"inicio": data, "fim": data}),
+        "impedimentos": impedimentos,
+        "efetivo": efetivo,
+        "janela": regras.JANELA_CARGA,
+        "aba": "alunos",
+    })
+    return render(request, "alunos/tela.html", ctx)
+
+
+@login_required
+@require_POST
+def registrar_impedimento(request):
+    form = ImpedimentoForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Confira os campos destacados.")
+        return tela(request, form=form)
+    imp = form.save(commit=False)
+    imp.criado_por = request.user
+    imp.save()
+    registrar(request.user, f"Impedimento: {imp.aluno} · {imp.get_tipo_display()} de {imp.inicio:%d/%m} a {imp.fim:%d/%m}")
+
+    afetados = Servico.objects.filter(aluno=imp.aluno, data__range=(imp.inicio, imp.fim)).select_related("funcao")
+    if afetados:
+        lista = ", ".join(f"{s.data:%d/%m} ({s.funcao.nome})" for s in afetados)
+        messages.warning(
+            request,
+            f"Impedimento registrado. Atenção: {imp.aluno} já estava escalado em {lista}. "
+            "Use “Substituir pelo sobreaviso” no Painel ou na Escala.",
+        )
+    else:
+        messages.success(request, f"Impedimento registrado. {imp.aluno} fica fora da escala de {imp.inicio:%d/%m} a {imp.fim:%d/%m}.")
+    return redirect(f"{reverse('alunos')}?data={data_da_tela(request).isoformat()}")
+
+
+@login_required
+@require_POST
+def encerrar_impedimento(request, impedimento_id):
+    imp = get_object_or_404(Impedimento, pk=impedimento_id)
+    registrar(request.user, f"Impedimento removido: {imp}")
+    imp.delete()
+    messages.success(request, "Impedimento removido.")
+    return redirect(f"{reverse('alunos')}?data={data_da_tela(request).isoformat()}")

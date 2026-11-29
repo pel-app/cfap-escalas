@@ -1,0 +1,21 @@
+{% load cfap %}
+{# Lista de monitores com os botões de presença. Recebe: lista, voltar_para. #}
+{% if lista %}
+<ul class="mlist">
+  {% for m in lista %}
+  <li>
+    <div class="mname"><span class="posto">{{ m.posto }}</span>{{ m.nome_guerra }}</div>
+    <form class="seg" method="post" action="{% url 'monitor_presenca' m.pk %}" role="group" aria-label="Situação de {{ m.nome_guerra }}">
+      {% csrf_token %}
+      <input type="hidden" name="data" value="{{ data_iso }}">
+      <input type="hidden" name="voltar_para" value="{{ voltar_para }}">
+      {% for valor, rotulo in situacoes %}
+      <button class="segb {{ valor|classe_situacao }}" name="situacao" value="{{ valor }}" aria-pressed="{% if m.situacao == valor %}true{% else %}false{% endif %}">{{ rotulo }}</button>
+      {% endfor %}
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">Nenhum monitor cadastrado nesta grade.</p>
+{% endif %}
