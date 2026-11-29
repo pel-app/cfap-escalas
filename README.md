@@ -97,6 +97,26 @@ com sobreaviso, Missões (pavilhão e cerimonial), Manutenção do CFAP, atribui
 6. Quem tem **impedimento** (dispensa, licença, férias, missão) nunca é escalado. Se o impedimento chegar depois, o sistema avisa e o botão **Substituir pelo sobreaviso** resolve.
 7. A escala só pode ser **publicada** sem alunos indisponíveis e sem vagas em aberto.
 
+8. **Não repetição (ciclo):** em cada função, quem já cumpriu só volta a ela depois que **todos do grupo** cumprirem.
+   O grupo é a companhia, no Aluno de Dia, e todo o efetivo, nas demais funções. Hasteamento e Dobra do Pavilhão contam juntas.
+   Cada função pode ser configurada como *ciclo*, *uma vez só* ou *livre*, e pode ser agrupada com outras ("contar junto com").
+   A escolha manual também respeita a regra: o sistema recusa quem já cumpriu e diz quantos ainda faltam.
+   A tela Escala mostra o **andamento do ciclo** de cada função.
+
+### Geração automática todos os dias
+
+A escala é gerada sozinha: **hoje e os próximos dias** (3 por padrão) ficam sempre prontos.
+Dias já gerados **nunca** são alterados pela geração automática. A configuração fica na tela Escala › Geração automática:
+- ligar ou desligar a geração;
+- escolher quantos dias de antecedência;
+- **publicar sozinha** quando a escala não tiver nenhum problema. Se desligado, fica como rascunho e aparece no Painel como "Conferir".
+
+Ela roda de duas formas:
+1. **Tarefa agendada no servidor (recomendado), todo dia às 00h05:**
+   - Linux (cron): `5 0 * * * cd /caminho/cfap-sistema && .venv/bin/python manage.py gerar_escalas_automaticas`
+   - Windows (Agendador de Tarefas): ação `C:\caminho\cfap-sistema\.venv\Scripts\python.exe manage.py gerar_escalas_automaticas`, com "Iniciar em" apontando para a pasta do sistema.
+2. **Garantia extra:** mesmo sem a tarefa agendada, ao abrir o Painel ou a Escala o sistema confere (no máximo a cada 10 minutos) e gera o que faltar.
+
 **Rotina sugerida:** o escalante gera os próximos dias, confere, preenche Oficial de Dia e Adjunto,
 publica e abre **Ver documento → Imprimir / Salvar em PDF**. O PDF é assinado no gov.br, como hoje.
 

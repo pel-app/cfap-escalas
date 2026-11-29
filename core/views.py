@@ -22,6 +22,7 @@ def painel(request):
     from escalas.views import montar_secoes
     from monitores.models import monitores_de_servico
 
+    regras.garantir_escalas()
     data = data_da_tela(request)
     ctx = contexto_data(data)
     cfg = Configuracao.atual()
@@ -45,9 +46,12 @@ def painel(request):
     alertas = []
     for k in range(4):
         dia = data + timedelta(days=k)
-        if not EscalaDia.objects.filter(data=dia).exists():
+        esc = EscalaDia.objects.filter(data=dia).first()
+        if not esc:
             alertas.append({"tipo": "sem_escala", "data": dia})
             continue
+        if esc.situacao == "rascunho":
+            alertas.append({"tipo": "rascunho", "data": dia})
         for c in regras.conflitos(dia, planejador):
             alertas.append({"tipo": "conflito", "data": dia, **c})
         abertas = regras.vagas_abertas(dia)

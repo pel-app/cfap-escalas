@@ -215,3 +215,6 @@ code{font-family:var(--font-m);font-size:.85em}
 .cal-dia .num{font-family:var(--font-m);font-weight:500}
 .grade-tag.sm{font-size:.8rem;padding:1px 6px}
 .monitor-permuta{font-size:.75rem}
+
+.barra-ciclo{height:8px;border-radius:4px;background:var(--surface2);border:1px solid var(--line);overflow:hidden}
+.barra-ciclo span{display:block;height:100%;background:var(--accent)}

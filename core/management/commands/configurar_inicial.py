@@ -35,6 +35,12 @@ FUNCOES = [
     ("Mestre de Cerimônia / Cerimonialista", "missao", False, 2, False, True, "A CARGO DO OFICIAL DE DIA", 32),
 ]
 
+# funções que contam juntas no ciclo (quem fez uma não faz a outra até todos cumprirem)
+GRUPOS = {
+    "Hasteamento / Arriamento do Pavilhão Nacional": "Missões do pavilhão",
+    "Auxiliar na Dobra do Pavilhão Nacional": "Missões do pavilhão",
+}
+
 LOCAIS = [("Refeitório", 1, 10), ("Anexo I", 2, 20), ("Anexo II", 1, 30), ("Material do Palanque", 1, 40)]
 
 TEXTOS = [
@@ -106,6 +112,7 @@ class Command(BaseCommand):
             funcoes[nome], _ = Funcao.objects.get_or_create(nome=nome, defaults={
                 "secao": secao, "por_companhia": por_cia, "vagas": vagas, "tem_sobreaviso": sob,
                 "mesmo_pelotao": mesmo, "horario": horario, "ordem": ordem,
+                "repeticao": "ciclo", "grupo_repeticao": GRUPOS.get(nome, ""),
             })
         for nome, pels, ordem in LOCAIS:
             LocalManutencao.objects.get_or_create(nome=nome, defaults={"pelotoes_por_dia": pels, "ordem": ordem})

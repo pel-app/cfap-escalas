@@ -40,6 +40,11 @@
   </section>
 </div>
 
+<section class="panel"><h2>Funções já cumpridas</h2>
+  <div class="chips">{% for nome, n in funcoes_cumpridas %}<span class="chip">{{ nome }} <b>{{ n }}×</b></span>{% empty %}<span class="muted">Nenhuma função cumprida ainda.</span>{% endfor %}</div>
+  <p class="hint" style="margin:0">Pela regra de ciclo, o aluno só volta a uma função depois que todos do grupo também a cumprirem.</p>
+</section>
+
 <section class="panel"><h2>Material</h2>
   <div class="tblwrap"><table class="tbl">
     <thead><tr><th>Item</th><th>Retirada</th><th>Entregue por</th><th>Devolução</th><th>Recebido por</th><th>Situação</th></tr></thead>

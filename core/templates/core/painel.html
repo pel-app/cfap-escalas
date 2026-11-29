@@ -59,6 +59,8 @@
     {% if a.tipo == "sem_escala" %}
       <div class="alert info"><span class="pill info">Pendente</span><div><b>{{ a.data|date:"d/m" }}:</b> escala de alunos ainda não gerada.</div>
         <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ a.data|date:'Y-m-d' }}">{% if pode.escala_gerar %}<button class="btn sm">Gerar</button>{% endif %}</form></div>
+    {% elif a.tipo == "rascunho" %}
+      <div class="alert info"><span class="pill warn">Conferir</span><div><b>{{ a.data|date:"d/m" }}:</b> escala gerada, aguardando conferência e publicação.</div><a class="btn sm ghost" href="{% url 'escala' %}?data={{ a.data|date:'Y-m-d' }}">Abrir escala</a></div>
     {% elif a.tipo == "conflito" %}
       <div class="alert {% if a.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">
         <span class="pill {% if a.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">{% if a.nivel == 'bloqueio' %}Indisponível{% else %}Atenção{% endif %}</span>

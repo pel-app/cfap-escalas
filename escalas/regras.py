@@ -19,6 +19,12 @@ Regras de disponibilidade:
   fica BLOQUEADO: não entra na geração nem pode ser escolhido à mão.
 - Aluno já escalado em outra função no mesmo dia fica BLOQUEADO.
 - Titular a menos de `folga_minima` dias de outro serviço como titular recebe AVISO.
+- NÃO REPETIÇÃO (configurada em cada função):
+    ciclo   → quem já cumpriu a função só volta a ela depois que todos do grupo
+              (a companhia, no Aluno de Dia; todo o efetivo, nas demais) cumprirem;
+    uma_vez → cada aluno cumpre a função uma única vez;
+    livre   → pode repetir (só vale a folga).
+  Funções com o mesmo "contar junto com" contam como uma só.
 """
 
 import re
@@ -32,7 +38,7 @@ from django.utils import timezone
 from alunos.models import Aluno, Companhia, Impedimento, Pelotao
 from core.models import Configuracao, registrar
 
-from .models import EscalaDia, Feriado, LocalManutencao, Manutencao, ModeloEscala, Servico
+from .models import EscalaDia, Feriado, Funcao, LocalManutencao, Manutencao, ModeloEscala, Servico
 
 JANELA_CARGA = 30       # dias considerados nas contagens de serviço
 JANELA_HISTORICO = 120  # dias olhados para saber onde o rodízio parou
@@ -151,12 +157,44 @@ class Planejador:
             i = 0
         ordem = pelotoes[i:] + pelotoes[:i]
 
+        melhor = []
+        for permitido in self.niveis_permitidos(funcao, pelotoes, data, tipo, excluir):
+            escolhidos = self._escolher(funcao, ordem, ponteiros, data, tipo, excluir, quantidade, permitido)
+            if len(escolhidos) >= quantidade:
+                return escolhidos
+            if len(escolhidos) > len(melhor):
+                melhor = escolhidos
+        return melhor
+
+    def contagem(self, funcao, data):
+        """{aluno_id: vezes que cumpriu a função (ou o grupo)}, sem contar o próprio dia."""
+        chave = (funcao.pk, data)
+        if not hasattr(self, "_contagens"):
+            self._contagens = {}
+        if chave not in self._contagens:
+            self._contagens[chave] = contagem_funcao(funcao, excluir_data=data)
+        return self._contagens[chave]
+
+    def niveis_permitidos(self, funcao, pelotoes, data, tipo, excluir=()):
+        """Conjuntos de alunos permitidos, do mais restrito ao mais amplo, conforme a regra de repetição."""
+        if funcao.repeticao == "livre":
+            return [None]
+        cont = self.contagem(funcao, data)
+        pool = [a for pel in pelotoes for a in self.por_pelotao[pel]
+                if a.pk not in excluir and self.situacao(a.pk, data, tipo).ok]
+        if funcao.repeticao == "uma_vez":
+            return [{a.pk for a in pool if cont.get(a.pk, 0) == 0}]
+        niveis = sorted({cont.get(a.pk, 0) for a in pool})
+        return [{a.pk for a in pool if cont.get(a.pk, 0) <= n} for n in niveis] or [set()]
+
+    def _escolher(self, funcao, ordem, ponteiros, data, tipo, excluir, quantidade, permitido):
         def aptos_do(pel):
             lista = self.por_pelotao[pel]
             ref = ponteiros.get(pel)
             j = next((k for k, a in enumerate(lista) if ref is not None and a.numero > ref), 0)
             girada = lista[j:] + lista[:j]
-            return [a for a in girada if a.pk not in excluir and self.situacao(a.pk, data, tipo).ok]
+            return [a for a in girada if a.pk not in excluir and (permitido is None or a.pk in permitido)
+                    and self.situacao(a.pk, data, tipo).ok]
 
         if funcao.mesmo_pelotao:
             for pel in ordem:
@@ -178,6 +216,46 @@ class Planejador:
             if len(escolhidos) == antes:
                 break
         return escolhidos
+
+
+def funcoes_do_grupo(funcao):
+    if funcao.grupo_repeticao:
+        return list(Funcao.objects.filter(grupo_repeticao=funcao.grupo_repeticao))
+    return [funcao]
+
+
+def contagem_funcao(funcao, excluir_data=None):
+    """Quantas vezes cada aluno já cumpriu a função (ou o grupo dela) como titular."""
+    from django.db.models import Count
+
+    qs = Servico.objects.filter(funcao__in=funcoes_do_grupo(funcao), tipo="titular", aluno__isnull=False)
+    inicio = Configuracao.atual().inicio_contagem
+    if inicio:
+        qs = qs.filter(data__gte=inicio)
+    if excluir_data:
+        qs = qs.exclude(data=excluir_data)
+    return dict(qs.values_list("aluno").annotate(n=Count("id")).values_list("aluno", "n"))
+
+
+def andamento_ciclos(data):
+    """Para o comando acompanhar: em cada função, quantos alunos já cumpriram na volta atual."""
+    p = Planejador(data)
+    linhas = []
+    for f in Funcao.objects.filter(ativa=True).exclude(repeticao="livre"):
+        cont = contagem_funcao(f)
+        grupos = companhias_ativas() if f.por_companhia else [None]
+        for cia in grupos:
+            pool = [a for pel in p.pelotoes_da(cia) for a in p.por_pelotao[pel]]
+            if not pool:
+                continue
+            valores = [cont.get(a.pk, 0) for a in pool]
+            nivel = min(valores)
+            linhas.append({
+                "funcao": f, "companhia": cia, "total": len(pool),
+                "cumpriram": sum(1 for v in valores if v > nivel), "volta": nivel + 1,
+                "faltam": sum(1 for v in valores if v == nivel),
+            })
+    return linhas
 
 
 def historico_rodizio(funcao, companhia, data):
@@ -373,6 +451,27 @@ def descrever(servico):
     return f"{servico.funcao.nome}{cia}{tipo}"
 
 
+def motivo_repeticao(p, servico, aluno):
+    """Explica por que o aluno não pode repetir a função, ou devolve ''."""
+    f = servico.funcao
+    if f.repeticao == "livre":
+        return ""
+    cont = p.contagem(f, servico.data)
+    n = cont.get(aluno.pk, 0)
+    nome = f.grupo_repeticao or f.nome
+    if f.repeticao == "uma_vez":
+        return f"já cumpriu {nome} (esta função é uma vez só)" if n else ""
+    pelotoes = p.pelotoes_da(servico.companhia if f.por_companhia else None)
+    ocupados = set(p.escala.get(servico.data, {}).keys()) - ({servico.aluno_id} if servico.aluno_id else set())
+    disponiveis = [a for pel in pelotoes for a in p.por_pelotao[pel]
+                   if a.pk not in ocupados and p.situacao(a.pk, servico.data, servico.tipo, ignorar=servico).ok]
+    minimo = min((cont.get(a.pk, 0) for a in disponiveis), default=0)
+    if n > minimo:
+        faltam = sum(1 for a in disponiveis if cont.get(a.pk, 0) == minimo)
+        return f"já cumpriu {nome} {n} vez(es) neste ciclo e ainda há {faltam} aluno(s) disponível(is) que não cumpriram"
+    return ""
+
+
 def definir_vaga(servico, aluno, usuario=None):
     """Coloca (ou retira, se aluno=None) um aluno numa vaga, à mão. Devolve (ok, mensagem)."""
     data = servico.data
@@ -383,9 +482,16 @@ def definir_vaga(servico, aluno, usuario=None):
             return True, ""
         if not aluno.ativo:
             return False, f"{aluno} está desligado."
-        sit = Planejador(data).situacao(aluno.pk, data, servico.tipo, ignorar=servico)
+        p = Planejador(data)
+        sit = p.situacao(aluno.pk, data, servico.tipo, ignorar=servico)
         if sit.bloqueado:
             return False, f"{aluno} não pode ser escalado: {sit.motivo}."
+        f = servico.funcao
+        if f.por_companhia and servico.companhia_id and aluno.companhia and aluno.companhia.pk != servico.companhia_id:
+            return False, f"{aluno} é da {aluno.companhia}, não da {servico.companhia}."
+        motivo = motivo_repeticao(p, servico, aluno)
+        if motivo:
+            return False, f"{aluno} não pode ser escalado: {motivo}."
     servico.aluno = aluno
     servico.save()
     registrar(usuario, f"Escala {data:%d/%m} · {descrever(servico)}: {anterior or 'vaga em aberto'} → {aluno or 'vaga em aberto'}", "escala")
@@ -452,3 +558,49 @@ def substituir(servico, usuario=None):
                 registrar(usuario, f"Escala {data:%d/%m} · {descrever(reserva)}: {fila[0]} incluído", "escala")
 
     return True, f"{novo} assumiu {descrever(servico)} em {data:%d/%m} no lugar de {saindo}."
+
+
+# ============================================================================
+# Geração automática diária
+# ============================================================================
+
+def garantir_escalas(forcar=False):
+    """Gera as escalas que faltam de hoje até hoje + `dias_antecedencia`.
+    Nunca altera dias já gerados. Chamado pela tarefa agendada (todo dia) e, como
+    garantia, ao abrir o Painel e a Escala (no máximo a cada 10 minutos).
+    Devolve a lista de datas geradas."""
+    import logging
+
+    from django.db import IntegrityError
+
+    cfg = Configuracao.atual()
+    if not cfg.gerar_automaticamente and not forcar:
+        return []
+    agora = timezone.now()
+    anterior = cfg.ultima_geracao_automatica
+    if not forcar and anterior and agora - anterior < timedelta(minutes=10):
+        return []
+    # marca antes de gerar, para dois acessos simultâneos não gerarem em dobro
+    filtro = {"ultima_geracao_automatica": anterior} if anterior else {"ultima_geracao_automatica__isnull": True}
+    if not Configuracao.objects.filter(pk=cfg.pk, **filtro).update(ultima_geracao_automatica=agora) and not forcar:
+        return []
+
+    hoje = timezone.localdate()
+    try:
+        gerados = gerar_periodo(hoje, cfg.dias_antecedencia + 1, None)
+    except (ValueError, IntegrityError) as erro:
+        logging.getLogger(__name__).warning("Geração automática não concluída: %s", erro)
+        return []
+
+    publicados = []
+    if cfg.publicar_automaticamente:
+        for dia in gerados:
+            sem_problema = not [c for c in conflitos(dia) if c["nivel"] == "bloqueio"] and not vagas_abertas(dia)
+            if sem_problema:
+                publicar(dia, None)
+                publicados.append(dia)
+    if gerados:
+        dias = ", ".join(f"{d:%d/%m}" for d in gerados)
+        extra = f"; publicadas: {', '.join(f'{d:%d/%m}' for d in publicados)}" if publicados else "; aguardando conferência"
+        registrar(None, f"Geração automática: escala(s) de {dias}{extra}", "escala")
+    return gerados

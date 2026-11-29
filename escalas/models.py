@@ -44,6 +44,21 @@ class Funcao(models.Model):
         "alunos do mesmo pelotão", default=False,
         help_text="Todos os alunos da função vêm do mesmo pelotão, em números seguidos (balizadores, duplas das missões).",
     )
+    REPETICAO = [
+        ("ciclo", "Não repetir até todos do grupo cumprirem (ciclo)"),
+        ("uma_vez", "Uma vez só (não repete nunca)"),
+        ("livre", "Pode repetir (só respeita a folga)"),
+    ]
+    repeticao = models.CharField(
+        "repetição", max_length=10, choices=REPETICAO, default="ciclo",
+        help_text="Ciclo: quem já cumpriu esta função só volta a ela depois que todos os alunos "
+        "do grupo (a companhia, no Aluno de Dia; todo o efetivo, nas demais) também cumprirem.",
+    )
+    grupo_repeticao = models.CharField(
+        "contar junto com", max_length=60, blank=True,
+        help_text="Funções com o mesmo nome aqui contam juntas. Ex.: escreva “Missões do pavilhão” no "
+        "Hasteamento e na Dobra: quem fez uma não faz a outra no mesmo ciclo.",
+    )
     horario = models.CharField("horário padrão", max_length=80, blank=True)
     ordem = models.PositiveSmallIntegerField("ordem", default=10)
     ativa = models.BooleanField("ativa", default=True)

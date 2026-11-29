@@ -64,6 +64,7 @@ def montar_secoes(data, planejador=None):
 @login_required
 @exige_tela("escala")
 def tela(request):
+    regras.garantir_escalas()
     data = data_da_tela(request)
     ctx = contexto_data(data)
     p = regras.Planejador(data, data + timedelta(days=6))
@@ -91,6 +92,7 @@ def tela(request):
         "pelotoes": Pelotao.objects.filter(ativo=True),
         "semana": semana,
         "config": Configuracao.atual(),
+        "ciclos": regras.andamento_ciclos(data),
         "aba": "escala",
     })
     return render(request, "escalas/tela.html", ctx)
@@ -231,6 +233,27 @@ def substituir(request, servico_id):
     if request.POST.get("voltar_para") == "painel":
         return redirect(f"{reverse('painel')}?data={request.POST.get('data', servico.data.isoformat())}")
     return voltar(servico.data)
+
+
+@login_required
+@require_POST
+@exige("configurar")
+def ajustar_automatico(request):
+    data = data_da_tela(request)
+    cfg = Configuracao.atual()
+    cfg.gerar_automaticamente = request.POST.get("gerar_automaticamente") == "on"
+    cfg.publicar_automaticamente = request.POST.get("publicar_automaticamente") == "on"
+    try:
+        cfg.dias_antecedencia = max(0, min(30, int(request.POST.get("dias_antecedencia", cfg.dias_antecedencia))))
+    except ValueError:
+        pass
+    cfg.ultima_geracao_automatica = None
+    cfg.save()
+    registrar(request.user, f"Geração automática: {'ligada' if cfg.gerar_automaticamente else 'desligada'}, "
+              f"{cfg.dias_antecedencia} dia(s) de antecedência, publicar automaticamente: {'sim' if cfg.publicar_automaticamente else 'não'}")
+    gerados = regras.garantir_escalas()
+    messages.success(request, "Geração automática atualizada." + (f" {len(gerados)} escala(s) gerada(s) agora." if gerados else ""))
+    return voltar(data)
 
 
 @login_required

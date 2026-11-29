@@ -118,7 +118,30 @@
   </table></div>
 </section>
 
+{% if ciclos %}
+<section class="panel"><div class="ph"><h2>Ciclo das funções</h2><span class="hint">Quem já cumpriu uma função só volta a ela quando todos do grupo cumprirem.</span></div>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Função</th><th>Grupo</th><th class="r">Volta</th><th class="r">Já cumpriram</th><th class="r">Faltam</th><th style="width:30%">Andamento</th></tr></thead>
+    <tbody>
+    {% for c in ciclos %}<tr><td>{{ c.funcao.nome }}{% if c.funcao.repeticao == "uma_vez" %} <span class="pill mute">uma vez só</span>{% endif %}</td>
+      <td>{% if c.companhia %}{{ c.companhia }}{% else %}Todo o efetivo{% endif %}</td>
+      <td class="r num">{{ c.volta }}ª</td><td class="r num">{{ c.cumpriram }}</td><td class="r num">{{ c.faltam }}</td>
+      <td><div class="barra-ciclo" role="img" aria-label="{{ c.cumpriram }} de {{ c.total }}"><span style="width:{% widthratio c.cumpriram c.total 100 %}%"></span></div></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
 {% if pode.configurar %}
+<section class="panel"><h2>Geração automática</h2>
+  <form class="form" method="post" action="{% url 'escala_automatico' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+    <label class="ck" style="font-family:inherit"><input type="checkbox" name="gerar_automaticamente"{% if config.gerar_automaticamente %} checked{% endif %}>Gerar a escala automaticamente todos os dias</label>
+    <div class="field"><label for="au-dias">Dias de antecedência</label><input type="number" id="au-dias" name="dias_antecedencia" min="0" max="30" value="{{ config.dias_antecedencia }}"></div>
+    <label class="ck" style="font-family:inherit"><input type="checkbox" name="publicar_automaticamente"{% if config.publicar_automaticamente %} checked{% endif %}>Publicar sozinha quando não houver nenhum problema</label>
+    <button class="btn" type="submit">Salvar</button>
+  </form>
+  <p class="hint">Hoje e os próximos {{ config.dias_antecedencia }} dia(s) ficam sempre gerados. Dias já gerados nunca são alterados pela geração automática.{% if config.ultima_geracao_automatica %} Última verificação: {{ config.ultima_geracao_automatica|date:"d/m H:i" }}.{% endif %}</p>
+</section>
 <section class="panel"><h2>Ajustes</h2>
   <form method="post" action="{% url 'escala_folga' %}" class="inl">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
     <label for="cfg-folga">Folga mínima entre serviços</label><input type="number" min="0" max="7" id="cfg-folga" name="folga_minima" value="{{ config.folga_minima }}" data-auto> dias

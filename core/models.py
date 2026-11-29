@@ -40,6 +40,26 @@ class Configuracao(models.Model):
         default=2,
         help_text="Dias que o aluno deve folgar antes e depois de um serviço.",
     )
+    # --- Geração automática da escala de alunos ---
+    gerar_automaticamente = models.BooleanField(
+        "gerar a escala automaticamente", default=True,
+        help_text="O sistema mantém sempre gerados os próximos dias. Dias já gerados nunca são alterados.",
+    )
+    dias_antecedencia = models.PositiveSmallIntegerField(
+        "gerar com quantos dias de antecedência", default=3,
+        help_text="Ex.: 3 = hoje e os 3 dias seguintes ficam sempre prontos.",
+    )
+    publicar_automaticamente = models.BooleanField(
+        "publicar automaticamente", default=False,
+        help_text="Se marcado, a escala gerada sem nenhum problema já sai publicada. "
+        "Se desmarcado, fica como rascunho até o escalante conferir e publicar.",
+    )
+    inicio_contagem = models.DateField(
+        "contar serviços a partir de", null=True, blank=True,
+        help_text="Início do curso/turma. Serviços anteriores não contam para o ciclo de funções. Em branco = todos.",
+    )
+    ultima_geracao_automatica = models.DateTimeField(null=True, blank=True, editable=False)
+
     dias_alerta_cautela = models.PositiveSmallIntegerField(
         "Alertar material em cautela após (dias)",
         default=2,

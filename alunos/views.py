@@ -146,6 +146,9 @@ def ficha(request, aluno_id):
         "funcao_hoje": p.servico_em(aluno.pk, dia),
         "carga": p.carga(aluno.pk, dia),
         "janela": regras.JANELA_CARGA,
+        "funcoes_cumpridas": sorted(
+            {s.funcao.nome: sum(1 for x in passados if x.funcao_id == s.funcao_id and x.tipo == "titular")
+             for s in passados if s.tipo == "titular"}.items()),
         "total_servicos": sum(1 for s in passados if s.tipo == "titular"),
         "total_sobreavisos": sum(1 for s in passados if s.tipo == "sobreaviso"),
         "futuros": futuros,

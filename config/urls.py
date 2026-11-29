@@ -44,6 +44,7 @@ urlpatterns = [
     path("escala/manutencao/<int:manutencao_id>/", escalas.definir_manutencao, name="escala_manutencao"),
     path("escala/substituir/<int:servico_id>/", escalas.substituir, name="escala_substituir"),
     path("escala/folga/", escalas.ajustar_folga, name="escala_folga"),
+    path("escala/automatico/", escalas.ajustar_automatico, name="escala_automatico"),
 
     # Monitores
     path("monitores/", monitores.tela, name="monitores"),
