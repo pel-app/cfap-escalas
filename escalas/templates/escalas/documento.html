@@ -1,0 +1,109 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escala {{ data|date:"d.m.y" }} ({{ dia_nome }})</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  :root { --vermelho:#f26b6b; --cinza:#e6e6e6; --amarelo:#fff200; --borda:#000; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9d9d9; font-family: Arial, Helvetica, sans-serif; color: #000; }
+  .barra { display:flex; gap:10px; justify-content:center; padding:12px; font-family: system-ui, sans-serif; }
+  .barra button, .barra a { font: inherit; font-size:14px; padding:8px 16px; border-radius:6px; border:1px solid #333; background:#fff; color:#000; cursor:pointer; text-decoration:none; }
+  .barra button { background:#25381f; color:#fff; border-color:#25381f; }
+  .aviso { text-align:center; font-family: system-ui, sans-serif; font-size:13px; color:#7a4b00; background:#fff4d6; padding:8px; }
+  .folha { width: 210mm; min-height: 297mm; margin: 0 auto 24px; background:#fff; padding: 10mm; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  table { width:100%; border-collapse: collapse; table-layout: fixed; font-size: 8.4pt; }
+  td, th { border: 1px solid var(--borda); padding: 1.5px 4px; text-align: center; vertical-align: middle; font-weight: bold; }
+  .cab td { border: none; font-weight: normal; font-size: 10pt; padding: 0; }
+  .cab .ult { font-weight: bold; }
+  .cab .brasao { width: 18mm; }
+  .titulo { background: var(--vermelho); font-size: 11pt; }
+  .info { background: var(--cinza); font-size: 9.5pt; border-top: 0; border-bottom: 0; }
+  .sec { background: var(--vermelho); }
+  .sub { background: var(--cinza); }
+  .esq { text-align: left; }
+  .amarelo { background: var(--amarelo); }
+  .txt td { text-align: left; font-weight: bold; font-size: 7.6pt; }
+  .tit-txt { text-align: center !important; }
+  .assin td { border: none; font-weight: normal; font-size: 8pt; padding-top: 10mm; }
+  .assin b { font-weight: bold; }
+  @media print {
+    body { background: #fff; }
+    .barra, .aviso { display: none; }
+    .folha { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; }
+    td, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="barra"><button type="button" onclick="window.print()">Imprimir / Salvar em PDF</button><a href="{% url 'escala' %}?data={{ data|date:'Y-m-d' }}">Voltar para a escala</a></div>
+{% if escala.situacao != "publicada" %}<div class="aviso">RASCUNHO: esta escala ainda não foi publicada no sistema.</div>{% endif %}
+<div class="folha">
+<table>
+  <colgroup><col style="width:22%"><col style="width:13%"><col style="width:24.5%"><col style="width:24.5%"><col style="width:16%"></colgroup>
+  <tr class="cab"><td class="brasao"></td><td colspan="3">{% for l in cabecalho %}{{ l }}<br>{% endfor %}<span class="ult">{{ cabecalho_final }}</span></td><td class="brasao"></td></tr>
+  <tr><td colspan="5" class="titulo">{{ cfg.titulo_documento }}</td></tr>
+  <tr><td colspan="5" class="info">DATA: {{ data|date:"d/m/Y" }} ({{ dia_nome }})<br>
+    OFICIAL DE DIA: {{ escala.oficial_dia|default:"________________" }}<br>
+    ADJUNTO AO OF. DE DIA: {{ escala.adjunto|default:"________________" }}<br>
+    {% if auxiliar %}{{ auxiliar.funcao.nome|upper }}: {{ auxiliar.titular.aluno|upper|default:"—" }}{% if auxiliar.sobreaviso %} / SOBREAVISO: {{ auxiliar.sobreaviso.aluno|upper|default:"—" }}{% endif %}{% endif %}
+  </td></tr>
+
+  {% if linhas_turma %}
+  <tr><td colspan="4"></td><td class="sub">HORÁRIO</td></tr>
+  {% for turma, pelotoes, horario in linhas_turma %}
+  <tr><td colspan="2">{{ turma }}</td><td colspan="2">{{ pelotoes }}</td><td>{{ horario }}</td></tr>
+  {% endfor %}
+  {% endif %}
+
+  {% if secoes.balizamento %}
+  <tr class="sub"><td colspan="2">FUNÇÃO</td><td colspan="2">ALUNOS</td><td>HORÁRIO</td></tr>
+  {% for g in secoes.balizamento %}
+  <tr><td colspan="2">{{ g.funcao.nome|upper }}</td>{% for l in g.pares %}<td>{{ l.titular.aluno|upper|default:"—" }}</td>{% endfor %}{% if g.pares|length == 1 %}<td></td>{% endif %}
+    {% if forloop.first %}<td rowspan="{{ secoes.balizamento|length }}">{{ g.item.horario_final }}{% if g.item.local %}<br>({{ g.item.local }}){% endif %}</td>{% endif %}</tr>
+  {% endfor %}
+  {% endif %}
+
+  {% if secoes.aluno_de_dia %}
+  <tr class="sec"><td>COMPANHIAS</td><td>PELOTÕES</td><td>ALUNO DE DIA</td><td>SOBREAVISO</td><td>HORÁRIO</td></tr>
+  {% for l in secoes.aluno_de_dia %}
+  <tr><td class="esq" style="font-size:9pt">{{ l.funcao.nome|upper }} DA {{ l.companhia|upper }}</td><td style="font-size:9pt">{{ l.companhia.faixa_pelotoes }}</td>
+    <td>{{ l.titular.aluno|upper|default:"—" }}</td><td>{{ l.sobreaviso.aluno|upper|default:"—" }}</td>
+    {% if forloop.first %}<td rowspan="{{ secoes.aluno_de_dia|length }}">{{ l.item.horario_final }}</td>{% endif %}</tr>
+  {% endfor %}
+  {% endif %}
+
+  {% if secoes.missao %}
+  <tr class="sub"><td colspan="2">MISSÃO</td><td>ALUNO ESCALADO</td><td>ALUNO ESCALADO</td><td>HORÁRIO</td></tr>
+  {% for g in secoes.missao %}
+  <tr><td colspan="2">{{ g.funcao.nome|upper }}</td>{% for l in g.pares %}<td>{{ l.titular.aluno|upper|default:"—" }}</td>{% endfor %}{% if g.pares|length == 1 %}<td></td>{% endif %}
+    {% if forloop.first %}<td rowspan="{{ secoes.missao|length }}">{{ g.item.horario_final }}</td>{% endif %}</tr>
+  {% endfor %}
+  {% endif %}
+
+  {% if secoes.manutencao %}
+  <tr class="sec"><td colspan="5">MANUTENÇÃO DO CFAP</td></tr>
+  <tr><td colspan="3">LOCAL</td><td colspan="2">PELOTÕES</td></tr>
+  {% regroup secoes.manutencao by local as por_local %}
+  {% for grupo in por_local %}
+  <tr><td colspan="3">{{ grupo.grouper.nome|upper }}</td><td colspan="2">{% for m in grupo.list %}{{ m.pelotao.numero|default:"—" }}° PELOTÃO{% if not forloop.last %}/ {% endif %}{% endfor %}</td></tr>
+  {% endfor %}
+  {% endif %}
+
+  {% for t in textos %}
+    {% if t.destaque %}
+    <tr class="txt"><td colspan="5" class="amarelo tit-txt">{{ t.titulo }}: {% for i in t.itens %}{{ i }} {% endfor %}</td></tr>
+    {% else %}
+    <tr class="txt"><td colspan="5" class="tit-txt">{{ t.titulo }}:</td></tr>
+    {% for i in t.itens %}<tr class="txt"><td colspan="5">{{ i }}</td></tr>{% endfor %}
+    {% endif %}
+  {% endfor %}
+  {% if escala.observacao %}<tr class="txt"><td colspan="5">OBS.: {{ escala.observacao }}</td></tr>{% endif %}
+  <tr class="txt"><td colspan="5">ESCALANTE: {{ cfg.escalante|default:"________________" }}</td></tr>
+  <tr class="assin"><td colspan="5">{{ cfg.assinante_nome|default:"________________________________" }}<br>{{ cfg.assinante_cargo }}</td></tr>
+</table>
+</div>
+</body>
+</html>

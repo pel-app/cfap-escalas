@@ -22,7 +22,7 @@ class TelasTest(TestCase):
         self.assertEqual(r.status_code, 302)
 
     def test_todas_as_telas_abrem(self):
-        for nome in ["painel", "escala", "monitores", "alunos", "material", "registro", "relatorio"]:
+        for nome in ["painel", "escala", "escala_documento", "monitores", "alunos", "material", "registro", "relatorio", "importar", "acessos"]:
             r = self.client.get(reverse(nome))
             self.assertEqual(r.status_code, 200, nome)
 
@@ -32,7 +32,7 @@ class TelasTest(TestCase):
         self.assertEqual(Presenca.objects.get(monitor=m, data="2026-05-01").situacao, "falta")
 
     def test_cautelar_e_devolver(self):
-        livre = Item.objects.exclude(cautelas__devolucao__isnull=True).first()
+        livre = Item.objects.exclude(pk__in=Cautela.objects.filter(devolucao__isnull=True).values("item")).first()
         aluno_id = Cautela.objects.first().aluno_id
         self.client.post(reverse("material_cautelar"), {"aluno": aluno_id, "itens": [livre.pk]})
         c = Cautela.objects.get(item=livre, devolucao__isnull=True)
@@ -43,7 +43,9 @@ class TelasTest(TestCase):
     def test_ficha_do_aluno(self):
         from alunos.models import Aluno
 
-        a = Aluno.objects.get(nome_guerra="Ronaldo")
+        from alunos.models import Impedimento
+
+        a = Impedimento.objects.filter(tipo="dispensa_medica").first().aluno
         r = self.client.get(reverse("aluno_ficha", args=[a.pk]))
         self.assertContains(r, "Dispensa médica")
 
@@ -72,7 +74,8 @@ class PerfisTest(TestCase):
 
         self.entrar("capitao")
         antes = Servico.objects.count()
-        self.client.post(reverse("escala_apagar"), {"data": "2026-01-01"})
+        from django.utils import timezone
+        self.client.post(reverse("escala_apagar"), {"data": timezone.localdate().isoformat()})
         self.client.post(reverse("escala_gerar"), {"data": "2030-01-01"})
         self.assertEqual(Servico.objects.count(), antes)
         m = Monitor.objects.first()
@@ -85,7 +88,7 @@ class PerfisTest(TestCase):
         self.entrar("reserva")
         self.client.post(reverse("escala_gerar"), {"data": "2030-01-01"})
         self.assertFalse(Servico.objects.filter(data="2030-01-01").exists())
-        livre = Item.objects.exclude(cautelas__devolucao__isnull=True).first()
+        livre = Item.objects.exclude(pk__in=Cautela.objects.filter(devolucao__isnull=True).values("item")).first()
         self.client.post(reverse("material_cautelar"), {"aluno": Cautela.objects.first().aluno_id, "itens": [livre.pk]})
         self.assertTrue(Cautela.objects.filter(item=livre, devolucao__isnull=True).exists())
 
@@ -115,3 +118,62 @@ class PerfisTest(TestCase):
         self.entrar("cabo")
         self.client.post(reverse("admin:monitores_monitor_add"), {"posto": "Sd PM", "nome_guerra": "Teste", "grade": "A", "ativo": "on"})
         self.assertTrue(RegistroAlteracao.objects.filter(categoria="cadastro", texto__contains="Teste").exists())
+
+
+class ImportacaoTest(TestCase):
+    def setUp(self):
+        call_command("configurar_inicial", stdout=open("/dev/null", "w"))
+        u = User.objects.create_user("adm", password="x-segura-123")
+        u.groups.add(Group.objects.get(name="Administrador"))
+        self.client.force_login(u)
+
+    def test_importa_alunos_csv_e_deduz_pelotao(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from alunos.models import Aluno
+        csv = "NUMERO;NOME\n1018;yone\n602;manon\n;sem numero\n".encode()
+        self.client.post(reverse("importar"), {"tipo": "alunos", "arquivo": SimpleUploadedFile("a.csv", csv)})
+        a = Aluno.objects.get(numero=1018)
+        self.assertEqual(a.nome_guerra, "YONE")
+        self.assertEqual(a.pelotao.numero, 10)
+        self.assertEqual(a.companhia.nome, "2ª CIA")
+        self.assertEqual(Aluno.objects.count(), 2)
+
+    def test_importa_monitores_xlsx(self):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from openpyxl import Workbook
+        wb = Workbook()
+        wb.active.append(["POSTO", "NOME", "GRADE"])
+        wb.active.append(["CB PM", "souza", "B"])
+        wb.active.append(["3º SGT PM", "lima", "E"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        self.client.post(reverse("importar"), {"tipo": "monitores", "arquivo": SimpleUploadedFile("m.xlsx", buf.getvalue())})
+        self.assertEqual(Monitor.objects.get(nome_guerra="SOUZA").grade, "B")
+        self.assertEqual(Monitor.objects.get(nome_guerra="LIMA").posto, "3º Sgt PM")
+
+
+class GradesMonitoresTest(TestCase):
+    def setUp(self):
+        call_command("configurar_inicial", stdout=open("/dev/null", "w"))
+
+    def test_estilos_e_permuta(self):
+        from datetime import date, timedelta
+
+        from core.models import Configuracao
+        from monitores.models import Permuta, grade_do_dia, monitores_de_servico
+
+        cfg = Configuracao.atual()
+        ref = date(2026, 3, 9)  # segunda
+        cfg.data_referencia_grade_a, cfg.estilo_grade = ref, 3
+        cfg.save()
+        self.assertEqual([grade_do_dia(ref + timedelta(days=k)) for k in range(4)], ["A", "B", "C", "A"])
+        a = Monitor.objects.create(posto="Sd PM", nome_guerra="A1", grade="A")
+        b = Monitor.objects.create(posto="Sd PM", nome_guerra="B1", grade="B")
+        e = Monitor.objects.create(posto="Sd PM", nome_guerra="E1", grade="E")
+        self.assertEqual({m.pk for m in monitores_de_servico(ref)}, {a.pk, e.pk})
+        self.assertNotIn(e.pk, {m.pk for m in monitores_de_servico(ref + timedelta(days=5))})  # sábado
+        Permuta.objects.create(data=ref, sai=a, entra=b)
+        self.assertEqual({m.pk for m in monitores_de_servico(ref)}, {b.pk, e.pk})

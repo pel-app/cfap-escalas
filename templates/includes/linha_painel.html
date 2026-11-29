@@ -1,0 +1,4 @@
+{# Linha do painel. Recebe: l (linha da seção), rotulo. #}
+<tr><th>{{ rotulo }}</th>
+<td>{% include "includes/chip_servico.html" with s=l.titular %}</td>
+<td>{% include "includes/chip_servico.html" with s=l.sobreaviso %}</td></tr>

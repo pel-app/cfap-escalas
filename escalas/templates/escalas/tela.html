@@ -3,31 +3,47 @@
 {% block conteudo %}
 <div class="pagehead"><h1>Escala de alunos</h1>{% include "includes/datanav.html" with destino="escala" %}</div>
 
-<div class="toolbar">
+<datalist id="lista-alunos">{% for a in alunos_lista %}<option value="{{ a.numero }}">{{ a.numero }} {{ a.nome_guerra }}</option>{% endfor %}</datalist>
+
+{% if not escala %}
+<section class="panel">
+  <h2>Nenhuma escala para {{ data|date:"d/m/Y" }}</h2>
   {% if pode.escala_gerar %}
-  <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
-    {% if tem_escala %}<button class="btn" data-confirmar="Confirmar: refazer?">Refazer escala do dia</button>{% else %}<button class="btn">Gerar escala do dia</button>{% endif %}
+  <form class="toolbar" method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+    <label class="inl" for="g-modelo">Modelo</label>
+    <select id="g-modelo" name="modelo" class="dn-date">{% for m in modelos %}<option value="{{ m.pk }}"{% if m.pk == modelo_sugerido.pk %} selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select>
+    <button class="btn">Gerar escala do dia</button>
   </form>
-  <form method="post" action="{% url 'escala_gerar_semana' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Gerar dias em aberto (7 dias)</button></form>
-  {% if tem_escala %}
-  <form method="post" action="{% url 'escala_apagar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost danger" data-confirmar="Confirmar: apagar?">Apagar escala do dia</button></form>
+  <form method="post" action="{% url 'escala_gerar_semana' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Gerar os próximos 7 dias em aberto</button></form>
+  <p class="hint">O modelo é escolhido pelo dia da semana (e pelos feriados cadastrados). A geração promove o sobreaviso de ontem a titular, segue o rodízio dos pelotões e deixa de fora quem está impedido.</p>
+  {% else %}<p class="muted" style="margin:0">A escala deste dia ainda não foi gerada.</p>{% endif %}
+</section>
+{% else %}
+
+<div class="toolbar">
+  <span class="pill {% if escala.situacao == 'publicada' %}ok{% else %}warn{% endif %}">{{ escala.get_situacao_display }}{% if escala.publicada_em %} em {{ escala.publicada_em|date:"d/m H:i" }}{% endif %}</span>
+  <span class="muted">Modelo: <b>{{ escala.modelo }}</b></span>
+  <a class="btn" href="{% url 'escala_documento' %}?data={{ data_iso }}" target="_blank" rel="noopener">Ver documento</a>
+  {% if pode.escala_gerar %}
+    {% if escala.situacao != 'publicada' %}<form method="post" action="{% url 'escala_publicar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Publicar</button></form>{% endif %}
+    <form class="toolbar" method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+      <select name="modelo" class="dn-date" aria-label="Modelo">{% for m in modelos %}<option value="{{ m.pk }}"{% if m.pk == escala.modelo_id %} selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select>
+      <button class="btn ghost" data-confirmar="Confirmar: refazer?">Refazer</button>
+    </form>
+    <form method="post" action="{% url 'escala_gerar_semana' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Gerar 7 dias em aberto</button></form>
+    <form method="post" action="{% url 'escala_apagar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost danger" data-confirmar="Confirmar: apagar?">Apagar</button></form>
   {% endif %}
-  {% endif %}
-  <form method="post" action="{% url 'escala_folga' %}" class="inl">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
-    <label for="cfg-folga">Folga mínima</label><input type="number" min="0" max="7" id="cfg-folga" name="folga_minima" value="{{ config.folga_minima }}" data-auto{% if not pode.configurar %} disabled{% endif %}> dias
-  </form>
 </div>
-<p class="hint">A geração automática deixa de fora quem tem impedimento na data (dispensa médica, licença, férias, missão), respeita a folga mínima entre serviços e dá preferência a quem tirou menos serviços nos últimos 30 dias. Na escolha manual, alunos impedidos aparecem bloqueados com o motivo.</p>
 
 {% if conflitos %}
 <div class="alert-list">
   {% for c in conflitos %}
   <div class="alert {% if c.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">
     <span class="pill {% if c.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">{% if c.nivel == 'bloqueio' %}Indisponível{% else %}Atenção{% endif %}</span>
-    <div><b>{{ data|date:"d/m" }} · {{ c.servico.funcao.nome }}:</b> {{ c.servico.aluno }} — {{ c.motivo }}</div>
+    <div><b>{{ c.servico.funcao.nome }}{% if c.servico.companhia %} da {{ c.servico.companhia }}{% endif %}{% if c.servico.tipo == 'sobreaviso' %} (sobreaviso){% endif %}:</b> {{ c.servico.aluno }} — {{ c.motivo }}</div>
     {% if c.nivel == 'bloqueio' and pode.escala_editar %}
     <form method="post" action="{% url 'escala_substituir' c.servico.pk %}">{% csrf_token %}
-      <button class="btn sm">{% if c.servico.funcao.sobreaviso %}Substituir{% else %}Substituir pelo sobreaviso{% endif %}</button></form>
+      <button class="btn sm">{% if c.servico.tipo == 'titular' and c.servico.funcao.tem_sobreaviso %}Substituir pelo sobreaviso{% else %}Substituir{% endif %}</button></form>
     {% endif %}
   </div>
   {% endfor %}
@@ -35,44 +51,79 @@
 {% endif %}
 
 <section class="panel">
-  {% if tem_escala %}
-  <div class="tblwrap"><table class="tbl">
-    <thead><tr><th>Função</th><th>Efetivo escalado</th></tr></thead>
+  <h2>Oficial de Dia e Adjunto</h2>
+  <form class="form" method="post" action="{% url 'escala_cabecalho' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+    <div class="field"><label for="c-of">Oficial de Dia</label><input id="c-of" name="oficial_dia" value="{{ escala.oficial_dia }}" placeholder="2° TEN PM NOME" autocomplete="off"{% if not pode.escala_editar %} disabled{% endif %}></div>
+    <div class="field"><label for="c-adj">Adjunto ao Oficial de Dia</label><input id="c-adj" name="adjunto" value="{{ escala.adjunto }}" placeholder="SUB TEN PM NOME" autocomplete="off"{% if not pode.escala_editar %} disabled{% endif %}></div>
+    <div class="field"><label for="c-obs">Observação</label><input id="c-obs" name="observacao" value="{{ escala.observacao }}" autocomplete="off"{% if not pode.escala_editar %} disabled{% endif %}></div>
+    {% if pode.escala_editar %}<button class="btn" type="submit">Salvar</button>{% endif %}
+  </form>
+</section>
+
+<section class="panel">
+  <div class="ph"><h2>Alunos escalados</h2><span class="hint">Digite o número do aluno para trocar. Quem está impedido é recusado com o motivo.</span></div>
+  <div class="tblwrap"><table class="tbl esc">
+    <thead><tr><th>Função</th><th>Titular</th><th>Sobreaviso</th><th>Horário</th></tr></thead>
     <tbody>
-    {% for linha in linhas %}
-      <tr><th>{{ linha.funcao.nome }}<small>{{ linha.funcao.vagas }} vaga{{ linha.funcao.vagas|pluralize }}</small></th>
-      <td><div class="slots">
-        {% for v in linha.vagas %}
-        <form class="slotform" method="post" action="{% url 'escala_vaga' %}">{% csrf_token %}
-          <input type="hidden" name="data" value="{{ data_iso }}"><input type="hidden" name="funcao" value="{{ linha.funcao.pk }}"><input type="hidden" name="vaga" value="{{ v.numero }}">
-          <select class="slot {% if v.estado == 'bloqueio' %}bad{% elif v.estado == 'aviso' %}warn{% elif not v.atual %}empty{% endif %}" name="aluno" data-auto{% if not pode.escala_editar %} disabled{% endif %} aria-label="{{ linha.funcao.nome }}, vaga {{ v.numero }}">
-            <option value="">— vaga em aberto —</option>
-            {% for o in v.opcoes %}<option value="{{ o.id }}"{% if o.selecionado %} selected{% endif %}{% if o.bloqueado %} disabled{% endif %}>{{ o.rotulo }}</option>{% endfor %}
-          </select>
-          <noscript><button class="btn sm">Salvar</button></noscript>
-        </form>
-        {% endfor %}
-      </div></td></tr>
+    {% for l in secoes.cabecalho %}
+      <tr><th>{{ l.funcao.nome }}</th><td>{% include "includes/vaga.html" with s=l.titular %}</td><td>{% include "includes/vaga.html" with s=l.sobreaviso %}</td><td class="muted">{{ l.item.horario_final }}</td></tr>
+    {% endfor %}
+    {% for l in secoes.aluno_de_dia %}
+      <tr><th>{{ l.funcao.nome|upper }} DA {{ l.companhia }}<small>{{ l.companhia.faixa_pelotoes }}</small></th><td>{% include "includes/vaga.html" with s=l.titular %}</td><td>{% include "includes/vaga.html" with s=l.sobreaviso %}</td><td class="muted">{{ l.item.horario_final }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}
-  <div class="empty"><p>Nenhuma escala gerada para {{ data|date:"d/m" }}. Use “Gerar escala do dia” acima.</p></div>
+  {% if secoes.balizamento or secoes.missao %}
+  <div class="tblwrap"><table class="tbl esc">
+    <thead><tr><th>Função / missão</th><th>Aluno</th><th>Aluno</th><th>Horário</th></tr></thead>
+    <tbody>
+    {% for g in secoes.balizamento %}
+      <tr><th>{{ g.funcao.nome|upper }}{% if g.item.local %}<small>{{ g.item.local }}</small>{% endif %}</th>{% for l in g.pares %}<td>{% include "includes/vaga.html" with s=l.titular %}</td>{% endfor %}{% if g.pares|length == 1 %}<td></td>{% endif %}<td class="muted">{{ g.item.horario_final }}</td></tr>
+    {% endfor %}
+    {% for g in secoes.missao %}
+      <tr><th>{{ g.funcao.nome|upper }}</th>{% for l in g.pares %}<td>{% include "includes/vaga.html" with s=l.titular %}</td>{% endfor %}{% if g.pares|length == 1 %}<td></td>{% endif %}<td class="muted">{{ g.item.horario_final }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
   {% endif %}
 </section>
 
+{% if secoes.manutencao %}
+<section class="panel"><h2>Manutenção do CFAP</h2>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Local</th><th>Pelotão</th></tr></thead>
+    <tbody>
+    {% for m in secoes.manutencao %}<tr><th>{{ m.local }}</th><td>
+      <form method="post" action="{% url 'escala_manutencao' m.pk %}">{% csrf_token %}
+        <select class="slot" name="pelotao" data-auto aria-label="Pelotão para {{ m.local }}"{% if not pode.escala_editar %} disabled{% endif %}>
+          <option value="">—</option>{% for p in pelotoes %}<option value="{{ p.pk }}"{% if p.pk == m.pelotao_id %} selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select></form></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endif %}
+
 <section class="panel"><h2>Próximos 7 dias</h2>
   <div class="tblwrap"><table class="tbl week">
-    <thead><tr><th>Função</th>{% for d in semana.dias %}<th><a class="daybtn{% if d.data == data %} on{% endif %}" href="?data={{ d.iso }}">{{ d.dia_semana }} {{ d.data|date:"d/m" }} · {{ d.grade }}</a></th>{% endfor %}</tr></thead>
+    <thead><tr><th>Dia</th><th>Modelo</th><th>Situação</th><th>Alunos de Dia</th></tr></thead>
     <tbody>
-    {% for linha in semana.linhas %}
-      <tr><th>{{ linha.funcao.nome }}</th>
-      {% for c in linha.celulas %}
-        {% if c.tem_escala %}<td>{% for x in c.alunos %}<div class="{% if x.impedido %}wbad{% endif %}">{{ x.aluno.numero }} {{ x.aluno.nome_guerra }}</div>{% endfor %}</td>
-        {% else %}<td class="na">—</td>{% endif %}
-      {% endfor %}</tr>
+    {% for d in semana %}
+      <tr><th><a class="daybtn{% if d.data == data %} on{% endif %}" href="?data={{ d.iso }}">{{ d.dia_semana }} {{ d.data|date:"d/m" }}</a></th>
+        <td>{{ d.escala.modelo|default:"—" }}</td>
+        <td>{% if not d.escala %}<span class="pill mute">Não gerada</span>{% elif d.bloqueios %}<span class="pill crit">{{ d.bloqueios }} indisponível(is)</span>{% elif d.escala.situacao == 'publicada' %}<span class="pill ok">Publicada</span>{% else %}<span class="pill warn">Rascunho</span>{% endif %}</td>
+        <td>{% for s in d.adias %}<span class="chip" style="margin:2px"><b>{{ s.companhia }}</b>{{ s.aluno.numero|default:"—" }} {{ s.aluno.nome_guerra|default:"" }}</span>{% endfor %}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
 </section>
+
+{% if pode.configurar %}
+<section class="panel"><h2>Ajustes</h2>
+  <form method="post" action="{% url 'escala_folga' %}" class="inl">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+    <label for="cfg-folga">Folga mínima entre serviços</label><input type="number" min="0" max="7" id="cfg-folga" name="folga_minima" value="{{ config.folga_minima }}" data-auto> dias
+  </form>
+  {% if user.is_staff %}<p class="hint">Modelos, funções, horários, locais de manutenção, textos de atribuições e feriados: <a href="{% url 'admin:escalas_modeloescala_changelist' %}">Cadastros › Escalas</a>.</p>{% endif %}
+</section>
+{% endif %}
 {% endblock %}

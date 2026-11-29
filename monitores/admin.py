@@ -3,7 +3,7 @@ from django.contrib import admin
 from acessos.admin import acao_criar_acessos
 from core.admin_base import AdminRegistrado
 
-from .models import Monitor, Presenca
+from .models import Monitor, Permuta, Presenca
 
 
 @admin.register(Monitor)
@@ -21,3 +21,10 @@ class PresencaAdmin(AdminRegistrado):
     list_filter = ["situacao", "monitor__grade"]
     date_hierarchy = "data"
     readonly_fields = ["registrado_por", "registrado_em"]
+
+
+@admin.register(Permuta)
+class PermutaAdmin(AdminRegistrado):
+    list_display = ["data", "sai", "entra", "motivo", "registrado_por"]
+    date_hierarchy = "data"
+    readonly_fields = ["registrado_por"]

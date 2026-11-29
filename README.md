@@ -25,6 +25,9 @@ pip install -r requirements.txt
 python manage.py migrate
 python manage.py configurar_inicial   # cria funções da escala, tipos de material e perfis de acesso
 
+#    (companhias 2ª a 6ª CIA com os pelotões 6 a 30, funções, modelos de escala,
+#     locais de manutenção e textos de atribuições — tudo editável em Cadastros)
+
 # 3. (Opcional) Carregar dados FICTÍCIOS para testar
 python manage.py carregar_exemplo     # atenção: apaga alunos, monitores, escalas e cautelas
 #    cria os usuários capitao, cabo, monitor e reserva (senha: demo-cfap-2026)
@@ -78,6 +81,44 @@ Na tela **Acessos**, o monitor escolhe:
 6. Se alguém sair do CFAP: desmarque **"Ativo"** no usuário. Não exclua, para não perder o histórico.
 
 A sessão expira em 12 horas ou quando o navegador é fechado. As regras ficam em `core/permissoes.py`.
+
+## A escala de alunos (Escala de Expediente e Serviço Interno)
+
+O sistema gera, todos os dias, a escala no mesmo formato do documento oficial do CFAP:
+Oficial de Dia, Adjunto, Auxiliar ao Oficial de Dia, Balizadores, Aluno de Dia de cada companhia
+com sobreaviso, Missões (pavilhão e cerimonial), Manutenção do CFAP, atribuições, escalante e assinatura.
+
+**Como a geração funciona** (regras em `escalas/regras.py`):
+1. O **modelo** do dia define o que entra: *Dia útil*, *Sábado* ou *Domingo e feriado* (reduzido).
+2. **O sobreaviso de hoje é o titular de amanhã** (Aluno de Dia e Auxiliar ao Oficial de Dia). Se ele ficar impedido, entra o próximo do rodízio.
+3. **Rodízio por pelotão:** a cada dia a função passa para o próximo pelotão (dentro da companhia, no caso do Aluno de Dia). Dentro do pelotão segue a ordem numérica.
+4. **Balizadores e duplas das missões** saem de um mesmo pelotão, em números seguidos.
+5. **Manutenção:** os pelotões se revezam pelos locais.
+6. Quem tem **impedimento** (dispensa, licença, férias, missão) nunca é escalado. Se o impedimento chegar depois, o sistema avisa e o botão **Substituir pelo sobreaviso** resolve.
+7. A escala só pode ser **publicada** sem alunos indisponíveis e sem vagas em aberto.
+
+**Rotina sugerida:** o escalante gera os próximos dias, confere, preenche Oficial de Dia e Adjunto,
+publica e abre **Ver documento → Imprimir / Salvar em PDF**. O PDF é assinado no gov.br, como hoje.
+
+**O número do aluno indica o pelotão** (1018 = 10º pelotão, aluno 18). Na importação, o pelotão é deduzido do número.
+
+**Estilos da escala** (Cadastros › Escalas): crie ou edite modelos, escolha os dias da semana, as funções, os horários,
+o local dos balizadores, os textos de atribuições e os feriados. O cabeçalho, o escalante e quem assina ficam em
+Cadastros › Configuração.
+
+## Grades dos monitores
+
+- **Estilos:** 24x24 (A/B), 24x48 (A/B/C) ou 24x72 (A/B/C/D). Escolha na tela Monitores.
+- **Expediente (grade E):** trabalha de segunda a sexta, exceto feriados.
+- **Permutas:** registre quem sai e quem entra. A presença do dia já considera a troca.
+- **Calendário do mês:** mostra a grade de serviço de cada dia.
+- **Importação:** cadastre todos os monitores e suas grades por planilha (tela **Importar**).
+
+## Importar planilhas
+
+Na tela **Importar** (só administrador), envie um arquivo .xlsx ou .csv. Há planilhas-modelo para baixar.
+- Alunos: `NUMERO`, `NOME` (+ `PELOTAO`, `NOME COMPLETO` opcionais)
+- Monitores: `POSTO`, `NOME`, `GRADE` (+ `MATRICULA` opcional)
 
 ## O que o comando acompanha
 

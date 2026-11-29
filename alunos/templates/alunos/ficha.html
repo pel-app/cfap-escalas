@@ -3,17 +3,17 @@
 {% block conteudo %}
 <div class="pagehead">
   <div>{% if not so_aluno %}<p class="hint" style="margin:0 0 4px"><a href="{% url 'alunos' %}">Alunos</a> › Ficha</p>{% endif %}
-  <h1>Al {{ aluno.numero }} {{ aluno.nome_guerra }}</h1>
-  <p class="muted" style="margin:4px 0 0">{{ aluno.nome_completo|default:"" }}{% if aluno.nome_completo and aluno.pelotao %} · {% endif %}{{ aluno.pelotao }}{% if not aluno.ativo %} · <span class="pill crit">Desligado</span>{% endif %}</p></div>
+  <h1>{{ aluno }}</h1>
+  <p class="muted" style="margin:4px 0 0">{{ aluno.nome_completo|default:"" }}{% if aluno.nome_completo and aluno.pelotao %} · {% endif %}{{ aluno.pelotao|default:"" }}{% if aluno.companhia %} · {{ aluno.companhia }}{% endif %}{% if not aluno.ativo %} · <span class="pill crit">Desligado</span>{% endif %}</p></div>
   {% if user.is_staff %}<a class="btn ghost sm" href="{% url 'admin:alunos_aluno_change' aluno.pk %}">Editar cadastro</a>{% endif %}
 </div>
 
 <section class="tiles">
   <div class="tile {% if impedimento_hoje %}crit{% elif funcao_hoje %}info{% else %}ok{% endif %}"><span class="lbl">Situação hoje</span>
-    <span class="val" style="font-size:1.4rem">{% if impedimento_hoje %}{{ impedimento_hoje.get_tipo_display }}{% elif funcao_hoje %}{{ funcao_hoje.nome }}{% else %}Disponível{% endif %}</span>
+    <span class="val" style="font-size:1.4rem">{% if impedimento_hoje %}{{ impedimento_hoje.get_tipo_display }}{% elif funcao_hoje %}{{ funcao_hoje.funcao.nome }}{% if funcao_hoje.tipo == "sobreaviso" %} (sobreaviso){% endif %}{% else %}Disponível{% endif %}</span>
     <span class="sub">{% if impedimento_hoje %}até {{ impedimento_hoje.fim|date:"d/m" }}{% elif funcao_hoje %}de serviço hoje{% else %}apto para escala{% endif %}</span></div>
   <div class="tile"><span class="lbl">Serviços tirados</span><span class="val">{{ total_servicos }}</span><span class="sub">+ {{ total_sobreavisos }} sobreaviso(s) · {{ carga|floatformat:"-1" }} nos últimos {{ janela }} dias</span></div>
-  <div class="tile"><span class="lbl">Próximo serviço</span><span class="val" style="font-size:1.4rem">{% if futuros %}{{ futuros.0.data|date:"d/m" }}{% else %}—{% endif %}</span><span class="sub">{% if futuros %}{{ futuros.0.funcao.nome }}{% else %}nenhum escalado{% endif %}</span></div>
+  <div class="tile"><span class="lbl">Próximo serviço</span><span class="val" style="font-size:1.4rem">{% if futuros %}{{ futuros.0.data|date:"d/m" }}{% else %}—{% endif %}</span><span class="sub">{% if futuros %}{{ futuros.0.funcao.nome }}{% if futuros.0.tipo == "sobreaviso" %} (sobreaviso){% endif %}{% else %}nenhum escalado{% endif %}</span></div>
   <div class="tile {% if material_atual %}warn{% else %}ok{% endif %}"><span class="lbl">Material com o aluno</span><span class="val">{{ material_atual|length }}</span>
     <span class="sub">{% for c in material_atual %}{{ c.item }}{% if not forloop.last %}, {% endif %}{% empty %}nada em cautela{% endfor %}</span></div>
 </section>
@@ -23,8 +23,8 @@
     <div class="tblwrap"><table class="tbl">
       <thead><tr><th>Data</th><th>Função</th><th></th></tr></thead>
       <tbody>
-      {% for s in futuros %}<tr><td class="num">{{ s.data|date:"d/m/Y" }}</td><td>{{ s.funcao.nome }}</td><td><span class="pill info">Escalado</span></td></tr>{% endfor %}
-      {% for s in passados %}<tr><td class="num">{{ s.data|date:"d/m/Y" }}</td><td>{{ s.funcao.nome }}</td><td><span class="pill mute">Cumprido</span></td></tr>{% endfor %}
+      {% for s in futuros %}<tr><td class="num">{{ s.data|date:"d/m/Y" }}</td><td>{{ s.funcao.nome }}{% if s.companhia %} da {{ s.companhia }}{% endif %}{% if s.tipo == "sobreaviso" %} (sobreaviso){% endif %}</td><td><span class="pill info">Escalado</span></td></tr>{% endfor %}
+      {% for s in passados %}<tr><td class="num">{{ s.data|date:"d/m/Y" }}</td><td>{{ s.funcao.nome }}{% if s.companhia %} da {{ s.companhia }}{% endif %}{% if s.tipo == "sobreaviso" %} (sobreaviso){% endif %}</td><td><span class="pill mute">Cumprido</span></td></tr>{% endfor %}
       {% if not futuros and not passados %}<tr><td colspan="3" class="muted">Nenhum serviço registrado.</td></tr>{% endif %}
       </tbody>
     </table></div>

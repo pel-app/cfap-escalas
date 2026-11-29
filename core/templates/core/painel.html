@@ -31,22 +31,15 @@
   <section class="panel">
     <div class="ph"><h2>Escala de alunos</h2><a href="{% url 'escala' %}?data={{ data_iso }}">{% if pode.escala_editar %}Editar escala{% else %}Ver escala{% endif %}</a></div>
     {% if tem_escala %}
-    <div class="tblwrap"><table class="tbl"><tbody>
-      {% for funcao, servicos in escala %}
-      <tr><th>{{ funcao.nome }}</th><td><div class="chips">
-        {% for s in servicos %}
-          {% if not s.aluno %}<span class="pill crit">Vaga em aberto</span>
-          {% elif s.impedimento %}
-            <form class="chip bad" method="post" action="{% url 'escala_substituir' s.pk %}">{% csrf_token %}
-              <input type="hidden" name="voltar_para" value="painel"><input type="hidden" name="data" value="{{ data_iso }}">
-              <b>{{ s.aluno.numero }}</b><span class="nm">{{ s.aluno.nome_guerra }}</span><em>{{ s.impedimento.get_tipo_display }}</em>
-              {% if pode.escala_editar %}<button class="mini" type="submit">Substituir</button>{% endif %}
-            </form>
-          {% else %}<a class="chip" href="{% url 'aluno_ficha' s.aluno.pk %}"><b>{{ s.aluno.numero }}</b>{{ s.aluno.nome_guerra }}</a>{% endif %}
-        {% empty %}<span class="pill crit">Vaga em aberto</span>{% endfor %}
-      </div></td></tr>
-      {% endfor %}
-    </tbody></table></div>
+    <p class="muted" style="margin:0">{{ escala.modelo }} · <span class="pill {% if escala.situacao == 'publicada' %}ok{% else %}warn{% endif %}">{{ escala.get_situacao_display }}</span>{% if escala.oficial_dia %} · Oficial de Dia: {{ escala.oficial_dia }}{% endif %}</p>
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th>Função</th><th>Titular</th><th>Sobreaviso</th></tr></thead>
+      <tbody>
+      {% for l in secoes.cabecalho %}{% include "includes/linha_painel.html" with rotulo=l.funcao.nome %}{% endfor %}
+      {% for l in secoes.aluno_de_dia %}{% include "includes/linha_painel.html" with rotulo=l.companhia.nome %}{% endfor %}
+      </tbody>
+    </table></div>
+    {% if secoes.balizamento or secoes.missao %}<p class="hint">Também escalados: {% if secoes.balizamento %}balizadores{% endif %}{% if secoes.balizamento and secoes.missao %}, {% endif %}{% if secoes.missao %}missões do pavilhão e cerimonial{% endif %}{% if secoes.manutencao %} e manutenção do CFAP{% endif %}. <a href="{% url 'escala_documento' %}?data={{ data_iso }}" target="_blank" rel="noopener">Ver documento completo</a>.</p>{% endif %}
     {% else %}
     <div class="empty"><p>Nenhuma escala gerada para {{ data|date:"d/m" }}.</p>
       <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">{% if pode.escala_gerar %}<button class="btn">Gerar escala automaticamente</button>{% endif %}</form>
@@ -54,7 +47,7 @@
     {% endif %}
   </section>
   <section class="panel">
-    <div class="ph"><h2>Monitores · Grade {{ grade }}</h2><a href="{% url 'monitores' %}?data={{ data_iso }}">Ver grades</a></div>
+    <div class="ph"><h2>Monitores de serviço · Grade {{ grade }}</h2><a href="{% url 'monitores' %}?data={{ data_iso }}">Ver grades</a></div>
     {% include "includes/monitores_lista.html" with lista=monitores voltar_para="painel" %}
   </section>
 </div>
@@ -69,16 +62,16 @@
     {% elif a.tipo == "conflito" %}
       <div class="alert {% if a.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">
         <span class="pill {% if a.nivel == 'bloqueio' %}crit{% else %}warn{% endif %}">{% if a.nivel == 'bloqueio' %}Indisponível{% else %}Atenção{% endif %}</span>
-        <div><b>{{ a.data|date:"d/m" }} · {{ a.servico.funcao.nome }}:</b> {{ a.servico.aluno }} — {{ a.motivo }}</div>
+        <div><b>{{ a.data|date:"d/m" }} · {{ a.servico.funcao.nome }}{% if a.servico.companhia %} da {{ a.servico.companhia }}{% endif %}{% if a.servico.tipo == "sobreaviso" %} (sobreaviso){% endif %}:</b> {{ a.servico.aluno }} — {{ a.motivo }}</div>
         {% if a.nivel == 'bloqueio' and pode.escala_editar %}
         <form method="post" action="{% url 'escala_substituir' a.servico.pk %}">{% csrf_token %}<input type="hidden" name="voltar_para" value="painel"><input type="hidden" name="data" value="{{ data_iso }}">
-          <button class="btn sm">{% if a.servico.funcao.sobreaviso %}Substituir{% else %}Substituir pelo sobreaviso{% endif %}</button></form>
+          <button class="btn sm">{% if a.servico.tipo == "titular" and a.servico.funcao.tem_sobreaviso %}Substituir pelo sobreaviso{% else %}Substituir{% endif %}</button></form>
         {% endif %}
       </div>
     {% elif a.tipo == "vagas" %}
       <div class="alert warn"><span class="pill warn">Vagas</span><div><b>{{ a.data|date:"d/m" }}:</b> {{ a.quantidade }} vaga(s) em aberto na escala.</div><a class="btn sm ghost" href="{% url 'escala' %}?data={{ a.data|date:'Y-m-d' }}">Abrir escala</a></div>
     {% elif a.tipo == "presenca" %}
-      <div class="alert info"><span class="pill mute">Presença</span><div>{{ a.monitores|length }} monitor(es) da Grade {{ grade }} sem registro: {% for m in a.monitores %}{{ m }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div></div>
+      <div class="alert info"><span class="pill mute">Presença</span><div>{{ a.monitores|length }} monitor(es) de serviço sem registro: {% for m in a.monitores %}{{ m }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div></div>
     {% elif a.tipo == "delegacao" %}
       <div class="alert info"><span class="pill info">Delegação</span><div><b>{{ a.delegacao.usuario.acesso.aluno|default:a.delegacao.usuario.username }}</b> ({{ a.delegacao.funcao }}) com delegação de {{ a.delegacao.delegante.acesso.monitor|default:a.delegacao.delegante.username }} até {{ a.delegacao.fim|date:"d/m H:i" }}.</div>{% if telas.acessos %}<a class="btn sm ghost" href="{% url 'acessos' %}">Ver acessos</a>{% endif %}</div>
     {% elif a.tipo == "material" %}

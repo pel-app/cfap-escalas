@@ -2,11 +2,11 @@ from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 
 from alunos.models import Aluno, Impedimento
 from escalas import regras
-from escalas.models import Funcao, Servico
+from escalas.models import Servico
 from materiais.models import Cautela
 from monitores.models import Monitor, Presenca
 
@@ -15,24 +15,19 @@ from .permissoes import exige_tela
 from .utils import contexto_data, data_da_tela, hoje
 
 
-def montar_escala_do_dia(data):
-    """Lista [(funcao, [servicos da função])] para exibir a escala do dia."""
-    servicos = Servico.objects.filter(data=data).select_related("aluno", "funcao")
-    por_funcao = {}
-    for s in servicos:
-        por_funcao.setdefault(s.funcao_id, []).append(s)
-    return [(f, sorted(por_funcao.get(f.pk, []), key=lambda s: s.vaga)) for f in Funcao.objects.filter(ativa=True)]
-
-
 @login_required
 @exige_tela("painel")
 def painel(request):
+    from escalas.models import EscalaDia
+    from escalas.views import montar_secoes
+    from monitores.models import monitores_de_servico
+
     data = data_da_tela(request)
     ctx = contexto_data(data)
     cfg = Configuracao.atual()
 
-    # monitores da grade de serviço
-    monitores = list(Monitor.objects.filter(ativo=True, grade=ctx["grade"]))
+    # monitores de serviço (grade do dia + expediente + permutas)
+    monitores = monitores_de_servico(data)
     presencas = {p.monitor_id: p.situacao for p in Presenca.objects.filter(data=data)}
     for m in monitores:
         m.situacao = presencas.get(m.pk, "")
@@ -42,18 +37,15 @@ def painel(request):
 
     # escala de alunos
     planejador = regras.Planejador(data, data + timedelta(days=3))
-    escala = montar_escala_do_dia(data)
-    for _, servicos in escala:
-        for s in servicos:
-            s.impedimento = planejador.impedimento(s.aluno_id, data) if s.aluno_id else None
-    total_vagas = sum(f.vagas for f, _ in escala)
-    tem_escala = any(servicos for _, servicos in escala)
+    escala, secoes = montar_secoes(data, planejador)
+    tem_escala = escala is not None
+    total_vagas = Servico.objects.filter(data=data, tipo="titular").count()
 
     # alertas dos próximos dias
     alertas = []
     for k in range(4):
         dia = data + timedelta(days=k)
-        if not Servico.objects.filter(data=dia).exists():
+        if not EscalaDia.objects.filter(data=dia).exists():
             alertas.append({"tipo": "sem_escala", "data": dia})
             continue
         for c in regras.conflitos(dia, planejador):
@@ -84,6 +76,7 @@ def painel(request):
         "presentes": contagem["presente"] + contagem["atraso"],
         "sem_registro": contagem[""],
         "escala": escala,
+        "secoes": secoes,
         "tem_escala": tem_escala,
         "total_vagas": total_vagas,
         "vagas_preenchidas": total_vagas - regras.vagas_abertas(data) if tem_escala else 0,
@@ -160,18 +153,18 @@ def relatorio(request):
     tot = {k: sum(l[k] for l in freq) for k in ["servicos", "presente", "atraso", "falta", "dispensado", "sem_registro"]}
 
     # alunos
-    servicos = Servico.objects.filter(data__range=(inicio, fim), aluno__isnull=False).select_related("funcao")
+    servicos = Servico.objects.filter(data__range=(inicio, fim), aluno__isnull=False)
     por_aluno = {}
     for s in servicos:
         d = por_aluno.setdefault(s.aluno_id, {"servicos": 0, "sobreavisos": 0})
-        d["sobreavisos" if s.funcao.sobreaviso else "servicos"] += 1
+        d["sobreavisos" if s.tipo == "sobreaviso" else "servicos"] += 1
     impedimentos = Impedimento.objects.filter(inicio__lte=fim, fim__gte=inicio).select_related("aluno")
     dias_imp = {}
     for i in impedimentos:
         dias = (min(i.fim, fim) - max(i.inicio, inicio)).days + 1
         dias_imp[i.aluno_id] = dias_imp.get(i.aluno_id, 0) + dias
     alunos = []
-    for a in Aluno.objects.filter(ativo=True):
+    for a in Aluno.objects.filter(ativo=True).select_related("pelotao"):
         d = por_aluno.get(a.pk, {"servicos": 0, "sobreavisos": 0})
         alunos.append({"aluno": a, **d, "dias_impedido": dias_imp.get(a.pk, 0)})
     qtd = [x["servicos"] for x in alunos] or [0]
@@ -197,3 +190,48 @@ def relatorio(request):
         "alteracoes": registros.count(),
         "aba": "relatorio",
     })
+
+
+@login_required
+def importar(request):
+    """Importar alunos e monitores de planilhas Excel (.xlsx) ou .csv."""
+    from django.http import HttpResponse
+
+    from .importacao import importar_alunos, importar_monitores
+    from .permissoes import pode
+
+    if not pode(request.user, "cadastros"):
+        from django.contrib import messages
+        messages.error(request, "Só o administrador pode importar planilhas.")
+        return redirect("painel")
+
+    modelo = request.GET.get("modelo")
+    if modelo in ("alunos", "monitores"):
+        if modelo == "alunos":
+            conteudo = "NUMERO;NOME;PELOTAO;NOME COMPLETO\n1018;YONE;10;\n602;MANON;;\n"
+        else:
+            conteudo = "POSTO;NOME;GRADE;MATRICULA\nSD PM;SILVA;A;\nCB PM;SOUZA;B;\n3º SGT PM;LIMA;E;\n"
+        resp = HttpResponse("﻿" + conteudo, content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="modelo_{modelo}.csv"'
+        return resp
+
+    resultado = None
+    if request.method == "POST":
+        from django.contrib import messages
+        arquivo = request.FILES.get("arquivo")
+        tipo = request.POST.get("tipo")
+        if not arquivo:
+            messages.error(request, "Escolha o arquivo da planilha.")
+        else:
+            try:
+                if tipo == "monitores":
+                    c, a, erros = importar_monitores(arquivo, request.user)
+                else:
+                    c, a, erros = importar_alunos(arquivo, request.user, turma=request.POST.get("turma", "").strip())
+                resultado = {"tipo": tipo, "criados": c, "atualizados": a, "erros": erros}
+                messages.success(request, f"Planilha importada: {c} incluído(s), {a} atualizado(s).")
+            except ValueError as e:
+                messages.error(request, str(e))
+            except Exception:
+                messages.error(request, "Não foi possível ler a planilha. Confira se é um .xlsx ou .csv com cabeçalho na primeira linha.")
+    return render(request, "core/importar.html", {"resultado": resultado, "aba": "importar"})

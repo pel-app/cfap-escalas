@@ -6,11 +6,35 @@ class Configuracao(models.Model):
     """Parâmetros gerais do sistema. Existe um único registro (id=1),
     editável em Administração > Configuração."""
 
+    ESTILOS_GRADE = [
+        (2, "24x24 · 2 grades (A e B alternando)"),
+        (3, "24x48 · 3 grades (A, B e C)"),
+        (4, "24x72 · 4 grades (A, B, C e D)"),
+    ]
+
+    # --- Grades dos monitores ---
+    estilo_grade = models.PositiveSmallIntegerField(
+        "estilo da escala dos monitores", choices=ESTILOS_GRADE, default=2,
+        help_text="As grades se revezam a cada dia nesta ordem. Monitores da grade "
+        "“Expediente” trabalham de segunda a sexta, exceto feriados.",
+    )
     data_referencia_grade_a = models.DateField(
         "Dia em que a Grade A está de serviço",
         help_text="Qualquer dia em que a Grade A trabalhou ou vai trabalhar. "
         "As grades se revezam a cada dia a partir dele.",
     )
+
+    # --- Documento da escala de alunos ---
+    cabecalho = models.TextField(
+        "cabeçalho do documento",
+        default="SECRETARIA DE ESTADO DE SEGURANÇA PÚBLICA E DEFESA SOCIAL\nPOLICIA MILITAR DO PARÁ\n"
+        "DEPARTAMENTO GERAL DE EDUCAÇÃO E CULTURA\nCENTRO DE FORMAÇÃO E APERFEIÇOAMENTO DE PRAÇAS \"CEL MOREIRA\"",
+        help_text="Uma linha por linha impressa. A última sai em negrito.",
+    )
+    titulo_documento = models.CharField("título do documento", max_length=120, default="ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP")
+    escalante = models.CharField("escalante", max_length=80, blank=True, help_text="Ex.: SD PM FULANO")
+    assinante_nome = models.CharField("quem assina", max_length=120, blank=True, help_text="Nome completo, posto e RG")
+    assinante_cargo = models.CharField("cargo de quem assina", max_length=120, default="Chefe do Corpo de Alunos - CFAP")
     folga_minima = models.PositiveSmallIntegerField(
         "Folga mínima entre serviços (dias)",
         default=2,

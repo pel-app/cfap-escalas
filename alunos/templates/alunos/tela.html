@@ -38,7 +38,7 @@
     <tbody>
     {% for e in efetivo %}
       <tr><td class="num">{{ e.aluno.numero }}</td><td><a href="{% url 'aluno_ficha' e.aluno.pk %}">{{ e.aluno.nome_guerra }}</a></td><td>{{ e.aluno.pelotao|default:"—" }}</td>
-        <td>{% if e.impedimento %}<span class="pill crit">{{ e.impedimento.get_tipo_display }} até {{ e.impedimento.fim|date:"d/m" }}</span>{% elif e.funcao_hoje %}<span class="pill info">{{ e.funcao_hoje.nome }}</span>{% else %}<span class="pill ok">Disponível</span>{% endif %}</td>
+        <td>{% if e.impedimento %}<span class="pill crit">{{ e.impedimento.get_tipo_display }} até {{ e.impedimento.fim|date:"d/m" }}</span>{% elif e.funcao_hoje %}<span class="pill info">{{ e.funcao_hoje.funcao.nome }}{% if e.funcao_hoje.tipo == "sobreaviso" %} (sobreaviso){% endif %}</span>{% else %}<span class="pill ok">Disponível</span>{% endif %}</td>
         <td class="r num">{{ e.carga|floatformat:"-1" }}</td>
         <td class="num">{{ e.ultimo|date:"d/m"|default:"—" }}</td><td class="num">{{ e.proximo|date:"d/m"|default:"—" }}</td>
         <td class="r">{% if e.aluno.material %}<a class="btn ghost sm" href="{% url 'material' %}?aluno={{ e.aluno.pk }}">{{ e.aluno.material }} ite{{ e.aluno.material|pluralize:"m,ns" }}</a>{% else %}<span class="muted">—</span>{% endif %}</td></tr>

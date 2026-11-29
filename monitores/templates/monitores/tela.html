@@ -5,23 +5,64 @@
 
 <div class="cols">
   <section class="panel">
-    <div class="ph"><h2>Grade {{ grade }} · de serviço em {{ data|date:"d/m" }}</h2></div>
+    <div class="ph"><h2>De serviço em {{ data|date:"d/m" }}</h2><span class="muted">Grade {{ grade }}{% if de_servico|length %} · {{ de_servico|length }} monitores{% endif %}</span></div>
     {% include "includes/monitores_lista.html" with lista=de_servico voltar_para="monitores" %}
   </section>
   <section class="panel">
-    <h2>Grade {{ outra_grade }} · de folga</h2>
-    <p style="margin:0">{% for m in de_folga %}{{ m }}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</p>
-    <h2 style="margin-top:6px">Alternância</h2>
-    <p class="hint">As grades se revezam a cada dia. Informe um dia em que a Grade A esteve ou estará de serviço e o sistema calcula o restante.</p>
-    <form method="post" action="{% url 'monitores_alternancia' %}" class="inl">{% csrf_token %}
-      <input type="hidden" name="data" value="{{ data_iso }}">
-      <label for="cfg-ref">Grade A de serviço em</label>
-      <input type="date" id="cfg-ref" name="data_referencia" value="{{ config.data_referencia_grade_a|date:'Y-m-d' }}" style="width:auto" data-auto{% if not pode.configurar %} disabled{% endif %}>
+    <h2>Permutas do dia</h2>
+    {% for p in permutas_dia %}
+      <div class="alert info"><span class="pill info">Permuta</span><div>Sai <b>{{ p.sai }}</b>, entra <b>{{ p.entra }}</b>{% if p.motivo %} · {{ p.motivo }}{% endif %}</div>
+        {% if pode.presenca %}<form method="post" action="{% url 'permuta_desfazer' p.pk %}">{% csrf_token %}<button class="btn ghost sm danger" data-confirmar="Confirmar?">Desfazer</button></form>{% endif %}</div>
+    {% empty %}<p class="muted" style="margin:0">Nenhuma permuta neste dia.</p>{% endfor %}
+    {% if pode.presenca and de_servico %}
+    <form class="form" method="post" action="{% url 'permuta_registrar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+      <div class="field"><label for="pm-sai">Sai</label><select id="pm-sai" name="sai">{% for m in de_servico %}{% if not m.permuta %}<option value="{{ m.pk }}">{{ m }}</option>{% endif %}{% endfor %}</select></div>
+      <div class="field"><label for="pm-entra">Entra no lugar</label><select id="pm-entra" name="entra">{% for m in folga %}<option value="{{ m.pk }}">{{ m }} · Grade {{ m.grade }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="pm-mot">Motivo</label><input id="pm-mot" name="motivo" maxlength="150" autocomplete="off"></div>
+      <button class="btn" type="submit">Registrar permuta</button>
     </form>
+    {% endif %}
   </section>
 </div>
 
-<section class="panel"><div class="ph"><h2>Frequência em {{ nome_mes }}</h2>{% if user.is_staff %}<a href="{% url 'admin:monitores_monitor_changelist' %}">Cadastrar ou editar monitores</a>{% endif %}</div>
+<section class="panel">
+  <div class="ph"><h2>Grade de {{ nome_mes }}</h2><span class="muted">{{ config.get_estilo_grade_display }}</span></div>
+  <div class="tblwrap"><table class="tbl cal">
+    <thead><tr>{% for d in dias_semana %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for semana in semanas %}<tr>
+      {% for d in semana %}<td class="{% if not d.do_mes %}fora{% endif %}{% if d.hoje %} hoje{% endif %}{% if d.data == data %} sel{% endif %}">
+        <a href="?data={{ d.iso }}" class="cal-dia"><span class="num">{{ d.data.day }}</span><span class="grade-tag sm">{{ d.grade }}</span>{% if d.expediente %}<span class="pill mute">+E</span>{% endif %}</a>
+        {% if d.permutas %}<span class="pill info">{{ d.permutas|length }} permuta{{ d.permutas|length|pluralize }}</span>{% endif %}
+      </td>{% endfor %}
+    </tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="hint">A letra é a grade de serviço do dia. "+E" indica que os monitores de expediente também trabalham (segunda a sexta, exceto feriados). Clique no dia para ver quem está escalado e marcar a presença.</p>
+</section>
+
+<div class="cols">
+  <section class="panel"><h2>Composição das grades</h2>
+    <div class="tblwrap"><table class="tbl">
+      <tbody>
+      {% for g in grades %}<tr><th>{% if g.letra == "E" %}Expediente{% else %}Grade {{ g.letra }}{% endif %}</th><td>
+        {% for m in g.monitores %}<span class="chip" style="margin:2px">{{ m }}</span>{% empty %}<span class="muted">—</span>{% endfor %}</td></tr>{% endfor %}
+      {% if fora_do_estilo %}<tr><th>Fora do estilo atual</th><td>{% for m in fora_do_estilo %}<span class="chip" style="margin:2px">{{ m }} ({{ m.grade }})</span>{% endfor %}<br><span class="hint">Estes monitores estão numa grade que o estilo atual não usa. Mude a grade deles.</span></td></tr>{% endif %}
+      </tbody>
+    </table></div>
+    {% if pode.cadastros %}<p class="hint">Para cadastrar vários monitores de uma vez, use <a href="{% url 'importar' %}">Importar planilha</a>. Para mudar um monitor de grade, use <a href="{% url 'admin:monitores_monitor_changelist' %}">Cadastros › Monitores</a>.</p>{% endif %}
+  </section>
+  <section class="panel"><h2>Estilo da escala dos monitores</h2>
+    <form class="form" method="post" action="{% url 'monitores_grades' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+      <div class="field"><label for="g-estilo">Estilo</label><select id="g-estilo" name="estilo_grade"{% if not pode.configurar %} disabled{% endif %}>{% for v, r in estilos %}<option value="{{ v }}"{% if v == config.estilo_grade %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="g-ref">Grade A de serviço em</label><input type="date" id="g-ref" name="data_referencia" value="{{ config.data_referencia_grade_a|date:'Y-m-d' }}"{% if not pode.configurar %} disabled{% endif %}></div>
+      {% if pode.configurar %}<button class="btn" type="submit">Salvar</button>{% endif %}
+    </form>
+    <p class="hint">As grades se revezam a cada dia, na ordem A, B, C, D. Informe um dia em que a Grade A trabalhou ou vai trabalhar, e o sistema calcula todos os outros dias.</p>
+  </section>
+</div>
+
+<section class="panel"><h2>Frequência em {{ nome_mes }}</h2>
   <div class="tblwrap"><table class="tbl">
     <thead><tr><th>Monitor</th><th>Grade</th><th class="r">Serviços</th><th class="r">Presente</th><th class="r">Atraso</th><th class="r">Falta</th><th class="r">Dispensado</th><th class="r">Sem registro</th></tr></thead>
     <tbody>
@@ -33,5 +74,6 @@
     {% empty %}<tr><td colspan="8" class="muted">Nenhum monitor cadastrado.</td></tr>{% endfor %}
     </tbody>
   </table></div>
+  <p class="hint">A contagem de serviços segue a grade de cada monitor. Permutas aparecem como presença de quem entrou.</p>
 </section>
 {% endblock %}

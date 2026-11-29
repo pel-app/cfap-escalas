@@ -1,0 +1,17 @@
+{# Uma vaga editável. Recebe: s (Servico). #}
+{% if s %}
+<div class="vaga {% if s.impedimento %}bad{% elif s.folga %}warn{% elif not s.aluno %}empty{% endif %}">
+  <form method="post" action="{% url 'escala_vaga' s.pk %}" class="vaga-form">{% csrf_token %}
+    <input class="vaga-num" name="aluno" list="lista-alunos" value="{{ s.aluno.numero|default:'' }}" placeholder="nº" inputmode="numeric" autocomplete="off"
+      aria-label="{{ s.funcao.nome }}{% if s.companhia %} {{ s.companhia }}{% endif %} {{ s.get_tipo_display }}" data-auto{% if not pode.escala_editar %} disabled{% endif %}>
+  </form>
+  <div class="vaga-nome">
+    {% if s.aluno %}<a href="{% url 'aluno_ficha' s.aluno.pk %}">{{ s.aluno.nome_guerra }}</a>{% else %}<span class="muted">vaga em aberto</span>{% endif %}
+    {% if s.impedimento %}<span class="pill crit">{{ s.impedimento.get_tipo_display }}</span>
+    {% elif s.folga %}<span class="pill warn">sem folga</span>{% endif %}
+  </div>
+  {% if s.impedimento and pode.escala_editar %}
+  <form method="post" action="{% url 'escala_substituir' s.pk %}">{% csrf_token %}<button class="mini">{% if s.tipo == "titular" and s.funcao.tem_sobreaviso %}Usar sobreaviso{% else %}Substituir{% endif %}</button></form>
+  {% endif %}
+</div>
+{% else %}<span class="muted">—</span>{% endif %}

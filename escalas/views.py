@@ -6,18 +6,59 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from alunos.models import Aluno
+from alunos.models import Aluno, Pelotao
 from core.models import Configuracao, registrar
 from core.permissoes import exige, exige_tela
 from core.utils import DIAS_SEMANA, contexto_data, data_da_tela
-from monitores.models import grade_do_dia
 
 from . import regras
-from .models import Funcao, Servico
+from .models import EscalaDia, Funcao, Manutencao, ModeloEscala, Servico
+
+NOMES_DIA = ["SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA", "QUINTA-FEIRA", "SEXTA-FEIRA", "SÁBADO", "DOMINGO"]
 
 
 def voltar(data):
     return redirect(f"{reverse('escala')}?data={data.isoformat()}")
+
+
+def montar_secoes(data, planejador=None):
+    """Organiza os serviços do dia por seção, como no documento oficial."""
+    escala = EscalaDia.objects.filter(data=data).select_related("modelo").first()
+    if not escala:
+        return None, {}
+    itens = {i.funcao_id: i for i in escala.modelo.itens.select_related("funcao")}
+    servicos = Servico.objects.filter(data=data).select_related("aluno__pelotao", "funcao", "companhia")
+    linhas = {}
+    for s in servicos:
+        s.impedimento = s.folga = None
+        if planejador and s.aluno_id:
+            s.impedimento = planejador.impedimento(s.aluno_id, data)
+            if not s.impedimento and s.tipo == "titular":
+                s.folga = planejador.conflito_folga(s.aluno_id, data)
+        chave = (s.funcao_id, s.companhia_id, s.vaga)
+        linha = linhas.setdefault(chave, {"funcao": s.funcao, "companhia": s.companhia, "vaga": s.vaga,
+                                          "item": itens.get(s.funcao_id), "titular": None, "sobreaviso": None})
+        linha[s.tipo] = s
+
+    def ordem(c):
+        l = linhas[c]
+        return (l["funcao"].ordem, l["companhia"].ordem if l["companhia"] else 0, c[2])
+
+    secoes = {k: [] for k, _ in Funcao.SECOES}
+    for chave in sorted(linhas, key=ordem):
+        secoes[linhas[chave]["funcao"].secao].append(linhas[chave])
+    # balizadores e missões: dois alunos por linha (como no documento)
+    for sec in ("balizamento", "missao"):
+        por_funcao = {}
+        for l in secoes[sec]:
+            por_funcao.setdefault(l["funcao"].pk, []).append(l)
+        agrupado = []
+        for fl in por_funcao.values():
+            for i in range(0, len(fl), 2):
+                agrupado.append({"funcao": fl[0]["funcao"], "item": fl[0]["item"], "pares": fl[i:i + 2]})
+        secoes[sec] = agrupado
+    secoes["manutencao"] = list(Manutencao.objects.filter(data=data).select_related("local", "pelotao"))
+    return escala, secoes
 
 
 @login_required
@@ -26,59 +67,28 @@ def tela(request):
     data = data_da_tela(request)
     ctx = contexto_data(data)
     p = regras.Planejador(data, data + timedelta(days=6))
-    funcoes = p.funcoes
+    escala, secoes = montar_secoes(data, p)
 
-    servicos = {(s.funcao_id, s.vaga): s for s in Servico.objects.filter(data=data).select_related("aluno")}
-    tem_escala = bool(servicos)
-    linhas = []
-    for f in funcoes:
-        vagas = []
-        for v in range(1, f.vagas + 1):
-            s = servicos.get((f.pk, v))
-            atual = s.aluno if s else None
-            estado = ""
-            if atual:
-                sit = p.situacao(atual.pk, data, f)
-                estado = "bloqueio" if p.impedimento(atual.pk, data) else ("aviso" if sit.nivel == "aviso" else "")
-            vagas.append({
-                "numero": v,
-                "atual": atual,
-                "estado": estado,
-                "opcoes": regras.opcoes_da_vaga(data, f, atual, p),
-            })
-        linhas.append({"funcao": f, "vagas": vagas})
-
-    # visão dos próximos 7 dias
     dias = [data + timedelta(days=k) for k in range(7)]
-    semana_servicos = Servico.objects.filter(data__range=(dias[0], dias[-1]), aluno__isnull=False).select_related("aluno")
-    mapa = {}
-    for s in semana_servicos:
-        mapa.setdefault((s.funcao_id, s.data), []).append(s)
-    datas_com_escala = set(Servico.objects.filter(data__range=(dias[0], dias[-1])).values_list("data", flat=True))
-    semana = {
-        "dias": [{"data": d, "iso": d.isoformat(), "dia_semana": DIAS_SEMANA[d.weekday()], "grade": grade_do_dia(d)} for d in dias],
-        "linhas": [
-            {
-                "funcao": f,
-                "celulas": [
-                    {
-                        "tem_escala": d in datas_com_escala,
-                        "alunos": [
-                            {"aluno": s.aluno, "impedido": bool(p.impedimento(s.aluno_id, d))}
-                            for s in sorted(mapa.get((f.pk, d), []), key=lambda s: s.vaga)
-                        ],
-                    }
-                    for d in dias
-                ],
-            }
-            for f in funcoes
-        ],
-    }
+    escalas = {e.data: e for e in EscalaDia.objects.filter(data__range=(dias[0], dias[-1])).select_related("modelo")}
+    adias = {}
+    for s in Servico.objects.filter(data__range=(dias[0], dias[-1]), funcao__secao="aluno_de_dia", tipo="titular").select_related("aluno", "companhia"):
+        adias.setdefault(s.data, []).append(s)
+    semana = [{
+        "data": d, "iso": d.isoformat(), "dia_semana": DIAS_SEMANA[d.weekday()],
+        "escala": escalas.get(d),
+        "adias": sorted(adias.get(d, []), key=lambda s: s.companhia.ordem if s.companhia else 0),
+        "bloqueios": len([c for c in regras.conflitos(d, p) if c["nivel"] == "bloqueio"]) if d in escalas else 0,
+    } for d in dias]
 
     ctx.update({
-        "linhas": linhas,
-        "tem_escala": tem_escala,
-        "conflitos": regras.conflitos(data, p),
+        "escala": escala,
+        "secoes": secoes,
+        "conflitos": regras.conflitos(data, p) if escala else [],
+        "modelos": ModeloEscala.objects.all(),
+        "modelo_sugerido": regras.modelo_para(data),
+        "alunos_lista": Aluno.objects.filter(ativo=True).only("numero", "nome_guerra"),
+        "pelotoes": Pelotao.objects.filter(ativo=True),
         "semana": semana,
         "config": Configuracao.atual(),
         "aba": "escala",
@@ -87,12 +97,37 @@ def tela(request):
 
 
 @login_required
+@exige_tela("escala")
+def documento(request):
+    """A escala no formato oficial, pronta para imprimir ou salvar em PDF e assinar."""
+    data = data_da_tela(request)
+    escala, secoes = montar_secoes(data)
+    if not escala:
+        messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
+        return voltar(data)
+    cfg = Configuracao.atual()
+    cab = [l.strip() for l in cfg.cabecalho.splitlines() if l.strip()]
+    return render(request, "escalas/documento.html", {
+        "data": data, "dia_nome": NOMES_DIA[data.weekday()], "escala": escala, "secoes": secoes,
+        "cabecalho": cab[:-1], "cabecalho_final": cab[-1] if cab else "", "cfg": cfg,
+        "linhas_turma": escala.modelo.linhas(),
+        "textos": escala.modelo.textos.all(),
+        "auxiliar": secoes["cabecalho"][0] if secoes["cabecalho"] else None,
+    })
+
+
+@login_required
 @require_POST
 @exige("escala_gerar")
 def gerar(request):
     data = data_da_tela(request)
-    regras.gerar_dia(data, request.user)
-    messages.success(request, f"Escala de {data:%d/%m} gerada. Alunos com impedimento ficaram de fora.")
+    modelo = ModeloEscala.objects.filter(pk=request.POST.get("modelo") or 0).first()
+    try:
+        regras.gerar_dia(data, request.user, modelo=modelo)
+    except ValueError as e:
+        messages.error(request, str(e))
+        return voltar(data)
+    messages.success(request, f"Escala de {data:%d/%m} gerada. Alunos com impedimento ficaram de fora. Confira e publique.")
     return voltar(data)
 
 
@@ -105,7 +140,7 @@ def gerar_semana(request):
     if gerados:
         messages.success(request, f"{len(gerados)} escala(s) gerada(s). Dias que já tinham escala não foram alterados.")
     else:
-        messages.warning(request, "Os 7 dias já têm escala. Use “Refazer escala do dia” para recriar um dia específico.")
+        messages.warning(request, "Os 7 dias já têm escala. Use “Refazer” para recriar um dia específico.")
     return voltar(data)
 
 
@@ -121,31 +156,79 @@ def apagar(request):
 
 @login_required
 @require_POST
-@exige("escala_editar")
-def definir_vaga(request):
+@exige("escala_gerar")
+def publicar(request):
     data = data_da_tela(request)
-    funcao = get_object_or_404(Funcao, pk=request.POST.get("funcao"))
-    vaga = int(request.POST.get("vaga", 0))
-    if not 1 <= vaga <= funcao.vagas:
-        messages.error(request, "Vaga inválida.")
+    if not EscalaDia.objects.filter(data=data).exists():
         return voltar(data)
-    aluno_id = request.POST.get("aluno")
-    aluno = get_object_or_404(Aluno, pk=aluno_id) if aluno_id else None
-    ok, msg = regras.definir_vaga(data, funcao, vaga, aluno, request.user)
-    if msg:
-        (messages.warning if ok else messages.error)(request, msg)
+    bloqueios = [c for c in regras.conflitos(data) if c["nivel"] == "bloqueio"]
+    if bloqueios:
+        messages.error(request, f"Resolva {len(bloqueios)} aluno(s) indisponível(is) antes de publicar.")
+        return voltar(data)
+    if regras.vagas_abertas(data):
+        messages.error(request, "Há vagas em aberto. Preencha antes de publicar.")
+        return voltar(data)
+    regras.publicar(data, request.user)
+    messages.success(request, f"Escala de {data:%d/%m} publicada. Abra o documento para imprimir ou salvar em PDF.")
     return voltar(data)
 
 
 @login_required
 @require_POST
 @exige("escala_editar")
+def cabecalho(request):
+    data = data_da_tela(request)
+    escala = get_object_or_404(EscalaDia, data=data)
+    antes = (escala.oficial_dia, escala.adjunto, escala.observacao)
+    escala.oficial_dia = request.POST.get("oficial_dia", "").strip().upper()[:80]
+    escala.adjunto = request.POST.get("adjunto", "").strip().upper()[:80]
+    escala.observacao = request.POST.get("observacao", "").strip()[:200]
+    escala.save()
+    if antes != (escala.oficial_dia, escala.adjunto, escala.observacao):
+        registrar(request.user, f"Escala {data:%d/%m}: Oficial de Dia “{escala.oficial_dia}”, Adjunto “{escala.adjunto}”", "escala")
+        messages.success(request, "Cabeçalho salvo.")
+    return voltar(data)
+
+
+@login_required
+@require_POST
+@exige("escala_editar")
+def definir_vaga(request, servico_id):
+    servico = get_object_or_404(Servico.objects.select_related("funcao", "companhia", "aluno"), pk=servico_id)
+    texto = request.POST.get("aluno", "").strip()
+    aluno = None
+    if texto:
+        aluno = regras.aluno_pelo_texto(texto)
+        if aluno is None:
+            messages.error(request, f"Nenhum aluno com o número informado (“{texto}”).")
+            return voltar(servico.data)
+    ok, msg = regras.definir_vaga(servico, aluno, request.user)
+    if msg:
+        (messages.warning if ok else messages.error)(request, msg)
+    return voltar(servico.data)
+
+
+@login_required
+@require_POST
+@exige("escala_editar")
+def definir_manutencao(request, manutencao_id):
+    m = get_object_or_404(Manutencao.objects.select_related("local", "pelotao"), pk=manutencao_id)
+    novo = Pelotao.objects.filter(pk=request.POST.get("pelotao") or 0).first()
+    anterior = m.pelotao
+    m.pelotao = novo
+    m.save()
+    registrar(request.user, f"Manutenção {m.data:%d/%m} · {m.local}: {anterior or '—'} → {novo or '—'}", "escala")
+    return voltar(m.data)
+
+
+@login_required
+@require_POST
+@exige("escala_editar")
 def substituir(request, servico_id):
-    servico = get_object_or_404(Servico.objects.select_related("funcao", "aluno"), pk=servico_id)
+    servico = get_object_or_404(Servico.objects.select_related("funcao", "aluno__pelotao", "companhia"), pk=servico_id)
     ok, msg = regras.substituir(servico, request.user)
     (messages.success if ok else messages.warning)(request, msg)
-    destino = request.POST.get("voltar_para")
-    if destino == "painel":
+    if request.POST.get("voltar_para") == "painel":
         return redirect(f"{reverse('painel')}?data={request.POST.get('data', servico.data.isoformat())}")
     return voltar(servico.data)
 

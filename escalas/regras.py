@@ -1,39 +1,45 @@
 """
-Regras da escala de alunos.
+Regras da escala de alunos.  ← PARA MUDAR COMO A ESCALA É MONTADA, MEXA AQUI.
 
-Este arquivo concentra TODA a lógica de quem pode ou não ser escalado.
-Se o comando mudar uma regra (por exemplo, a folga mínima ou o critério de
-rodízio), é aqui que se altera.
+Como a escala é gerada (igual à prática do CFAP):
 
-Regras atuais:
-1. Aluno com impedimento na data (dispensa médica, licença, férias, missão...)
-   fica BLOQUEADO: não entra na geração automática nem pode ser escolhido à mão.
-2. Aluno já escalado em outra função no mesmo dia fica BLOQUEADO.
-3. Aluno escalado a menos de `folga_minima` dias de outro serviço recebe um
-   AVISO (pode ser escolhido à mão, mas a geração automática evita).
-4. A geração automática dá preferência a quem tirou menos serviços nos
-   últimos 30 dias (sobreaviso conta meio serviço) e, no empate, a quem
-   está há mais tempo sem tirar serviço.
+1. O MODELO do dia (Dia útil, Sábado, Domingo/feriado) define quais funções entram.
+2. Funções com sobreaviso (Aluno de Dia de cada CIA, Auxiliar ao Oficial de Dia):
+   o SOBREAVISO DE ONTEM VIRA O TITULAR DE HOJE. Se ele estiver impedido,
+   entra o próximo do rodízio. O novo sobreaviso sai do rodízio.
+3. RODÍZIO: a cada dia a função passa para o PRÓXIMO PELOTÃO (dentro da companhia,
+   no caso do Aluno de Dia). Dentro do pelotão, segue a ordem numérica a partir
+   do último aluno que tirou aquela função.
+4. Funções "do mesmo pelotão" (Balizadores, duplas das missões) pegam alunos
+   seguidos de um único pelotão.
+5. Manutenção do CFAP: os pelotões se revezam pelos locais, dia após dia.
+
+Regras de disponibilidade:
+- Aluno com IMPEDIMENTO na data (dispensa médica, licença, férias, missão…)
+  fica BLOQUEADO: não entra na geração nem pode ser escolhido à mão.
+- Aluno já escalado em outra função no mesmo dia fica BLOQUEADO.
+- Titular a menos de `folga_minima` dias de outro serviço como titular recebe AVISO.
 """
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
 
 from django.db import transaction
+from django.utils import timezone
 
-from alunos.models import Aluno, Impedimento
+from alunos.models import Aluno, Companhia, Impedimento, Pelotao
 from core.models import Configuracao, registrar
 
-from .models import Funcao, Servico
+from .models import EscalaDia, Feriado, LocalManutencao, Manutencao, ModeloEscala, Servico
 
-JANELA_CARGA = 30  # dias considerados para equilibrar a quantidade de serviços
+JANELA_CARGA = 30       # dias considerados nas contagens de serviço
+JANELA_HISTORICO = 120  # dias olhados para saber onde o rodízio parou
 
 
 @dataclass
 class Situacao:
-    """Resultado da verificação de disponibilidade de um aluno."""
-
     ok: bool
     nivel: str = ""  # "bloqueio" ou "aviso"
     motivo: str = ""
@@ -44,135 +50,271 @@ class Situacao:
 
 
 class Planejador:
-    """Carrega de uma vez as escalas e impedimentos de um período e responde
-    às perguntas de disponibilidade sem consultar o banco a cada aluno."""
+    """Carrega de uma vez alunos, escalas e impedimentos de um período."""
 
     def __init__(self, inicio, fim=None):
         fim = fim or inicio
-        cfg = Configuracao.atual()
-        self.folga = cfg.folga_minima
-        self.funcoes = list(Funcao.objects.filter(ativa=True))
-        self.alunos = list(Aluno.objects.filter(ativo=True))
+        self.folga = Configuracao.atual().folga_minima
+        self.alunos = list(Aluno.objects.filter(ativo=True, pelotao__isnull=False).select_related("pelotao__companhia"))
+        self.por_id = {a.pk: a for a in self.alunos}
+        self.por_pelotao = defaultdict(list)
+        for a in self.alunos:
+            self.por_pelotao[a.pelotao.numero].append(a)
+        for lista in self.por_pelotao.values():
+            lista.sort(key=lambda a: a.numero)
 
-        janela_ini = inicio - timedelta(days=max(JANELA_CARGA, self.folga) + 1)
-        janela_fim = fim + timedelta(days=self.folga + 1)
-
-        # escala[data][aluno_id] = Funcao
-        self.escala = defaultdict(dict)
-        servicos = Servico.objects.filter(
-            data__range=(janela_ini, janela_fim), aluno__isnull=False
-        ).select_related("funcao")
-        for s in servicos:
-            self.escala[s.data][s.aluno_id] = s.funcao
-
-        # impedimentos[aluno_id] = [Impedimento, ...]
+        ini = inicio - timedelta(days=max(JANELA_CARGA, self.folga) + 1)
+        fim_j = fim + timedelta(days=self.folga + 1)
+        self.escala = defaultdict(dict)  # data -> {aluno_id: Servico}
+        for s in Servico.objects.filter(data__range=(ini, fim_j), aluno__isnull=False).select_related("funcao"):
+            self.escala[s.data][s.aluno_id] = s
         self.impedimentos = defaultdict(list)
-        for imp in Impedimento.objects.filter(inicio__lte=janela_fim, fim__gte=janela_ini):
+        for imp in Impedimento.objects.filter(inicio__lte=fim_j, fim__gte=ini):
             self.impedimentos[imp.aluno_id].append(imp)
 
-    # --- consultas -------------------------------------------------------
+    # --- consultas ----------------------------------------------------------
     def impedimento(self, aluno_id, data):
         for imp in self.impedimentos.get(aluno_id, []):
             if imp.inicio <= data <= imp.fim:
                 return imp
         return None
 
-    def funcao_em(self, aluno_id, data):
+    def servico_em(self, aluno_id, data):
         return self.escala.get(data, {}).get(aluno_id)
 
     def conflito_folga(self, aluno_id, data):
-        """Devolve a data de um serviço próximo demais, ou None."""
         for k in range(1, self.folga + 1):
-            for outro_dia in (data - timedelta(days=k), data + timedelta(days=k)):
-                f = self.funcao_em(aluno_id, outro_dia)
-                if f and not f.sobreaviso:
-                    return outro_dia
+            for dia in (data - timedelta(days=k), data + timedelta(days=k)):
+                s = self.servico_em(aluno_id, dia)
+                if s and s.tipo == "titular":
+                    return dia
         return None
 
-    def situacao(self, aluno_id, data, funcao):
+    def situacao(self, aluno_id, data, tipo="titular", ignorar=None):
         imp = self.impedimento(aluno_id, data)
         if imp:
             return Situacao(False, "bloqueio", f"{imp.get_tipo_display()} até {imp.fim:%d/%m}")
-        atual = self.funcao_em(aluno_id, data)
-        if atual and atual.pk != funcao.pk:
-            return Situacao(False, "bloqueio", f"já escalado como {atual.nome}")
-        if not funcao.sobreaviso:
+        s = self.servico_em(aluno_id, data)
+        mesmo = s is not None and ignorar is not None and (s is ignorar or (s.pk and s.pk == ignorar.pk))
+        if s is not None and not mesmo:
+            rotulo = s.funcao.nome + (" (sobreaviso)" if s.tipo == "sobreaviso" else "")
+            return Situacao(False, "bloqueio", f"já escalado: {rotulo}")
+        if tipo == "titular":
             dia = self.conflito_folga(aluno_id, data)
             if dia:
                 return Situacao(False, "aviso", f"sem folga (serviço em {dia:%d/%m})")
         return Situacao(True)
 
     def carga(self, aluno_id, data):
-        """Serviços nos últimos 30 dias (sobreaviso vale 0,5)."""
         total = 0.0
         for k in range(0, JANELA_CARGA + 1):
-            f = self.funcao_em(aluno_id, data - timedelta(days=k))
-            if f:
-                total += 0.5 if f.sobreaviso else 1.0
+            s = self.servico_em(aluno_id, data - timedelta(days=k))
+            if s:
+                total += 0.5 if s.tipo == "sobreaviso" else 1.0
         return total
 
     def ultimo_servico(self, aluno_id, antes_de):
         for k in range(1, JANELA_CARGA + 1):
             dia = antes_de - timedelta(days=k)
-            f = self.funcao_em(aluno_id, dia)
-            if f and not f.sobreaviso:
+            s = self.servico_em(aluno_id, dia)
+            if s and s.tipo == "titular":
                 return dia
         return None
 
-    def candidatos(self, data, funcao, excluir=()):
-        """Alunos aptos para a função na data, do mais indicado ao menos."""
-        aptos = [
-            a for a in self.alunos
-            if a.pk not in excluir and self.situacao(a.pk, data, funcao).ok
-        ]
-
-        def chave(a):
-            ultimo = self.ultimo_servico(a.pk, data)
-            return (self.carga(a.pk, data), ultimo.toordinal() if ultimo else 0, a.numero)
-
-        return sorted(aptos, key=chave)
-
-    # --- alterações em memória (o banco é gravado pelas funções abaixo) --
-    def marcar(self, data, aluno_id, funcao):
-        self.escala[data][aluno_id] = funcao
+    # --- alterações em memória ---------------------------------------------
+    def marcar(self, servico):
+        if servico.aluno_id:
+            self.escala[servico.data][servico.aluno_id] = servico
 
     def desmarcar(self, data, aluno_id):
         self.escala.get(data, {}).pop(aluno_id, None)
+
+    # --- rodízio -------------------------------------------------------------
+    def pelotoes_da(self, companhia):
+        if companhia is not None:
+            nums = [p.numero for p in companhia.pelotoes.filter(ativo=True)]
+        else:
+            nums = list(Pelotao.objects.filter(ativo=True).values_list("numero", flat=True))
+        return sorted(n for n in nums if self.por_pelotao.get(n))
+
+    def rodizio(self, funcao, companhia, data, quantidade, tipo, excluir=()):
+        """Escolhe `quantidade` alunos seguindo o rodízio da função."""
+        pelotoes = self.pelotoes_da(companhia)
+        if not pelotoes or quantidade <= 0:
+            return []
+        ultimo_pel, ponteiros = historico_rodizio(funcao, companhia, data)
+        if ultimo_pel in pelotoes:
+            i = pelotoes.index(ultimo_pel) + 1
+        elif ultimo_pel is not None:
+            i = next((k for k, n in enumerate(pelotoes) if n > ultimo_pel), 0)
+        else:
+            i = 0
+        ordem = pelotoes[i:] + pelotoes[:i]
+
+        def aptos_do(pel):
+            lista = self.por_pelotao[pel]
+            ref = ponteiros.get(pel)
+            j = next((k for k, a in enumerate(lista) if ref is not None and a.numero > ref), 0)
+            girada = lista[j:] + lista[:j]
+            return [a for a in girada if a.pk not in excluir and self.situacao(a.pk, data, tipo).ok]
+
+        if funcao.mesmo_pelotao:
+            for pel in ordem:
+                aptos = aptos_do(pel)
+                if len(aptos) >= quantidade:
+                    return aptos[:quantidade]
+        # um por pelotão, na ordem do rodízio; se faltar, dá mais voltas
+        escolhidos, usados = [], set(excluir)
+        while len(escolhidos) < quantidade:
+            antes = len(escolhidos)
+            for pel in ordem:
+                for a in aptos_do(pel):
+                    if a.pk not in usados:
+                        escolhidos.append(a)
+                        usados.add(a.pk)
+                        break
+                if len(escolhidos) >= quantidade:
+                    break
+            if len(escolhidos) == antes:
+                break
+        return escolhidos
+
+
+def historico_rodizio(funcao, companhia, data):
+    """Onde o rodízio parou: (último pelotão usado, {pelotão: último número usado})."""
+    qs = Servico.objects.filter(
+        funcao=funcao, companhia=companhia, aluno__isnull=False,
+        data__lt=data, data__gte=data - timedelta(days=JANELA_HISTORICO),
+    ).select_related("aluno__pelotao")
+    # O que é escolhido "novo" a cada dia é o sobreaviso (o titular veio de ontem).
+    def chave(s):
+        novo = s.tipo == "sobreaviso" if funcao.tem_sobreaviso else True
+        return (s.data, novo, s.vaga)
+
+    ultimo_pel, ponteiros = None, {}
+    for s in sorted(qs, key=chave, reverse=True):
+        if s.aluno.pelotao_id is None:
+            continue
+        pel = s.aluno.pelotao.numero
+        if ultimo_pel is None:
+            ultimo_pel = pel
+        if pel not in ponteiros:
+            ponteiros[pel] = s.aluno.numero
+    return ultimo_pel, ponteiros
+
+
+def modelo_para(data):
+    """Modelo usado na data: feriado primeiro, depois o dia da semana."""
+    modelos = list(ModeloEscala.objects.all())
+    if Feriado.objects.filter(data=data).exists():
+        for m in modelos:
+            if m.usar_em_feriados:
+                return m
+    for m in modelos:
+        if data.weekday() in m.dias:
+            return m
+    return modelos[0] if modelos else None
+
+
+def companhias_ativas():
+    return list(Companhia.objects.filter(pelotoes__ativo=True).distinct().order_by("ordem", "nome"))
 
 
 # ============================================================================
 # Operações usadas pelas telas
 # ============================================================================
 
-def gerar_dia(data, usuario=None, planejador=None):
-    """Apaga a escala do dia e monta uma nova automaticamente."""
+def gerar_dia(data, usuario=None, planejador=None, modelo=None):
+    """Monta (ou remonta) a escala do dia automaticamente."""
     p = planejador or Planejador(data)
+    anterior = EscalaDia.objects.filter(data=data).first()
+    modelo = modelo or (anterior.modelo if anterior else None) or modelo_para(data)
+    if modelo is None:
+        raise ValueError("Cadastre ao menos um modelo de escala.")
+
     for aluno_id in list(p.escala.get(data, {})):
         p.desmarcar(data, aluno_id)
 
-    novos = []
-    usados = set()
-    for funcao in p.funcoes:
-        escolhidos = p.candidatos(data, funcao, excluir=usados)[: funcao.vagas]
-        for vaga in range(1, funcao.vagas + 1):
-            aluno = escolhidos[vaga - 1] if vaga <= len(escolhidos) else None
-            if aluno:
-                usados.add(aluno.pk)
-                p.marcar(data, aluno.pk, funcao)
-            novos.append(Servico(data=data, funcao=funcao, vaga=vaga, aluno=aluno))
+    ontem = data - timedelta(days=1)
+    sobreavisos_ontem = {
+        (s.funcao_id, s.companhia_id, s.vaga): s.aluno_id
+        for s in Servico.objects.filter(data=ontem, tipo="sobreaviso", aluno__isnull=False)
+    }
+    cias = companhias_ativas()
+    novos, usados = [], set()
+
+    def criar(funcao, cia, vaga, tipo, aluno):
+        s = Servico(data=data, funcao=funcao, companhia=cia, vaga=vaga, tipo=tipo, aluno=aluno)
+        if aluno:
+            usados.add(aluno.pk)
+            p.marcar(s)
+        novos.append(s)
+
+    itens = modelo.itens.select_related("funcao").filter(funcao__ativa=True).order_by("funcao__ordem")
+    for item in itens:
+        f = item.funcao
+        for cia in (cias if f.por_companhia else [None]):
+            titulares = [None] * f.vagas
+            if f.tem_sobreaviso:
+                for v in range(1, f.vagas + 1):
+                    aid = sobreavisos_ontem.get((f.pk, cia.pk if cia else None, v))
+                    if aid and aid in p.por_id and aid not in usados and not p.situacao(aid, data, "titular").bloqueado:
+                        titulares[v - 1] = p.por_id[aid]
+                        usados.add(aid)
+            faltam = [i for i, a in enumerate(titulares) if a is None]
+            if faltam:
+                extra = p.rodizio(f, cia, data, len(faltam), "titular", excluir=usados)
+                for i, a in zip(faltam, extra):
+                    titulares[i] = a
+                    usados.add(a.pk)
+            for v, a in enumerate(titulares, start=1):
+                criar(f, cia, v, "titular", a)
+            if f.tem_sobreaviso:
+                reservas = p.rodizio(f, cia, data, f.vagas, "sobreaviso", excluir=usados)
+                for v in range(1, f.vagas + 1):
+                    criar(f, cia, v, "sobreaviso", reservas[v - 1] if v <= len(reservas) else None)
+
+    manut = gerar_manutencao(data) if modelo.incluir_manutencao else []
 
     with transaction.atomic():
         Servico.objects.filter(data=data).delete()
+        Manutencao.objects.filter(data=data).delete()
         Servico.objects.bulk_create(novos)
-        registrar(usuario, f"Escala de {data:%d/%m/%Y} gerada automaticamente", "escala")
-    return novos
+        Manutencao.objects.bulk_create(manut)
+        escala, _ = EscalaDia.objects.update_or_create(
+            data=data,
+            defaults={"modelo": modelo, "situacao": "rascunho", "publicada_por": None, "publicada_em": None},
+        )
+        registrar(usuario, f"Escala de {data:%d/%m/%Y} gerada automaticamente (modelo {modelo})", "escala")
+    for s in Servico.objects.filter(data=data, aluno__isnull=False).select_related("funcao"):
+        p.marcar(s)
+    return escala
+
+
+def gerar_manutencao(data):
+    locais = list(LocalManutencao.objects.filter(ativo=True))
+    pelotoes = list(Pelotao.objects.filter(ativo=True).order_by("numero"))
+    if not locais or not pelotoes:
+        return []
+    ultima = (
+        Manutencao.objects.filter(data__lt=data, pelotao__isnull=False)
+        .order_by("-data", "-local__ordem", "-posicao").select_related("pelotao").first()
+    )
+    nums = [p.numero for p in pelotoes]
+    i = next((k for k, n in enumerate(nums) if n > ultima.pelotao.numero), 0) if ultima else 0
+    out = []
+    for local in locais:
+        for pos in range(1, local.pelotoes_por_dia + 1):
+            out.append(Manutencao(data=data, local=local, posicao=pos, pelotao=pelotoes[i % len(pelotoes)]))
+            i += 1
+    return out
 
 
 def gerar_periodo(inicio, dias, usuario=None):
-    """Gera a escala dos dias que ainda não têm escala. Não mexe nos que já têm."""
+    """Gera os dias que ainda não têm escala. Não mexe nos que já têm."""
     fim = inicio + timedelta(days=dias - 1)
     p = Planejador(inicio, fim)
-    ja_tem = set(Servico.objects.filter(data__range=(inicio, fim)).values_list("data", flat=True))
+    ja_tem = set(EscalaDia.objects.filter(data__range=(inicio, fim)).values_list("data", flat=True))
     gerados = []
     for k in range(dias):
         dia = inicio + timedelta(days=k)
@@ -185,141 +327,128 @@ def gerar_periodo(inicio, dias, usuario=None):
 def apagar_dia(data, usuario=None):
     with transaction.atomic():
         Servico.objects.filter(data=data).delete()
+        Manutencao.objects.filter(data=data).delete()
+        EscalaDia.objects.filter(data=data).delete()
         registrar(usuario, f"Escala de {data:%d/%m/%Y} apagada", "escala")
 
 
+def publicar(data, usuario=None):
+    escala = EscalaDia.objects.get(data=data)
+    escala.situacao = "publicada"
+    escala.publicada_por = usuario if getattr(usuario, "is_authenticated", False) else None
+    escala.publicada_em = timezone.now()
+    escala.save()
+    registrar(usuario, f"Escala de {data:%d/%m/%Y} publicada", "escala")
+
+
 def conflitos(data, planejador=None):
-    """Lista os problemas da escala do dia: alunos impedidos ou sem folga."""
     p = planejador or Planejador(data)
     problemas = []
-    servicos = Servico.objects.filter(data=data, aluno__isnull=False).select_related("aluno", "funcao")
-    for s in servicos:
+    for s in Servico.objects.filter(data=data, aluno__isnull=False).select_related("aluno", "funcao", "companhia"):
         imp = p.impedimento(s.aluno_id, data)
         if imp:
-            problemas.append({
-                "servico": s, "nivel": "bloqueio",
-                "motivo": f"{imp.get_tipo_display()} até {imp.fim:%d/%m}",
-            })
-        elif not s.funcao.sobreaviso:
+            problemas.append({"servico": s, "nivel": "bloqueio", "motivo": f"{imp.get_tipo_display()} até {imp.fim:%d/%m}"})
+        elif s.tipo == "titular":
             dia = p.conflito_folga(s.aluno_id, data)
             if dia:
-                problemas.append({
-                    "servico": s, "nivel": "aviso",
-                    "motivo": f"sem a folga mínima (também escalado em {dia:%d/%m})",
-                })
+                problemas.append({"servico": s, "nivel": "aviso", "motivo": f"sem a folga mínima (também escalado em {dia:%d/%m})"})
     return problemas
 
 
 def vagas_abertas(data):
-    return Servico.objects.filter(data=data, aluno__isnull=True).count()
+    return Servico.objects.filter(data=data, aluno__isnull=True, tipo="titular").count()
 
 
-def definir_vaga(data, funcao, vaga, aluno, usuario=None):
-    """Coloca (ou retira, se aluno=None) um aluno numa vaga, escolhido à mão.
-    Devolve (sucesso, mensagem)."""
-    p = Planejador(data)
-    servico, _ = Servico.objects.get_or_create(data=data, funcao=funcao, vaga=vaga)
+def aluno_pelo_texto(texto):
+    """Aceita '602', '602 MANON', 'AL SD PM 602 MANON'. Devolve o Aluno ou None."""
+    m = re.search(r"\d+", texto or "")
+    if not m:
+        return None
+    return Aluno.objects.filter(numero=int(m.group())).first()
+
+
+def descrever(servico):
+    cia = f" da {servico.companhia}" if servico.companhia_id else ""
+    tipo = " (sobreaviso)" if servico.tipo == "sobreaviso" else ""
+    return f"{servico.funcao.nome}{cia}{tipo}"
+
+
+def definir_vaga(servico, aluno, usuario=None):
+    """Coloca (ou retira, se aluno=None) um aluno numa vaga, à mão. Devolve (ok, mensagem)."""
+    data = servico.data
     anterior = servico.aluno
-
+    sit = None
     if aluno is not None:
         if anterior and anterior.pk == aluno.pk:
             return True, ""
-        sit = p.situacao(aluno.pk, data, funcao)
+        if not aluno.ativo:
+            return False, f"{aluno} está desligado."
+        sit = Planejador(data).situacao(aluno.pk, data, servico.tipo, ignorar=servico)
         if sit.bloqueado:
             return False, f"{aluno} não pode ser escalado: {sit.motivo}."
-        if Servico.objects.filter(data=data, aluno=aluno).exclude(pk=servico.pk).exists():
-            return False, f"{aluno} já está escalado neste dia."
-
     servico.aluno = aluno
     servico.save()
-    registrar(
-        usuario,
-        f"Escala {data:%d/%m} · {funcao.nome}: {anterior or 'vaga em aberto'} → {aluno or 'vaga em aberto'}",
-        "escala",
-    )
-    if aluno is not None:
-        sit = p.situacao(aluno.pk, data, funcao)
-        if sit.nivel == "aviso":
-            return True, f"{aluno} escalado, mas atenção: {sit.motivo}."
+    registrar(usuario, f"Escala {data:%d/%m} · {descrever(servico)}: {anterior or 'vaga em aberto'} → {aluno or 'vaga em aberto'}", "escala")
+    if sit is not None and sit.nivel == "aviso":
+        return True, f"{aluno} escalado, mas atenção: {sit.motivo}."
     return True, ""
 
 
 def substituir(servico, usuario=None):
-    """Troca o aluno de uma vaga (normalmente porque ficou indisponível).
-    Primeiro tenta um aluno do sobreaviso; se não houver, o próximo da fila.
-    Devolve (sucesso, mensagem)."""
+    """Troca o aluno de uma vaga. Titular: entra o sobreaviso da mesma vaga e um novo
+    sobreaviso sai do rodízio. Sem sobreaviso: próximo do rodízio. Devolve (ok, mensagem)."""
     data = servico.data
     saindo = servico.aluno
     if saindo is None:
         return False, "Esta vaga já está em aberto."
     p = Planejador(data)
+    f = servico.funcao
 
     with transaction.atomic():
-        novo = None
-        origem = ""
-        vaga_sobreaviso = None
+        novo, origem, reserva = None, "", None
+        if servico.tipo == "titular" and f.tem_sobreaviso:
+            reserva = Servico.objects.filter(
+                data=data, funcao=f, companhia=servico.companhia, vaga=servico.vaga,
+                tipo="sobreaviso", aluno__isnull=False,
+            ).select_related("aluno").first()
+            if reserva and not p.impedimento(reserva.aluno_id, data):
+                novo, origem = reserva.aluno, "sobreaviso"
+            else:
+                reserva = None
 
-        if not servico.funcao.sobreaviso:
-            reservas = (
-                Servico.objects.filter(data=data, funcao__sobreaviso=True, aluno__isnull=False)
-                .select_related("aluno").order_by("funcao__ordem", "vaga")
-            )
-            for r in reservas:
-                if not p.impedimento(r.aluno_id, data):
-                    novo, origem, vaga_sobreaviso = r.aluno, "sobreaviso", r
-                    break
-
-        # libera as vagas antes de reatribuir (um aluno só pode ter uma vaga por dia)
         servico.aluno = None
         servico.save()
         p.desmarcar(data, saindo.pk)
-        if vaga_sobreaviso:
-            vaga_sobreaviso.aluno = None
-            vaga_sobreaviso.save()
+        if reserva:
+            reserva.aluno = None
+            reserva.save()
             p.desmarcar(data, novo.pk)
 
         if novo is None:
-            fila = p.candidatos(data, servico.funcao)
-            if fila:
-                novo, origem = fila[0], "próximo da fila"
+            excluir = set(p.escala.get(data, {}).keys()) | {saindo.pk}
+            if f.mesmo_pelotao and saindo.pelotao_id:
+                lista = p.por_pelotao.get(saindo.pelotao.numero, [])
+                novo = next((a for a in lista if a.pk not in excluir and p.situacao(a.pk, data, servico.tipo).ok), None)
+            if novo is None:
+                fila = p.rodizio(f, servico.companhia, data, 1, servico.tipo, excluir=excluir)
+                novo = fila[0] if fila else None
+            origem = "rodízio"
 
         if novo is None:
-            registrar(usuario, f"Escala {data:%d/%m} · {servico.funcao.nome}: {saindo} retirado, sem substituto disponível", "escala")
+            registrar(usuario, f"Escala {data:%d/%m} · {descrever(servico)}: {saindo} retirado, sem substituto disponível", "escala")
             return False, f"Nenhum aluno disponível para substituir {saindo}. A vaga ficou em aberto."
 
         servico.aluno = novo
         servico.save()
-        p.marcar(data, novo.pk, servico.funcao)
-        registrar(usuario, f"Escala {data:%d/%m} · {servico.funcao.nome}: {saindo} substituído por {novo} ({origem})", "escala")
+        p.marcar(servico)
+        registrar(usuario, f"Escala {data:%d/%m} · {descrever(servico)}: {saindo} substituído por {novo} ({origem})", "escala")
 
-        # repõe o sobreaviso que foi usado
-        if vaga_sobreaviso:
-            fila = p.candidatos(data, vaga_sobreaviso.funcao)
+        if reserva:
+            excluir = set(p.escala.get(data, {}).keys()) | {saindo.pk}
+            fila = p.rodizio(f, servico.companhia, data, 1, "sobreaviso", excluir=excluir)
             if fila:
-                vaga_sobreaviso.aluno = fila[0]
-                vaga_sobreaviso.save()
-                registrar(usuario, f"Escala {data:%d/%m} · {vaga_sobreaviso.funcao.nome}: {fila[0]} incluído", "escala")
+                reserva.aluno = fila[0]
+                reserva.save()
+                registrar(usuario, f"Escala {data:%d/%m} · {descrever(reserva)}: {fila[0]} incluído", "escala")
 
-    return True, f"{novo} assumiu {servico.funcao.nome} em {data:%d/%m} no lugar de {saindo}."
-
-
-def opcoes_da_vaga(data, funcao, atual, planejador):
-    """Lista de alunos para o seletor da vaga, com bloqueios e avisos."""
-    opcoes = []
-    for a in planejador.alunos:
-        if atual and a.pk == atual.pk:
-            imp = planejador.impedimento(a.pk, data)
-            rotulo = f"{a.numero} {a.nome_guerra}" + (f" — INDISPONÍVEL: {imp.get_tipo_display()}" if imp else "")
-            opcoes.append({"id": a.pk, "rotulo": rotulo, "selecionado": True, "bloqueado": False})
-            continue
-        sit = planejador.situacao(a.pk, data, funcao)
-        rotulo = f"{a.numero} {a.nome_guerra}"
-        mesma = planejador.funcao_em(a.pk, data)
-        if mesma and mesma.pk == funcao.pk:
-            sit = Situacao(False, "bloqueio", "já nesta função")
-        if sit.bloqueado:
-            rotulo += f" — INDISPONÍVEL: {sit.motivo}"
-        elif not sit.ok:
-            rotulo += f" — ⚠ {sit.motivo}"
-        opcoes.append({"id": a.pk, "rotulo": rotulo, "selecionado": False, "bloqueado": sit.bloqueado})
-    return opcoes
+    return True, f"{novo} assumiu {descrever(servico)} em {data:%d/%m} no lugar de {saindo}."

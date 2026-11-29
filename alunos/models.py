@@ -3,11 +3,54 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
+class Companhia(models.Model):
+    """Ex.: 2ª CIA (6º ao 10º pelotão)."""
+
+    nome = models.CharField("nome", max_length=30, unique=True, help_text="Ex.: 2ª CIA")
+    ordem = models.PositiveSmallIntegerField("ordem", default=0)
+
+    class Meta:
+        verbose_name = "companhia"
+        verbose_name_plural = "companhias"
+        ordering = ["ordem", "nome"]
+
+    def __str__(self):
+        return self.nome
+
+    @property
+    def faixa_pelotoes(self):
+        nums = list(self.pelotoes.filter(ativo=True).values_list("numero", flat=True))
+        if not nums:
+            return "—"
+        return f"{min(nums)}° AO {max(nums)}° PEL"
+
+
+class Pelotao(models.Model):
+    numero = models.PositiveSmallIntegerField("número", unique=True)
+    companhia = models.ForeignKey(
+        Companhia, on_delete=models.SET_NULL, null=True, blank=True, related_name="pelotoes"
+    )
+    turma = models.CharField("turma", max_length=40, blank=True, help_text="Ex.: CFP 2026/2027")
+    ativo = models.BooleanField("ativo", default=True)
+
+    class Meta:
+        verbose_name = "pelotão"
+        verbose_name_plural = "pelotões"
+        ordering = ["numero"]
+
+    def __str__(self):
+        return f"{self.numero}° PELOTÃO"
+
+
 class Aluno(models.Model):
-    numero = models.PositiveIntegerField("número", unique=True)
+    numero = models.PositiveIntegerField(
+        "número", unique=True,
+        help_text="Número do aluno. Os primeiros dígitos indicam o pelotão (ex.: 1018 = 10º pelotão).",
+    )
     nome_guerra = models.CharField("nome de guerra", max_length=60)
     nome_completo = models.CharField("nome completo", max_length=150, blank=True)
-    pelotao = models.CharField("pelotão", max_length=30, blank=True)
+    pelotao = models.ForeignKey(Pelotao, on_delete=models.PROTECT, related_name="alunos", null=True, blank=True)
+    prefixo = models.CharField("prefixo", max_length=20, default="AL SD PM")
     ativo = models.BooleanField(
         "ativo", default=True,
         help_text="Desmarque para alunos desligados. Eles saem da escala, mas o histórico é mantido.",
@@ -19,7 +62,16 @@ class Aluno(models.Model):
         ordering = ["numero"]
 
     def __str__(self):
-        return f"Al {self.numero} {self.nome_guerra}"
+        return f"{self.prefixo} {self.numero} {self.nome_guerra}"
+
+    @property
+    def companhia(self):
+        return self.pelotao.companhia if self.pelotao_id else None
+
+
+def pelotao_do_numero(numero):
+    """Regra do CFAP: o número sem os dois últimos dígitos é o pelotão (602 → 6, 1018 → 10)."""
+    return numero // 100
 
 
 class ImpedimentoQuerySet(models.QuerySet):

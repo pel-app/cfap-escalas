@@ -30,20 +30,28 @@ urlpatterns = [
     path("", core.painel, name="painel"),
     path("registro/", core.registro, name="registro"),
     path("relatorio/", core.relatorio, name="relatorio"),
+    path("importar/", core.importar, name="importar"),
 
     # Escala de alunos
     path("escala/", escalas.tela, name="escala"),
+    path("escala/documento/", escalas.documento, name="escala_documento"),
     path("escala/gerar/", escalas.gerar, name="escala_gerar"),
     path("escala/gerar-semana/", escalas.gerar_semana, name="escala_gerar_semana"),
     path("escala/apagar/", escalas.apagar, name="escala_apagar"),
-    path("escala/vaga/", escalas.definir_vaga, name="escala_vaga"),
+    path("escala/publicar/", escalas.publicar, name="escala_publicar"),
+    path("escala/cabecalho/", escalas.cabecalho, name="escala_cabecalho"),
+    path("escala/vaga/<int:servico_id>/", escalas.definir_vaga, name="escala_vaga"),
+    path("escala/manutencao/<int:manutencao_id>/", escalas.definir_manutencao, name="escala_manutencao"),
     path("escala/substituir/<int:servico_id>/", escalas.substituir, name="escala_substituir"),
     path("escala/folga/", escalas.ajustar_folga, name="escala_folga"),
 
     # Monitores
     path("monitores/", monitores.tela, name="monitores"),
     path("monitores/<int:monitor_id>/presenca/", monitores.marcar_presenca, name="monitor_presenca"),
-    path("monitores/alternancia/", monitores.ajustar_alternancia, name="monitores_alternancia"),
+    path("monitores/grades/", monitores.ajustar_grades, name="monitores_grades"),
+    path("monitores/permuta/", monitores.registrar_permuta, name="permuta_registrar"),
+    path("monitores/permuta/<int:permuta_id>/desfazer/", monitores.desfazer_permuta, name="permuta_desfazer"),
+    path("monitores/<int:monitor_id>/grade/", monitores.mudar_grade, name="monitor_grade"),
 
     # Alunos e impedimentos
     path("alunos/", alunos.tela, name="alunos"),

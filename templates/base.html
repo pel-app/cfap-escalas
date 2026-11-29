@@ -30,15 +30,16 @@
     {% if so_aluno %}
     <a href="{% url 'minha_ficha' %}" {% if aba == 'minha' %}aria-current="page"{% endif %}>Minha ficha</a>
     {% endif %}
-    {% if telas.painel %}<a href="{% url 'painel' %}" {% if aba == 'painel' %}aria-current="page"{% endif %}>Painel do dia</a>{% endif %}
-    {% if telas.escala %}<a href="{% url 'escala' %}" {% if aba == 'escala' %}aria-current="page"{% endif %}>Escala de alunos</a>{% endif %}
-    {% if telas.monitores %}<a href="{% url 'monitores' %}" {% if aba == 'monitores' %}aria-current="page"{% endif %}>Monitores · Grades A/B</a>{% endif %}
-    {% if telas.alunos %}<a href="{% url 'alunos' %}" {% if aba == 'alunos' %}aria-current="page"{% endif %}>Alunos e impedimentos</a>{% endif %}
-    {% if telas.material %}<a href="{% url 'material' %}" {% if aba == 'material' %}aria-current="page"{% endif %}>Cautela de material</a>{% endif %}
+    {% if telas.painel %}<a href="{% url 'painel' %}" {% if aba == 'painel' %}aria-current="page"{% endif %}>Painel</a>{% endif %}
+    {% if telas.escala %}<a href="{% url 'escala' %}" {% if aba == 'escala' %}aria-current="page"{% endif %}>Escala</a>{% endif %}
+    {% if telas.monitores %}<a href="{% url 'monitores' %}" {% if aba == 'monitores' %}aria-current="page"{% endif %}>Monitores</a>{% endif %}
+    {% if telas.alunos %}<a href="{% url 'alunos' %}" {% if aba == 'alunos' %}aria-current="page"{% endif %}>Alunos</a>{% endif %}
+    {% if telas.material %}<a href="{% url 'material' %}" {% if aba == 'material' %}aria-current="page"{% endif %}>Material</a>{% endif %}
     {% if telas.relatorio %}<a href="{% url 'relatorio' %}" {% if aba == 'relatorio' %}aria-current="page"{% endif %}>Relatório</a>{% endif %}
     {% if telas.registro %}<a href="{% url 'registro' %}" {% if aba == 'registro' %}aria-current="page"{% endif %}>Registro</a>{% endif %}
     {% if telas.acessos %}<a href="{% url 'acessos' %}" {% if aba == 'acessos' %}aria-current="page"{% endif %}>Acessos</a>{% endif %}
-    {% if user.is_staff %}<a class="adm" href="{% url 'admin:index' %}">Cadastros</a>{% endif %}
+    {% if pode.cadastros %}<a class="adm" href="{% url 'importar' %}" {% if aba == 'importar' %}aria-current="page"{% endif %}>Importar</a>{% endif %}
+    {% if user.is_staff %}<a {% if not pode.cadastros %}class="adm" {% endif %}href="{% url 'admin:index' %}">Cadastros</a>{% endif %}
   </div>
 </nav>
 {% if minhas_delegacoes %}

@@ -45,19 +45,19 @@ def tela(request, form=None):
         i.em_curso = i.inicio <= data
 
     inicio_carga = data - timedelta(days=regras.JANELA_CARGA)
-    alunos = Aluno.objects.filter(ativo=True).annotate(
+    alunos = Aluno.objects.filter(ativo=True).select_related("pelotao__companhia").annotate(
         material=Count("cautelas", filter=Q(cautelas__devolucao__isnull=True), distinct=True),
     )
     efetivo = []
     for a in alunos:
         proximo = (
-            Servico.objects.filter(aluno=a, data__gt=data, funcao__sobreaviso=False)
+            Servico.objects.filter(aluno=a, data__gt=data, tipo="titular")
             .order_by("data").values_list("data", flat=True).first()
         )
         efetivo.append({
             "aluno": a,
             "impedimento": p.impedimento(a.pk, data),
-            "funcao_hoje": p.funcao_em(a.pk, data),
+            "funcao_hoje": p.servico_em(a.pk, data),
             "carga": p.carga(a.pk, data),
             "ultimo": p.ultimo_servico(a.pk, data),
             "proximo": proximo,
@@ -136,18 +136,18 @@ def ficha(request, aluno_id):
             return redirect("minha_ficha")
     dia = hoje()
     p = regras.Planejador(dia)
-    servicos = Servico.objects.filter(aluno=aluno).select_related("funcao").order_by("-data")
+    servicos = Servico.objects.filter(aluno=aluno).select_related("funcao", "companhia").order_by("-data")
     passados = [s for s in servicos if s.data < dia]
     futuros = sorted([s for s in servicos if s.data >= dia], key=lambda s: s.data)
     cautelas = Cautela.objects.filter(aluno=aluno).select_related("item__tipo", "entregue_por", "recebido_por")
     return render(request, "alunos/ficha.html", {
         "aluno": aluno,
         "impedimento_hoje": p.impedimento(aluno.pk, dia),
-        "funcao_hoje": p.funcao_em(aluno.pk, dia),
+        "funcao_hoje": p.servico_em(aluno.pk, dia),
         "carga": p.carga(aluno.pk, dia),
         "janela": regras.JANELA_CARGA,
-        "total_servicos": sum(1 for s in passados if not s.funcao.sobreaviso),
-        "total_sobreavisos": sum(1 for s in passados if s.funcao.sobreaviso),
+        "total_servicos": sum(1 for s in passados if s.tipo == "titular"),
+        "total_sobreavisos": sum(1 for s in passados if s.tipo == "sobreaviso"),
         "futuros": futuros,
         "passados": passados[:40],
         "impedimentos": aluno.impedimentos.order_by("-inicio"),

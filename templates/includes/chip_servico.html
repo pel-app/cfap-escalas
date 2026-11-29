@@ -1,0 +1,9 @@
+{% if not s %}<span class="muted">—</span>
+{% elif not s.aluno %}<span class="pill crit">Vaga em aberto</span>
+{% elif s.impedimento %}
+<form class="chip bad" method="post" action="{% url 'escala_substituir' s.pk %}">{% csrf_token %}
+  <input type="hidden" name="voltar_para" value="painel"><input type="hidden" name="data" value="{{ data_iso }}">
+  <b>{{ s.aluno.numero }}</b><span class="nm">{{ s.aluno.nome_guerra }}</span><em>{{ s.impedimento.get_tipo_display }}</em>
+  {% if pode.escala_editar %}<button class="mini" type="submit">Substituir</button>{% endif %}
+</form>
+{% else %}<a class="chip" href="{% url 'aluno_ficha' s.aluno.pk %}"><b>{{ s.aluno.numero }}</b>{{ s.aluno.nome_guerra }}</a>{% endif %}

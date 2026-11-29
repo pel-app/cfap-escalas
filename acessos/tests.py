@@ -27,7 +27,7 @@ class DelegacaoTest(TestCase):
         self.client.force_login(u)
 
     def item_livre(self):
-        return Item.objects.exclude(cautelas__devolucao__isnull=True).first()
+        return Item.objects.exclude(pk__in=Cautela.objects.filter(devolucao__isnull=True).values("item")).first()
 
     def test_aluno_sem_delegacao_so_ve_a_propria_ficha(self):
         self.entrar(self.aluno2)

@@ -4,7 +4,7 @@ from core.admin_base import AdminRegistrado
 from acessos.admin import acao_criar_acessos
 from core.models import registrar
 
-from .models import Aluno, Impedimento
+from .models import Aluno, Companhia, Impedimento, Pelotao
 
 
 class ImpedimentoInline(admin.TabularInline):
@@ -16,7 +16,8 @@ class ImpedimentoInline(admin.TabularInline):
 @admin.register(Aluno)
 class AlunoAdmin(AdminRegistrado):
     list_display = ["numero", "nome_guerra", "nome_completo", "pelotao", "ativo"]
-    list_filter = ["pelotao", "ativo"]
+    list_filter = ["pelotao__companhia", "pelotao", "ativo"]
+    list_select_related = ["pelotao"]
     search_fields = ["numero", "nome_guerra", "nome_completo"]
     inlines = [ImpedimentoInline]
     actions = [acao_criar_acessos]
@@ -43,3 +44,22 @@ class ImpedimentoAdmin(AdminRegistrado):
         if not obj.criado_por_id:
             obj.criado_por = request.user
         super().save_model(request, obj, form, change)
+
+
+class PelotaoInline(admin.TabularInline):
+    model = Pelotao
+    extra = 0
+    fields = ["numero", "turma", "ativo"]
+
+
+@admin.register(Companhia)
+class CompanhiaAdmin(AdminRegistrado):
+    list_display = ["nome", "faixa_pelotoes", "ordem"]
+    inlines = [PelotaoInline]
+
+
+@admin.register(Pelotao)
+class PelotaoAdmin(AdminRegistrado):
+    list_display = ["numero", "companhia", "turma", "ativo"]
+    list_editable = ["companhia", "turma", "ativo"]
+    list_filter = ["companhia", "turma"]
