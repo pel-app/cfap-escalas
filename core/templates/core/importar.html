@@ -15,7 +15,7 @@
   <div class="cols2">
     <form class="form" method="post" enctype="multipart/form-data" style="grid-template-columns:1fr">{% csrf_token %}
       <input type="hidden" name="tipo" value="documento">
-      <div class="field"><label for="id-arq">Documento (PDF, Word ou .txt)</label><input type="file" id="id-arq" name="arquivo" accept=".pdf,.docx,.txt" required></div>
+      <div class="field"><label for="id-arq">Documento (PDF, Word, LibreOffice ou .txt)</label><input type="file" id="id-arq" name="arquivo" accept=".pdf,.doc,.docx,.odt,.txt" required></div>
       <div class="field"><label for="id-turma">Turma (para pelotões novos)</label><input id="id-turma" name="turma" value="CFP 2026/2027"></div>
       <div><button class="btn" type="submit">Ler documento</button></div>
     </form>

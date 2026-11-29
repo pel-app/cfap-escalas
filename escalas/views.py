@@ -93,6 +93,8 @@ def tela(request):
         "semana": semana,
         "config": Configuracao.atual(),
         "ciclos": regras.andamento_ciclos(data),
+        "pronto": request.GET.get("pronto") == "1",
+        "nome_pdf": nome_arquivo(data, "pdf"),
         "aba": "escala",
     })
     return render(request, "escalas/tela.html", ctx)
@@ -121,6 +123,51 @@ def documento(request):
     })
 
 
+def nome_arquivo(data, extensao):
+    return f"ESCALA DE SERVICO INTERNO CFP - {data:%d.%m.%y} ({NOMES_DIA[data.weekday()]}).{extensao}"
+
+
+@login_required
+@exige_tela("escala")
+def documento_pdf(request):
+    """O documento da escala em PDF, para enviar no grupo ou assinar no gov.br."""
+    from django.http import HttpResponse
+
+    from .pdf import escala_pdf
+
+    data = data_da_tela(request)
+    escala, secoes = montar_secoes(data)
+    if not escala:
+        messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
+        return voltar(data)
+    conteudo = escala_pdf(data, escala, secoes, Configuracao.atual(), NOMES_DIA[data.weekday()])
+    resp = HttpResponse(conteudo, content_type="application/pdf")
+    modo = "attachment" if request.GET.get("baixar") else "inline"
+    resp["Content-Disposition"] = f'{modo}; filename="{nome_arquivo(data, "pdf")}"'
+    return resp
+
+
+@login_required
+@require_POST
+@exige("escala_gerar")
+def gerar_documento(request):
+    """Botão "Gerar escala": monta a escala (se ainda não existir) e leva ao documento em PDF."""
+    data = data_da_tela(request)
+    modelo = ModeloEscala.objects.filter(pk=request.POST.get("modelo") or 0).first()
+    if not EscalaDia.objects.filter(data=data).exists() or request.POST.get("refazer"):
+        try:
+            regras.gerar_dia(data, request.user, modelo=modelo)
+        except ValueError as e:
+            messages.error(request, str(e))
+            return voltar(data)
+    bloqueios = [c for c in regras.conflitos(data) if c["nivel"] == "bloqueio"]
+    if bloqueios:
+        messages.warning(request, f"Escala de {data:%d/%m} gerada, mas há {len(bloqueios)} aluno(s) indisponível(is). Resolva antes de enviar.")
+    else:
+        messages.success(request, f"Escala de {data:%d/%m} pronta. Baixe o PDF ou compartilhe no grupo.")
+    return redirect(f"{reverse('escala')}?data={data.isoformat()}&pronto=1")
+
+
 @login_required
 @exige_tela("escala")
 def documento_xlsx(request):
@@ -135,7 +182,7 @@ def documento_xlsx(request):
         messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
         return voltar(data)
     conteudo = escala_xlsx(data, escala, secoes, Configuracao.atual(), NOMES_DIA[data.weekday()])
-    nome = f"ESCALA DE SERVICO INTERNO CFP - {data:%d.%m.%y} ({NOMES_DIA[data.weekday()]}).xlsx"
+    nome = nome_arquivo(data, "xlsx")
     resp = HttpResponse(conteudo, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     resp["Content-Disposition"] = f'attachment; filename="{nome}"'
     registrar(request.user, f"Escala de {data:%d/%m/%Y} baixada em Excel", "escala")

@@ -7,9 +7,10 @@ Como a escala é gerada (igual à prática do CFAP):
 2. Funções com sobreaviso (Aluno de Dia de cada CIA, Auxiliar ao Oficial de Dia):
    o SOBREAVISO DE ONTEM VIRA O TITULAR DE HOJE. Se ele estiver impedido,
    entra o próximo do rodízio. O novo sobreaviso sai do rodízio.
-3. RODÍZIO: a cada dia a função passa para o PRÓXIMO PELOTÃO (dentro da companhia,
-   no caso do Aluno de Dia). Dentro do pelotão, segue a ordem numérica a partir
-   do último aluno que tirou aquela função.
+3. RODÍZIO EM ORDEM NUMÉRICA (padrão): a escala segue os números dos alunos,
+   continuando de onde parou: hoje 601, amanhã 602, depois 603… (no Aluno de Dia,
+   dentro da companhia). Quem está impedido ou já cumpriu é pulado e a fila segue.
+   Opcional por função: "um pelotão por dia".
 4. Funções "do mesmo pelotão" (Balizadores, duplas das missões) pegam alunos
    seguidos de um único pelotão.
 5. Manutenção do CFAP: os pelotões se revezam pelos locais, dia após dia.
@@ -148,7 +149,26 @@ class Planejador:
         pelotoes = self.pelotoes_da(companhia)
         if not pelotoes or quantidade <= 0:
             return []
-        ultimo_pel, ponteiros = historico_rodizio(funcao, companhia, data)
+        ultimo_pel, ponteiros, ultimo_num = historico_rodizio(funcao, companhia, data)
+        niveis = self.niveis_permitidos(funcao, pelotoes, data, tipo, excluir)
+        if funcao.ordem_rodizio == "numerica":
+            fila = sorted((a for pel in pelotoes for a in self.por_pelotao[pel]), key=lambda a: a.numero)
+            if funcao.repeticao == "livre" and ultimo_num is not None:
+                # continua do último escalado
+                j = next((k for k, a in enumerate(fila) if a.numero > ultimo_num), 0)
+            else:
+                # sem repetição: sempre o menor número (a partir do início da fila) que ainda não cumpriu;
+                # quem foi pulado num dia por estar em outra função entra no dia seguinte
+                j = self.inicio_da_fila(funcao, len(fila))
+            fila = fila[j:] + fila[:j]
+            melhor = []
+            for permitido in niveis:
+                escolhidos = self._escolher_em_ordem(funcao, fila, data, tipo, excluir, quantidade, permitido)
+                if len(escolhidos) >= quantidade:
+                    return escolhidos
+                if len(escolhidos) > len(melhor):
+                    melhor = escolhidos
+            return melhor
         if ultimo_pel in pelotoes:
             i = pelotoes.index(ultimo_pel) + 1
         elif ultimo_pel is not None:
@@ -158,7 +178,7 @@ class Planejador:
         ordem = pelotoes[i:] + pelotoes[:i]
 
         melhor = []
-        for permitido in self.niveis_permitidos(funcao, pelotoes, data, tipo, excluir):
+        for permitido in niveis:
             escolhidos = self._escolher(funcao, ordem, ponteiros, data, tipo, excluir, quantidade, permitido)
             if len(escolhidos) >= quantidade:
                 return escolhidos
@@ -187,14 +207,55 @@ class Planejador:
         niveis = sorted({cont.get(a.pk, 0) for a in pool})
         return [{a.pk for a in pool if cont.get(a.pk, 0) <= n} for n in niveis] or [set()]
 
+    def inicio_da_fila(self, funcao, tamanho):
+        """Onde a fila da função começa. Aluno de Dia: no primeiro aluno da companhia.
+        Funções do efetivo todo: cada uma num ponto diferente, para não disputarem os mesmos alunos."""
+        if funcao.por_companhia or tamanho == 0:
+            return 0
+        if not hasattr(self, "_gerais"):
+            self._gerais = list(Funcao.objects.filter(ativa=True, por_companhia=False).order_by("ordem", "nome").values_list("pk", flat=True))
+        k = self._gerais.index(funcao.pk) if funcao.pk in self._gerais else 0
+        return int((k + 0.5) / max(len(self._gerais), 1) * tamanho) % tamanho
+
+    def apto(self, a, funcao, data, tipo, excluir, permitido):
+        if a.pk in excluir or (permitido is not None and a.pk not in permitido):
+            return False
+        if not self.situacao(a.pk, data, tipo).ok:
+            return False
+        # o sobreaviso de hoje será titular amanhã: precisa ter folga para amanhã também
+        if tipo == "sobreaviso" and funcao.tem_sobreaviso:
+            dia = self.conflito_folga(a.pk, data + timedelta(days=1))
+            if dia and dia != data:
+                return False
+        return True
+
+    def _escolher_em_ordem(self, funcao, fila, data, tipo, excluir, quantidade, permitido):
+        """Pega os próximos da fila numérica. Se a função exige o mesmo pelotão,
+        pega números seguidos dentro de um pelotão só."""
+        aptos = [a for a in fila if self.apto(a, funcao, data, tipo, excluir, permitido)]
+        if not funcao.mesmo_pelotao:
+            return aptos[:quantidade]
+        # bloco de números seguidos dentro de um pelotão, sem "dar a volta" no pelotão
+        posicao = {x.pk: i for i, x in enumerate(fila)}
+        vistos = set()
+        for a in aptos:
+            chave = (a.pelotao.numero, posicao[a.pk] < posicao[aptos[0].pk] or a.numero < aptos[0].numero)
+            if chave in vistos:
+                continue
+            vistos.add(chave)
+            bloco = [x for x in aptos if x.pelotao.numero == a.pelotao.numero and x.numero >= a.numero
+                     and posicao[x.pk] >= posicao[a.pk]]
+            if len(bloco) >= quantidade:
+                return bloco[:quantidade]
+        return aptos[:quantidade]
+
     def _escolher(self, funcao, ordem, ponteiros, data, tipo, excluir, quantidade, permitido):
         def aptos_do(pel):
             lista = self.por_pelotao[pel]
             ref = ponteiros.get(pel)
             j = next((k for k, a in enumerate(lista) if ref is not None and a.numero > ref), 0)
             girada = lista[j:] + lista[:j]
-            return [a for a in girada if a.pk not in excluir and (permitido is None or a.pk in permitido)
-                    and self.situacao(a.pk, data, tipo).ok]
+            return [a for a in girada if self.apto(a, funcao, data, tipo, excluir, permitido)]
 
         if funcao.mesmo_pelotao:
             for pel in ordem:
@@ -269,16 +330,16 @@ def historico_rodizio(funcao, companhia, data):
         novo = s.tipo == "sobreaviso" if funcao.tem_sobreaviso else True
         return (s.data, novo, s.vaga)
 
-    ultimo_pel, ponteiros = None, {}
+    ultimo_pel, ponteiros, ultimo_num = None, {}, None
     for s in sorted(qs, key=chave, reverse=True):
         if s.aluno.pelotao_id is None:
             continue
         pel = s.aluno.pelotao.numero
         if ultimo_pel is None:
-            ultimo_pel = pel
+            ultimo_pel, ultimo_num = pel, s.aluno.numero
         if pel not in ponteiros:
             ponteiros[pel] = s.aluno.numero
-    return ultimo_pel, ponteiros
+    return ultimo_pel, ponteiros, ultimo_num
 
 
 def modelo_para(data):
@@ -328,7 +389,10 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
             p.marcar(s)
         novos.append(s)
 
-    itens = modelo.itens.select_related("funcao").filter(funcao__ativa=True).order_by("funcao__ordem")
+    # primeiro as funções que seguem a ordem sem repetir (Aluno de Dia, Auxiliar), depois as demais,
+    # para que balizadores e missões não "peguem" o próximo da fila do Aluno de Dia
+    itens = sorted(modelo.itens.select_related("funcao").filter(funcao__ativa=True),
+                   key=lambda i: (i.funcao.repeticao == "livre", i.funcao.ordem))
     for item in itens:
         f = item.funcao
         for cia in (cias if f.por_companhia else [None]):
@@ -476,7 +540,7 @@ def definir_vaga(servico, aluno, usuario=None):
     """Coloca (ou retira, se aluno=None) um aluno numa vaga, à mão. Devolve (ok, mensagem)."""
     data = servico.data
     anterior = servico.aluno
-    sit = None
+    sit, repeticao = None, ""
     if aluno is not None:
         if anterior and anterior.pk == aluno.pk:
             return True, ""
@@ -489,12 +553,13 @@ def definir_vaga(servico, aluno, usuario=None):
         f = servico.funcao
         if f.por_companhia and servico.companhia_id and aluno.companhia and aluno.companhia.pk != servico.companhia_id:
             return False, f"{aluno} é da {aluno.companhia}, não da {servico.companhia}."
-        motivo = motivo_repeticao(p, servico, aluno)
-        if motivo:
-            return False, f"{aluno} não pode ser escalado: {motivo}."
+        repeticao = motivo_repeticao(p, servico, aluno)
     servico.aluno = aluno
     servico.save()
-    registrar(usuario, f"Escala {data:%d/%m} · {descrever(servico)}: {anterior or 'vaga em aberto'} → {aluno or 'vaga em aberto'}", "escala")
+    extra = f" · repetição autorizada manualmente ({repeticao})" if aluno is not None and repeticao else ""
+    registrar(usuario, f"Escala {data:%d/%m} · {descrever(servico)}: {anterior or 'vaga em aberto'} → {aluno or 'vaga em aberto'}{extra}", "escala")
+    if extra:
+        return True, f"{aluno} escalado por escolha manual, mesmo já tendo cumprido: {repeticao}. Ficou registrado."
     if sit is not None and sit.nivel == "aviso":
         return True, f"{aluno} escalado, mas atenção: {sit.motivo}."
     return True, ""

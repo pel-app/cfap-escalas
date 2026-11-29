@@ -49,6 +49,14 @@ class Funcao(models.Model):
         ("uma_vez", "Uma vez só (não repete nunca)"),
         ("livre", "Pode repetir (só respeita a folga)"),
     ]
+    ORDENS = [
+        ("numerica", "Ordem numérica: 601, depois 602, 603…"),
+        ("pelotao", "Um pelotão por dia (6º, 7º, 8º…)"),
+    ]
+    ordem_rodizio = models.CharField(
+        "ordem do rodízio", max_length=10, choices=ORDENS, default="numerica",
+        help_text="Numérica: a escala segue a ordem dos números dos alunos, continuando de onde parou.",
+    )
     repeticao = models.CharField(
         "repetição", max_length=10, choices=REPETICAO, default="ciclo",
         help_text="Ciclo: quem já cumpriu esta função só volta a ela depois que todos os alunos "

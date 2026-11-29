@@ -38,7 +38,7 @@
 </style>
 </head>
 <body>
-<div class="barra"><button type="button" onclick="window.print()">Imprimir / Salvar em PDF</button><a href="{% url 'escala_xlsx' %}?data={{ data|date:'Y-m-d' }}">Baixar em Excel</a><a href="{% url 'escala' %}?data={{ data|date:'Y-m-d' }}">Voltar para a escala</a></div>
+<div class="barra"><button type="button" onclick="window.print()">Imprimir / Salvar em PDF</button><a href="{% url 'escala_pdf' %}?data={{ data|date:'Y-m-d' }}&baixar=1">Baixar PDF</a><a href="{% url 'escala_xlsx' %}?data={{ data|date:'Y-m-d' }}">Baixar em Excel</a><a href="{% url 'escala' %}?data={{ data|date:'Y-m-d' }}">Voltar para a escala</a></div>
 {% if escala.situacao != "publicada" %}<div class="aviso">RASCUNHO: esta escala ainda não foi publicada no sistema.</div>{% endif %}
 <div class="folha">
 <table>

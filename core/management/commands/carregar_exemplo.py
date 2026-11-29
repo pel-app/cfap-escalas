@@ -22,7 +22,7 @@ from materiais.models import Cautela, Item, TipoMaterial
 from monitores.models import Monitor, Permuta, Presenca, monitores_de_servico
 
 SENHA_DEMO = "demo-cfap-2026"
-ALUNOS_POR_PELOTAO = 12
+ALUNOS_POR_PELOTAO = 40  # 25 pelotões × 40 = 1.000 alunos
 SOBRENOMES = [
     "ARAÚJO", "BARBOSA", "CAMPOS", "DIAS", "FONSECA", "GALVÃO", "HOLANDA", "IGLESIAS", "JARDIM", "LOBATO",
     "MAGNO", "NASCIMENTO", "OTONI", "PRADO", "QUARESMA", "REZENDE", "SALES", "TORRES", "VALENTE", "XIMENES",

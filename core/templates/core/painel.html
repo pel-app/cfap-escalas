@@ -2,7 +2,7 @@
 {% block titulo %}Painel do dia · Escalas CFAP{% endblock %}
 {% block body_attrs %} data-atualizar="60"{% endblock %}
 {% block conteudo %}
-<div class="pagehead"><h1>Painel do dia</h1>{% include "includes/datanav.html" with destino="painel" %}</div>
+<div class="pagehead"><h1>Painel do dia</h1>{% include "includes/datanav.html" with destino="painel" mostrar_grade=1 %}</div>
 
 <section class="tiles">
   <div class="tile {% if contagem.falta %}crit{% elif sem_registro %}warn{% else %}ok{% endif %}">
@@ -39,7 +39,7 @@
       {% for l in secoes.aluno_de_dia %}{% include "includes/linha_painel.html" with rotulo=l.companhia.nome %}{% endfor %}
       </tbody>
     </table></div>
-    {% if secoes.balizamento or secoes.missao %}<p class="hint">Também escalados: {% if secoes.balizamento %}balizadores{% endif %}{% if secoes.balizamento and secoes.missao %}, {% endif %}{% if secoes.missao %}missões do pavilhão e cerimonial{% endif %}{% if secoes.manutencao %} e manutenção do CFAP{% endif %}. <a href="{% url 'escala_documento' %}?data={{ data_iso }}" target="_blank" rel="noopener">Ver documento completo</a>.</p>{% endif %}
+    {% if secoes.balizamento or secoes.missao %}<p class="hint">Também escalados: {% if secoes.balizamento %}balizadores{% endif %}{% if secoes.balizamento and secoes.missao %}, {% endif %}{% if secoes.missao %}missões do pavilhão e cerimonial{% endif %}{% if secoes.manutencao %} e manutenção do CFAP{% endif %}. <a href="{% url 'escala_pdf' %}?data={{ data_iso }}" target="_blank" rel="noopener">Abrir PDF da escala</a>.</p>{% endif %}
     {% else %}
     <div class="empty"><p>Nenhuma escala gerada para {{ data|date:"d/m" }}.</p>
       <form method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">{% if pode.escala_gerar %}<button class="btn">Gerar escala automaticamente</button>{% endif %}</form>

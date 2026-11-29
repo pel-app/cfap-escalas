@@ -23,6 +23,21 @@
     if (el.hasAttribute && el.hasAttribute("data-auto") && el.form) el.form.submit();
   });
 
+  // "Compartilhar no grupo": envia o PDF pelo menu do celular (WhatsApp, Telegram...).
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-compartilhar]");
+    if (!b) return;
+    var url = b.getAttribute("data-compartilhar"), nome = b.getAttribute("data-nome") || "escala.pdf";
+    fetch(url, { credentials: "same-origin" }).then(function (r) { return r.blob(); }).then(function (blob) {
+      var arquivo = new File([blob], nome, { type: "application/pdf" });
+      if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+        return navigator.share({ files: [arquivo], title: nome });
+      }
+      var a = document.createElement("a");  // computador: baixa o arquivo
+      a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    }).catch(function () {});
+  });
+
   // Telas com data-atualizar="60" recarregam sozinhas, para acompanhar em tempo real.
   var seg = parseInt(document.body.getAttribute("data-atualizar") || "0", 10);
   if (seg > 0) {

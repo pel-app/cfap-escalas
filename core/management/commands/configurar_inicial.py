@@ -35,6 +35,10 @@ FUNCOES = [
     ("Mestre de Cerimônia / Cerimonialista", "missao", False, 2, False, True, "A CARGO DO OFICIAL DE DIA", 32),
 ]
 
+# funções em que quem já foi escalado não é escalado de novo até todos cumprirem
+# (a escolha manual pode liberar, e fica registrado)
+NAO_REPETEM = {"Aluno de Dia", "Auxiliar ao Oficial de Dia"}
+
 # funções que contam juntas no ciclo (quem fez uma não faz a outra até todos cumprirem)
 GRUPOS = {
     "Hasteamento / Arriamento do Pavilhão Nacional": "Missões do pavilhão",
@@ -72,7 +76,7 @@ TEXTOS = [
 
 # nome, dias, feriado, manutenção, linhas da turma, funções (nome → (horário, local)), textos
 MODELOS = [
-    ("Dia útil", "0,1,2,3,4", False, True,
+    ("Dia útil", "", False, True,
      f"{TURMA} | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00 (CFAP)\n{TURMA} | 6º AO 30º PELOTÕES | APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00.",
      {"Auxiliar ao Oficial de Dia": ("", ""), "Balizador": ("06H00/19H00", "ESTACIONAMENTO DO PARQUE DA CIDADE"),
       "Aluno de Dia": ("", ""), "Hasteamento / Arriamento do Pavilhão Nacional": ("", ""),
@@ -80,7 +84,7 @@ MODELOS = [
      ["OBS¹", "OBS²", "PRINCIPAIS ATRIBUIÇÕES DO PELOTÃO RESPONSÁVEL PELO MATERIAL DO PALANQUE",
       "PRINCIPAIS ATRIBUIÇÕES ALUNO DE DIA À CIA", "ATRIBUIÇÃO DO AUXILIAR AO OFICIAL DE DIA",
       "PRINCIPAIS ATRIBUIÇÕES DO CHEFE DE TURMA"]),
-    ("Dia útil · Parque da Cidade (Dispositivo 3)", "", False, True,
+    ("Dia útil · Parque da Cidade (Dispositivo 3)", "0,1,2,3,4", False, True,
      f"{TURMA} | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00 (PARQUE DA CIDADE)\n"
      f"{TURMA} | 6º AO 30º PELOTÕES | APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00.\n"
      f"{TURMA} | DISPOSITIVO 3 DE ORGANIZAÇÃO DA TROPA | (PARQUE DA CIDADE)",
@@ -122,7 +126,8 @@ class Command(BaseCommand):
             funcoes[nome], _ = Funcao.objects.get_or_create(nome=nome, defaults={
                 "secao": secao, "por_companhia": por_cia, "vagas": vagas, "tem_sobreaviso": sob,
                 "mesmo_pelotao": mesmo, "horario": horario, "ordem": ordem,
-                "repeticao": "ciclo", "grupo_repeticao": GRUPOS.get(nome, ""),
+                "repeticao": "ciclo" if nome in NAO_REPETEM else "livre",
+                "grupo_repeticao": GRUPOS.get(nome, ""), "ordem_rodizio": "numerica",
             })
         for nome, pels, ordem in LOCAIS:
             LocalManutencao.objects.get_or_create(nome=nome, defaults={"pelotoes_por_dia": pels, "ordem": ordem})

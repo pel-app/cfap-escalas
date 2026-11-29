@@ -91,16 +91,19 @@ com sobreaviso, Missões (pavilhão e cerimonial), Manutenção do CFAP, atribui
 **Como a geração funciona** (regras em `escalas/regras.py`):
 1. O **modelo** do dia define o que entra: *Dia útil*, *Sábado* ou *Domingo e feriado* (reduzido).
 2. **O sobreaviso de hoje é o titular de amanhã** (Aluno de Dia e Auxiliar ao Oficial de Dia). Se ele ficar impedido, entra o próximo do rodízio.
-3. **Rodízio por pelotão:** a cada dia a função passa para o próximo pelotão (dentro da companhia, no caso do Aluno de Dia). Dentro do pelotão segue a ordem numérica.
+3. **Rodízio em ordem numérica:** hoje 601, amanhã 602, depois 603… No Aluno de Dia a ordem é dentro de cada companhia (2ª CIA: 601, 602…; 4ª CIA: 1601, 1602…).
+   Quem está impedido ou tirou serviço na véspera é pulado e entra no dia seguinte. Cada função geral (Auxiliar, Balizadores, Missões) começa a fila num ponto diferente do efetivo, para não disputar os mesmos alunos.
+   Por função dá para trocar para "um pelotão por dia" (Cadastros › Funções).
 4. **Balizadores e duplas das missões** saem de um mesmo pelotão, em números seguidos.
 5. **Manutenção:** os pelotões se revezam pelos locais.
 6. Quem tem **impedimento** (dispensa, licença, férias, missão) nunca é escalado. Se o impedimento chegar depois, o sistema avisa e o botão **Substituir pelo sobreaviso** resolve.
 7. A escala só pode ser **publicada** sem alunos indisponíveis e sem vagas em aberto.
 
-8. **Não repetição (ciclo):** em cada função, quem já cumpriu só volta a ela depois que **todos do grupo** cumprirem.
+8. **Não repetição:** no **Aluno de Dia** e no **Auxiliar ao Oficial de Dia**, quem já foi escalado não é escalado de novo até todos do grupo cumprirem.
+   **A escolha manual libera:** se o escalante digitar um aluno que já cumpriu, o sistema aceita, avisa e registra "repetição autorizada manualmente".
+   Em cada função, quem já cumpriu só volta a ela depois que **todos do grupo** cumprirem.
    O grupo é a companhia, no Aluno de Dia, e todo o efetivo, nas demais funções. Hasteamento e Dobra do Pavilhão contam juntas.
    Cada função pode ser configurada como *ciclo*, *uma vez só* ou *livre*, e pode ser agrupada com outras ("contar junto com").
-   A escolha manual também respeita a regra: o sistema recusa quem já cumpriu e diz quantos ainda faltam.
    A tela Escala mostra o **andamento do ciclo** de cada função.
 
 ### Geração automática todos os dias
@@ -137,12 +140,22 @@ Cadastros › Configuração.
 ## Cadastrar alunos
 
 Três formas (só o administrador):
-1. **Por documento:** na tela **Importar**, envie um **PDF, Word (.docx) ou texto**, ou cole a lista.
+1. **Por documento:** na tela **Importar**, envie um **PDF, Word (.doc ou .docx), LibreOffice (.odt) ou texto**, ou cole a lista.
    - O sistema encontra os alunos no formato `AL SD PM 1018 YONE` (ou `1018 YONE`, um por linha). Isso vale para boletins, relações da turma e escalas já publicadas.
    - Ele mostra uma **prévia** para conferir, corrigir nomes e desmarcar antes de salvar. O pelotão vem do número.
    - PDF escaneado (foto do papel) não tem texto: use a planilha ou cole a lista.
 2. **Por planilha** (.xlsx/.csv), também na tela Importar. Há planilhas-modelo para baixar.
 3. **Manual:** um por vez, na tela **Alunos › Cadastrar aluno**. Para corrigir ou desligar, use a ficha do aluno › **Editar dados**.
+
+## Gerar a escala e enviar no grupo
+
+Na tela **Escala**, escolha o dia e clique em **Gerar escala**. O sistema monta a escala e prepara o **documento em PDF**
+no modelo oficial (por padrão, o de dia útil no Parque da Cidade, com "Dispositivo 3"), sempre em **uma página**.
+- **Baixar PDF:** salva o arquivo `ESCALA DE SERVICO INTERNO CFP - 09.12.26 (QUARTA-FEIRA).pdf`.
+- **Compartilhar no grupo:** no celular, abre o menu de compartilhar (WhatsApp, Telegram…) com o PDF anexado. Exige o sistema em HTTPS.
+- Os dias gerados automaticamente também têm o PDF pronto: basta abrir o dia e baixar.
+
+Os alunos **não têm grade A/B**. As grades são só dos monitores.
 
 ## Documento da escala: PDF e Excel
 

@@ -4,5 +4,5 @@
   <label class="dn-date"><span class="muted">{{ dia_semana }}</span><input type="date" name="data" value="{{ data_iso }}" data-auto aria-label="Escolher data"></label>
   <a class="btn ghost" href="?data={{ proxima }}" aria-label="Próximo dia">›</a>
   {% if e_hoje %}<span class="pill info">Hoje</span>{% else %}<a class="btn ghost sm" href="?data={{ hoje_iso }}">Voltar para hoje</a>{% endif %}
-  <span class="grade-tag">Grade {{ grade }} de serviço</span>
+  {% if mostrar_grade %}<span class="grade-tag" title="Grade dos monitores de serviço">Monitores: Grade {{ grade }}</span>{% endif %}
 </form>

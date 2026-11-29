@@ -156,13 +156,23 @@ def extrair_texto(arquivo):
             xml = z.read("word/document.xml").decode("utf-8", "ignore")
         xml = re.sub(r"</w:p>|</w:tc>|<w:br/>", "\n", xml)
         return re.sub(r"<[^>]+>", "", xml)
+    if nome.endswith(".odt"):
+        with zipfile.ZipFile(arquivo) as z:
+            xml = z.read("content.xml").decode("utf-8", "ignore")
+        xml = re.sub(r"</text:p>|</text:h>|</table:table-cell>|<text:line-break/>", "\n", xml)
+        return re.sub(r"<[^>]+>", "", xml)
+    if nome.endswith(".doc"):
+        # Word antigo (97-2003): o texto fica gravado em UTF-16 ou em Latin-1 dentro do arquivo
+        bruto = arquivo.read()
+        partes = [bruto.decode("utf-16-le", "ignore"), bruto.decode("cp1252", "ignore")]
+        return "\n".join(re.sub(r"[^\w\s.,;:/()ºª°'’\-–]", "\n", p) for p in partes)
     if nome.endswith((".txt", ".csv")):
         bruto = arquivo.read()
         try:
             return bruto.decode("utf-8-sig")
         except UnicodeDecodeError:
             return bruto.decode("latin-1")
-    raise ValueError("Envie um documento PDF, Word (.docx) ou texto (.txt). Para planilhas, use a importação de planilha.")
+    raise ValueError("Envie um documento PDF, Word (.doc/.docx), LibreOffice (.odt) ou texto (.txt). Para planilhas, use a importação de planilha.")
 
 
 def _limpar_nome(nome):

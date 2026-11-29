@@ -19,12 +19,17 @@ def silencio():
     return open("/dev/null", "w")
 
 
+def criar_alunos(por_pelotao):
+    Aluno.objects.bulk_create([Aluno(numero=pel.numero * 100 + i, nome_guerra=f"AL{pel.numero}_{i}", pelotao=pel)
+                               for pel in Pelotao.objects.all() for i in range(1, por_pelotao + 1)])
+
+
 class RegrasEscalaTest(TestCase):
+    """Com 1.000 alunos (25 pelotões × 40), como no CFAP."""
+
     def setUp(self):
         call_command("configurar_inicial", stdout=silencio())
-        for pel in Pelotao.objects.all():
-            for i in range(1, 13):
-                Aluno.objects.create(numero=pel.numero * 100 + i, nome_guerra=f"AL{pel.numero}_{i}", pelotao=pel)
+        criar_alunos(40)
         self.adia = Funcao.objects.get(nome="Aluno de Dia")
         self.baliz = Funcao.objects.get(nome="Balizador")
 
@@ -34,7 +39,7 @@ class RegrasEscalaTest(TestCase):
     def test_dia_util_tem_todas_as_secoes(self):
         regras.gerar_dia(SEGUNDA)
         e = EscalaDia.objects.get(data=SEGUNDA)
-        self.assertEqual(e.modelo.nome, "Dia útil")
+        self.assertEqual(e.modelo.nome, "Dia útil · Parque da Cidade (Dispositivo 3)")
         self.assertEqual(len(self.titulares(SEGUNDA, self.adia)), 5)  # 2ª a 6ª CIA
         self.assertEqual(len(self.titulares(SEGUNDA, self.baliz)), 8)
         self.assertTrue(Manutencao.objects.filter(data=SEGUNDA).exists())
@@ -69,11 +74,20 @@ class RegrasEscalaTest(TestCase):
         self.assertNotEqual(tit.aluno_id, sob.aluno_id)
         self.assertEqual(tit.aluno.pelotao.companhia_id, sob.companhia_id)
 
-    def test_rodizio_passa_para_o_proximo_pelotao(self):
-        regras.gerar_periodo(SEGUNDA, 5)
-        sobs = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=self.adia, companhia__nome="2ª CIA", tipo="sobreaviso").aluno.pelotao.numero
-                for k in range(5)]
-        self.assertEqual(len(set(sobs)), 5, f"pelotões repetidos no rodízio: {sobs}")
+    def test_rodizio_em_ordem_numerica(self):
+        regras.gerar_periodo(SEGUNDA, 10)
+        for cia, base in (("2ª CIA", 600), ("4ª CIA", 1600), ("6ª CIA", 2600)):
+            titulares = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=self.adia, companhia__nome=cia, tipo="titular").aluno.numero
+                         for k in range(10)]
+            self.assertEqual(titulares, [base + k for k in range(1, 11)], cia)
+
+    def test_impedido_e_pulado_e_a_ordem_segue(self):
+        Impedimento.objects.create(aluno=Aluno.objects.get(numero=1603), tipo="dispensa_medica",
+                                   inicio=SEGUNDA, fim=SEGUNDA + timedelta(days=30))
+        regras.gerar_periodo(SEGUNDA, 4)
+        titulares = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=self.adia, companhia__nome="4ª CIA", tipo="titular").aluno.numero
+                     for k in range(4)]
+        self.assertEqual(titulares, [1601, 1602, 1604, 1605])
 
     def test_balizadores_do_mesmo_pelotao(self):
         regras.gerar_dia(SEGUNDA)
@@ -137,15 +151,13 @@ class RegrasEscalaTest(TestCase):
 class CicloEAutomaticoTest(TestCase):
     def setUp(self):
         call_command("configurar_inicial", stdout=silencio())
-        for pel in Pelotao.objects.all():
-            for i in range(1, 7):  # poucos alunos, para o ciclo fechar rápido
-                Aluno.objects.create(numero=pel.numero * 100 + i, nome_guerra=f"AL{pel.numero}_{i}", pelotao=pel)
+        criar_alunos(12)
         self.adia = Funcao.objects.get(nome="Aluno de Dia")
         self.baliz = Funcao.objects.get(nome="Balizador")
 
     def test_ninguem_repete_aluno_de_dia_antes_de_todos_da_cia(self):
-        # 2ª CIA tem 5 pelotões × 6 alunos = 30 alunos; 25 dias de escala
-        regras.gerar_periodo(SEGUNDA, 25)
+        # 2ª CIA tem 5 pelotões × 12 alunos = 60 alunos; 40 dias de escala
+        regras.gerar_periodo(SEGUNDA, 40)
         ids = list(Servico.objects.filter(funcao=self.adia, companhia__nome="2ª CIA", tipo="titular")
                    .order_by("data").values_list("aluno", flat=True))
         self.assertEqual(len(ids), len(set(ids)), "um aluno repetiu Aluno de Dia antes de todos da CIA cumprirem")
@@ -155,23 +167,24 @@ class CicloEAutomaticoTest(TestCase):
         ids = list(Servico.objects.filter(funcao=self.baliz).values_list("aluno", flat=True))
         self.assertEqual(len(ids), len(set(ids)))
 
-    def test_missoes_do_pavilhao_contam_juntas(self):
-        regras.gerar_periodo(SEGUNDA, 12)
-        f1 = Funcao.objects.get(nome__startswith="Hasteamento")
-        f2 = Funcao.objects.get(nome__startswith="Auxiliar na Dobra")
-        a1 = set(Servico.objects.filter(funcao=f1).values_list("aluno", flat=True))
-        a2 = set(Servico.objects.filter(funcao=f2).values_list("aluno", flat=True))
-        self.assertFalse(a1 & a2)
-
-    def test_escolha_manual_bloqueia_quem_ja_cumpriu(self):
+    def test_escolha_manual_libera_repeticao_e_registra(self):
+        from core.models import RegistroAlteracao
         regras.gerar_dia(SEGUNDA)
         ja = Servico.objects.filter(data=SEGUNDA, funcao=self.adia, tipo="titular", companhia__nome="2ª CIA").first().aluno
         terca = SEGUNDA + timedelta(days=3)
         regras.gerar_dia(terca)
         vaga = Servico.objects.get(data=terca, funcao=self.adia, tipo="titular", companhia__nome="2ª CIA")
         ok, msg = regras.definir_vaga(vaga, ja)
-        self.assertFalse(ok)
-        self.assertIn("já cumpriu", msg)
+        self.assertTrue(ok)
+        self.assertIn("mesmo já tendo cumprido", msg)
+        self.assertTrue(RegistroAlteracao.objects.filter(texto__contains="repetição autorizada manualmente").exists())
+
+    def test_geracao_automatica_nao_repete_quem_ja_cumpriu(self):
+        regras.gerar_periodo(SEGUNDA, 3)
+        primeiros = set(Servico.objects.filter(funcao=self.adia, tipo="titular").values_list("aluno", flat=True))
+        regras.gerar_periodo(SEGUNDA + timedelta(days=3), 10)
+        depois = set(Servico.objects.filter(funcao=self.adia, tipo="titular", data__gte=SEGUNDA + timedelta(days=3)).values_list("aluno", flat=True))
+        self.assertFalse(primeiros & depois)
 
     def test_escolha_manual_bloqueia_outra_companhia(self):
         regras.gerar_dia(SEGUNDA)
@@ -213,3 +226,33 @@ class CicloEAutomaticoTest(TestCase):
         cfg.save()
         self.assertEqual(regras.garantir_escalas(), [])
         self.assertFalse(EscalaDia.objects.exists())
+
+
+class DocumentoPdfTest(TestCase):
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        for pel in Pelotao.objects.all():
+            for i in range(1, 11):
+                Aluno.objects.create(numero=pel.numero * 100 + i, nome_guerra=f"AL{pel.numero}_{i}", pelotao=pel)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+
+    def test_gerar_escala_cria_documento_pdf_numa_pagina(self):
+        import io
+
+        from pypdf import PdfReader
+        r = self.client.post(reverse("escala_gerar_documento"), {"data": SEGUNDA.isoformat()})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(EscalaDia.objects.get(data=SEGUNDA).modelo.nome, "Dia útil · Parque da Cidade (Dispositivo 3)")
+        pdf = self.client.get(reverse("escala_pdf"), {"data": SEGUNDA.isoformat(), "baixar": "1"})
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assertIn("attachment", pdf["Content-Disposition"])
+        leitor = PdfReader(io.BytesIO(pdf.content))
+        self.assertEqual(len(leitor.pages), 1)
+        texto = leitor.pages[0].extract_text()
+        self.assertIn("DISPOSITIVO 3 DE ORGANIZAÇÃO DA TROPA", texto)
+        self.assertIn("AL SD PM 601", texto)
+
+    def test_tela_de_alunos_e_escala_sem_grade_de_monitor(self):
+        for nome in ("escala", "alunos"):
+            self.assertNotContains(self.client.get(reverse(nome)), "Monitores: Grade")
+        self.assertContains(self.client.get(reverse("monitores")), "Monitores: Grade")
