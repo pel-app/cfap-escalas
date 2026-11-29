@@ -1,0 +1,48 @@
+# Contexto do projeto — Escalas CFAP
+
+Projeto para o CFAP (Centro de Formação e Aperfeiçoamento de Praças "Cel Moreira", PMPA), pedido pelo
+Chefe do Corpo de Alunos. Fale sempre em **português do Brasil**, de forma simples: quem pede as mudanças
+não é programador.
+
+## As duas partes
+
+1. **Página online em uso** — `pagina-online/escala.html`, publicada no claude.ai em
+   **https://claude.ai/artifact/JZ6KMvtqdTWiJYoiSDTu1y** (nome "Escalas CFAP").
+   É a parte usada no dia a dia. Leia `pagina-online/LEIAME.md` antes de mexer.
+2. **Sistema completo em Python/Django** — o resto do repositório (monitores, grades A/B, cautela de
+   material, perfis de acesso, relatórios). Ainda não está instalado em servidor. Testes: `python manage.py test`.
+
+## Regras da escala (combinadas com o usuário — não mude sem ele pedir)
+
+- Documento: "ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", no layout dos PDFs oficiais assinados
+  (moldura, brasão do Estado à esquerda e da PMPA à direita, cores medidas nos originais, uma página).
+- Modelos: **dia útil = Parque da Cidade (Dispositivo 3)**, **sábado** (balizadores 06H00/14H00),
+  **domingo/feriado** (só Auxiliar e Aluno de Dia, com "CIA CFP").
+- **Rodízio em ordem numérica**: 601, 602, 603… (Aluno de Dia dentro de cada companhia: 2ª CIA = 6º–10º pel, etc.).
+  O número do aluno indica o pelotão (1018 = 10º pelotão).
+- **O sobreaviso de hoje é o titular de amanhã.**
+- **Aluno de Dia e Auxiliar ao Oficial de Dia não repetem** até todos do grupo cumprirem; a escolha
+  **manual** pode repetir (fica marcada "escolha manual").
+- **Uma função por dia** por aluno.
+- **Alterações** (DM, fora do CFAP, licença, férias, missão…) bloqueiam o aluno **do início ao último dia,
+  inclusive**; ele volta no dia seguinte ao término. O motivo aparece na tela.
+- Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
+- Tudo do documento pode ser mudado à mão antes de baixar; sem mudanças, "Gerar e baixar PDF" sai direto.
+- Grade A/B é **só dos monitores**, nunca dos alunos.
+
+## Como publicar uma mudança na página online
+
+- Só quem tem **permissão de edição** na página consegue publicar (o dono compartilha pelo menu Compartilhar).
+- A página guarda os dados no armazenamento do claude.ai (coleções `cfap` e `escalas`). **Não apague nem
+  altere esses dados** sem pedido explícito; não use dados fictícios no lugar dos reais.
+- A versão no ar pode ter um bloco `<script type="application/json" id="dados-publicos">` mais novo que o
+  arquivo do repositório (é a "versão pública" para quem abre o link sem login). **Antes de publicar, leia a
+  versão no ar e preserve esse bloco**, ou peça ao usuário para clicar em "Atualizar link público" depois.
+- `CABECA` e `MARCACAO` no início do script precisam continuar iguais ao topo do arquivo.
+- Depois de publicar, atualize `pagina-online/escala.html` no repositório com a mesma versão.
+
+## Pendências conhecidas
+
+- Os dados salvos na página hoje são **1.000 alunos fictícios de teste** ("(TESTE)"); falta subir a lista real.
+- O link público ("Atualizar link público") ainda não foi feito com dados reais.
+- Sistema Python ainda sem servidor (PostgreSQL, HTTPS, backup — ver README).
