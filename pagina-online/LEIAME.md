@@ -29,3 +29,10 @@
 ## Como publicar a mudança
 
 A página publicada fica no claude.ai. Peça ao Claude (numa sessão com este repositório) para publicar `pagina-online/escala.html` no mesmo link da página. Os dados (alunos, alterações, escalas e brasões) ficam guardados na página e não se perdem ao publicar uma versão nova.
+
+## Baixar PDF e link público
+
+- **Baixar PDF:** primeiro tenta o recurso de salvar do claude.ai. Se ele não existir na tela de quem abriu (app do Android, link aberto fora do claude.ai) ou recusar, a página baixa direto pelo navegador e mostra o quadro **“PDF pronto”**, com “Abrir / baixar o PDF”, “Compartilhar” e a imagem da escala (toque longo para salvar). O gerador de PDF (jsPDF) tem dois sites reserva caso o principal esteja bloqueado.
+- **Link público:** quem abre o link **sem login** no claude.ai não acessa os dados salvos. Para essas pessoas a página mostra a **versão pública**, que fica guardada dentro da própria página (bloco `dados-publicos`). Ela é atualizada quando alguém com permissão de edição clica em **“Marcar como publicada”** ou **“Atualizar link público”**.
+- **Atenção ao publicar uma versão nova do código:** a versão no ar pode ter um bloco `dados-publicos` mais recente que este arquivo. Antes de publicar, leia a versão no ar e mantenha o bloco dela, ou clique em “Atualizar link público” logo depois de publicar.
+- `CABECA` e `MARCACAO`, no início do script, precisam ficar iguais ao topo do arquivo e ao conteúdo da página: a página usa os dois para se regravar.

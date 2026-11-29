@@ -9,7 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<style>
+<style id="estilo">
 /* Layout: faixa institucional verde-oliva, abas, painéis de até 1180px; números em mono tabular */
 :root{
   --bg:#eceee7;--surface:#fafbf7;--surface2:#f1f3ec;--fg:#1a2018;--muted:#5a6455;--line:#d3d8cb;
@@ -116,31 +116,22 @@ main.wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:18px}
 footer.wrap{padding-block:0 32px;color:var(--muted);font-size:.8rem}
 code{font-family:var(--font-m);font-size:.85em}
 </style>
-
-<header class="top">
-  <div class="wrap">
-    <svg class="crest" viewBox="0 0 40 46" aria-hidden="true"><path d="M20 2 37 8v14c0 11-7.5 18.5-17 22C10.5 40.5 3 33 3 22V8z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 11l2.6 5.4 5.9.8-4.3 4.1 1 5.8L20 24.3l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/><path d="M11 32h18" stroke="currentColor" stroke-width="2.4"/></svg>
-    <div class="brand"><b>CFAP</b><span>Escala de Expediente e Serviço Interno</span></div>
-    <div class="spacer"></div>
-    <div class="estado" id="estado">Conectando…</div>
-  </div>
-</header>
-<nav class="tabs" aria-label="Seções">
-  <div class="wrap">
-    <a href="#escala" data-view="escala">Escala</a>
-    <a href="#alunos" data-view="alunos">Alunos</a>
-    <a href="#alteracoes" data-view="alteracoes">Alterações (DM, fora do CFAP…)</a>
-    <a href="#ajustes" data-view="ajustes">Ajustes</a>
-  </div>
-</nav>
-<main class="wrap" id="main">
-  <section class="panel"><h2>Carregando os dados do CFAP…</h2><p class="hint">A lista de alunos e as escalas aparecem aqui em instantes. Depois, use <b>Alunos</b> para subir a lista e <b>Escala</b> para gerar o documento em PDF.</p></section>
-</main>
-<footer class="wrap">Os dados ficam salvos nesta página e são os mesmos para todos que a abrem. O sistema completo (monitores, cautela de material, perfis de acesso) está no programa em Python.</footer>
-
-<script>
+<div id="raiz"></div>
+<script type="application/json" id="dados-publicos">null</script>
+<script id="codigo">
 (function(){
 "use strict";
+
+/* ===================== estrutura da página e versão pública =====================
+   A página guarda dentro de si uma "versão pública" da escala (bloco dados-publicos),
+   para quem abre o link sem login no claude.ai também ver a escala e baixar o PDF.
+   CABECA e MARCACAO precisam ser iguais ao topo do arquivo: a página usa os dois para
+   se regravar quando alguém clica em "Atualizar link público". */
+const CABECA = "<title>Escalas CFAP<\/title>\n<meta name=\"claude:viewport-fit-sides\" content=\"cover\">\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap\">\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js\"><\/script>\n";
+const MARCACAO = "<header class=\"top\">\n  <div class=\"wrap\">\n    <svg class=\"crest\" viewBox=\"0 0 40 46\" aria-hidden=\"true\"><path d=\"M20 2 37 8v14c0 11-7.5 18.5-17 22C10.5 40.5 3 33 3 22V8z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M20 11l2.6 5.4 5.9.8-4.3 4.1 1 5.8L20 24.3l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z\" fill=\"currentColor\"/><path d=\"M11 32h18\" stroke=\"currentColor\" stroke-width=\"2.4\"/><\/svg>\n    <div class=\"brand\"><b>CFAP<\/b><span>Escala de Expediente e Serviço Interno<\/span><\/div>\n    <div class=\"spacer\"><\/div>\n    <div class=\"estado\" id=\"estado\">Conectando…<\/div>\n  <\/div>\n<\/header>\n<nav class=\"tabs\" aria-label=\"Seções\">\n  <div class=\"wrap\">\n    <a href=\"#escala\" data-view=\"escala\">Escala<\/a>\n    <a href=\"#alunos\" data-view=\"alunos\">Alunos<\/a>\n    <a href=\"#alteracoes\" data-view=\"alteracoes\">Alterações (DM, fora do CFAP…)<\/a>\n    <a href=\"#ajustes\" data-view=\"ajustes\">Ajustes<\/a>\n  <\/div>\n<\/nav>\n<main class=\"wrap\" id=\"main\">\n  <section class=\"panel\"><h2>Carregando os dados do CFAP…<\/h2><p class=\"hint\">A lista de alunos e as escalas aparecem aqui em instantes. Depois, use <b>Alunos<\/b> para subir a lista e <b>Escala<\/b> para gerar o documento em PDF.<\/p><\/section>\n<\/main>\n<footer class=\"wrap\">Os dados ficam salvos nesta página e são os mesmos para todos que a abrem. O sistema completo (monitores, cautela de material, perfis de acesso) está no programa em Python.<\/footer>";
+document.getElementById("raiz").innerHTML = MARCACAO;
+let PUBLICO = null;
+try { const el = document.getElementById("dados-publicos"); PUBLICO = el && el.textContent.trim() ? JSON.parse(el.textContent) : null; } catch(_){ PUBLICO = null; }
 
 /* ===================== constantes do CFAP ===================== */
 const DIAS = ["DOMINGO","SEGUNDA-FEIRA","TERÇA-FEIRA","QUARTA-FEIRA","QUINTA-FEIRA","SEXTA-FEIRA","SÁBADO"];
@@ -514,6 +505,41 @@ ADJUNTO AO OF. DE DIA: ${e.adjunto||"________________"}`,{cs:5, fill:CINZA, size
   doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: cfg.escalante || "CFAP"});
   return doc.output("blob");
 }
+/* ===================== versão pública (link sem login) ===================== */
+function montarPaginaCompleta(dados){
+  const json = JSON.stringify(dados).replace(/</g, "\\u003c");
+  const fonte = CABECA + '<style id="estilo">' + document.getElementById("estilo").textContent + '</style>\n<div id="raiz"></div>\n'
+    + '<script type="application/json" id="dados-publicos">' + json + '</scr' + 'ipt>\n'
+    + '<script id="codigo">' + document.getElementById("codigo").textContent + '</scr' + 'ipt>\n';
+  const reset = (document.head.querySelector("style") || {}).textContent || "";
+  return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'
+    + reset + '</style></head><body>' + fonte + '</body></html>';
+}
+function dadosPublicos(){
+  const ini = addDias(hoje(), -7), fim = addDias(hoje(), 30), escalas = {}, usados = new Set();
+  Object.keys(S.escalas).filter(d=>d>=ini && d<=fim).forEach(d=>{ escalas[d] = copia(S.escalas[d]); servicosDe(d).forEach(v=>{ if (v.n) usados.add(v.n); }); });
+  const nomes = S.alunos.filter(a=>usados.has(a.n)).map(a=>[a.n, a.g]);
+  return {versao:1, atualizado:new Date().toISOString(), escalas, nomes, cfg:copia(S.cfg), bras:copia(S.bras)};
+}
+async function atualizarPublico(automatico){
+  const art = window.claude && window.claude.use ? await window.claude.use("artifact") : null;
+  if (!art){ if (!automatico){ flash("Não foi possível atualizar o link público nesta tela. Abra a página no claude.ai, logado com permissão de edição.", "warn"); render(); } return false; }
+  try {
+    const dados = dadosPublicos();
+    if (!Object.keys(dados.escalas).length){ if (!automatico){ flash("Ainda não há escalas para publicar no link.", "warn"); render(); } return false; }
+    try { sessionStorage.setItem("cfap-publico-ok", String(Object.keys(dados.escalas).length)); } catch(_){}
+    await art.publish(montarPaginaCompleta(dados));   // a página recarrega com a versão pública nova
+    return true;
+  } catch(err){
+    try { sessionStorage.removeItem("cfap-publico-ok"); } catch(_){}
+    const c = err && err.code;
+    if (c === "conflict"){ flash("A página foi atualizada por outra pessoa agora há pouco. Ela vai recarregar; depois clique de novo em “Atualizar link público”.", "warn"); }
+    else if (c === "not_writer" || c === "not_granted"){ flash("Seu acesso não permite atualizar o link público. Peça a quem compartilhou a permissão de edição.", "warn"); }
+    else { flash(`Não foi possível atualizar o link público (${c || (err && err.message) || "erro"}). Tente de novo em instantes.`, "crit"); }
+    render(); return false;
+  }
+}
+
 /* ===================== download do PDF =====================
    Funciona para qualquer pessoa com o link, em computador, Android e iPhone:
    1) recurso de salvar arquivo do claude.ai (pede confirmação ao usuário);
@@ -689,7 +715,7 @@ function render(){
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
-  $("#estado").textContent = db ? (podeEscrever ? `${S.ativos.length} alunos · dados compartilhados` : `${S.ativos.length} alunos · somente consulta`) : "Modo local (sem salvar)";
+  $("#estado").textContent = ui.publico ? "Versão pública · somente consulta" : db ? (podeEscrever ? `${S.ativos.length} alunos · dados compartilhados` : `${S.ativos.length} alunos · somente consulta`) : "Modo local (sem salvar)";
 }
 function vazioAlunos(){
   return `<section class="panel"><h2>Primeiro, suba a lista de alunos</h2>
@@ -726,6 +752,7 @@ function vEscala(){
       ${podeEscrever ? `<select id="r-mod" class="dn-date" aria-label="Modelo">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===e.modelo?" selected":""}>${esc(m.nome)}</option>`).join("")}</select>
       <button class="btn ghost" data-act="refazer" data-confirm>Refazer</button>` : ""}
     </div>
+    ${podeEscrever && !ui.publico ? `<div class="toolbar"><button class="btn ghost sm" data-act="publico">Atualizar link público</button><span class="hint">${PUBLICO && PUBLICO.atualizado ? `Quem abre o link sem login vê a versão de ${esc(new Date(PUBLICO.atualizado).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))}${PUBLICO.escalas && PUBLICO.escalas[d] && JSON.stringify(PUBLICO.escalas[d].vagas)===JSON.stringify(e.vagas) ? "" : " — <b>esta escala ainda não está no link público</b>"}.` : "<b>O link público ainda não tem nenhuma escala.</b> Quem abre sem login no claude.ai não vê nada até você atualizar."}</span></div>` : ""}
     <p class="hint">Modelo: <b>${esc(M.nome)}</b>. O PDF sai em uma página, no layout oficial, pronto para enviar no grupo ou assinar no gov.br.${bloq.length ? ` <b style="color:var(--crit)">Atenção: ${bloq.length} aluno(s) indisponível(is) — resolva abaixo antes de enviar.</b>` : ""}</p>
   </section>`;
   h += painelPDF(d);
@@ -1066,7 +1093,9 @@ document.addEventListener("click", async ev=>{
     else if (act==="manut-add"){ const e = S.escalas[ui.data]; (e.manut = e.manut||[]).push({local:"NOVO LOCAL", p:null}); ui.editDoc = true; await salvarEscala(e); }
     else if (act==="manut-rm"){ const e = S.escalas[ui.data]; e.manut.splice(+b.dataset.i,1); ui.editDoc = true; await salvarEscala(e); }
     else if (act==="publicar"){ const e = S.escalas[ui.data]; const bl = problemas(e).filter(p=>p.nivel!=="vaga" ? true : p.v.t==="tit");
-      if (bl.length){ flash(`Resolva ${bl.length} pendência(s) antes de publicar.`, "crit"); } else { e.situacao = "publicada"; await salvarEscala(e); flash("Escala marcada como publicada."); } }
+      if (bl.length){ flash(`Resolva ${bl.length} pendência(s) antes de publicar.`, "crit"); }
+      else { e.situacao = "publicada"; await salvarEscala(e); flash("Escala marcada como publicada. Atualizando o link público…"); render(); await atualizarPublico(true); return; } }
+    else if (act==="publico"){ flash("Atualizando o link público… a página vai recarregar."); render(); await atualizarPublico(false); return; }
     else if (act==="subst"){ await substituir(b.dataset); return; }
     else if (act==="colar"){ const t = ($("#colar")||{}).value||""; const l = extrairAlunos(t);
       if (l.length) ui.previa = {origem:"lista colada", lista:l}; else flash("Nenhum aluno encontrado no texto. Use linhas como “AL SD PM 1018 YONE” ou “1018 YONE”.", "warn"); }
@@ -1149,16 +1178,39 @@ function editando(){ const a = document.activeElement; return a && main.contains
 function renderSeguro(){ if (ui.previa || ui.altPrevia) return; if (editando()) { ui.pendente = true; return; } render(); }
 document.addEventListener("focusout", ()=>{ setTimeout(()=>{ if (ui.pendente && !editando()){ ui.pendente = false; render(); } }, 250); });
 
+// Quem abre sem acesso aos dados (link sem login, fora da organização): mostra a versão pública
+function entrarModoPublico(){
+  S.pronto.alunos = S.pronto.escalas = true;
+  podeEscrever = false;
+  if (PUBLICO && PUBLICO.escalas && Object.keys(PUBLICO.escalas).length){
+    ui.publico = true;
+    S.escalas = copia(PUBLICO.escalas);
+    S.alunos = (PUBLICO.nomes || []).map(([n,g])=>({n, g, a:1}));
+    S.cfg = Object.assign({}, CONFIG_PADRAO, PUBLICO.cfg || {});
+    S.bras = copia(PUBLICO.bras || {});
+    reindex();
+    const datas = Object.keys(S.escalas).sort();
+    if (!S.escalas[ui.data]) ui.data = datas.find(x=>x>=hoje()) || datas[datas.length-1];
+    document.querySelectorAll('.tabs a').forEach(a=>{ if (a.dataset.view!=="escala") a.hidden = true; });
+    if (ui.view !== "escala"){ location.hash = "escala"; }
+    flash(`Versão pública da escala (somente consulta), atualizada em ${new Date(PUBLICO.atualizado).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}. Escolha o dia e toque em “Baixar PDF”.`, "info");
+  } else {
+    flash("A escala ainda não foi publicada para este link. Peça a quem administra a escala para clicar em “Atualizar link público”, ou entre no claude.ai com acesso à página.", "warn");
+  }
+  render();
+}
+
 /* ===================== início ===================== */
 reindex();
+try { const n = sessionStorage.getItem("cfap-publico-ok"); if (n){ sessionStorage.removeItem("cfap-publico-ok"); flash(`Link público atualizado com ${n} escala(s). Quem abrir o link, mesmo sem login, já vê e baixa o PDF.`); } } catch(_){}
 setView();
 (async ()=>{
   const cl = window.claude;
-  if (!cl || !cl.use){ S.pronto.alunos = S.pronto.escalas = true; render(); return; }
+  if (!cl || !cl.use){ if (PUBLICO && PUBLICO.escalas && Object.keys(PUBLICO.escalas).length){ entrarModoPublico(); return; } S.pronto.alunos = S.pronto.escalas = true; render(); return; }
   const [d, dl, u] = await Promise.all([cl.use("db"), cl.use("downloads"), cl.use("user")]);
   db = d; downloads = dl;
   if (u){ const pw = await u.can("data.write"); if (pw === false) podeEscrever = false; }
-  if (!db){ S.pronto.alunos = S.pronto.escalas = true; flash("Não foi possível acessar os dados salvos. Entre no claude.ai para usar a página.", "warn"); render(); return; }
+  if (!db){ entrarModoPublico(); return; }
   const timer = setTimeout(()=>{ if (!S.pronto.alunos){ flash("Os dados ainda não responderam. Confira a conexão; a página atualiza sozinha quando chegarem.", "warn"); S.pronto.alunos = S.pronto.escalas = true; render(); } }, 10000);
   db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
   db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
