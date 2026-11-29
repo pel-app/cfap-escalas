@@ -177,3 +177,86 @@ class GradesMonitoresTest(TestCase):
         self.assertNotIn(e.pk, {m.pk for m in monitores_de_servico(ref + timedelta(days=5))})  # sábado
         Permuta.objects.create(data=ref, sai=a, entra=b)
         self.assertEqual({m.pk for m in monitores_de_servico(ref)}, {b.pk, e.pk})
+
+
+class DocumentosEManualTest(TestCase):
+    def setUp(self):
+        call_command("configurar_inicial", stdout=open("/dev/null", "w"))
+        u = User.objects.create_user("adm", password="x-segura-123")
+        u.groups.add(Group.objects.get(name="Administrador"))
+        self.client.force_login(u)
+
+    def test_extrai_alunos_no_formato_da_escala(self):
+        from core.importacao import extrair_alunos
+        texto = ("AL SD PM 602 MANON AL SD PM 606 ELYSSON\n"
+                 "ALUNO DE DIA DA 2ª CIA 6° AO 10° PEL AL SD PM 1018 YONE AL SD PM 619 H. BORGES\n"
+                 "AUXILIAR AO OFICIAL DE DIA: AL SD PM 2030 CARLOS DANIEL / SOBREAVISO: AL SD PM 1340 PATRICK DE MORAIS\n")
+        achados = {r["numero"]: r["nome"] for r in extrair_alunos(texto)}
+        self.assertEqual(achados, {602: "MANON", 606: "ELYSSON", 1018: "YONE", 619: "H. BORGES",
+                                   2030: "CARLOS DANIEL", 1340: "PATRICK DE MORAIS"})
+
+    def test_lista_simples_colada(self):
+        from core.importacao import extrair_alunos
+        achados = {r["numero"]: r["nome"] for r in extrair_alunos("1018 - Yone\n602 MANON\n")}
+        self.assertEqual(achados, {1018: "YONE", 602: "MANON"})
+
+    def test_documento_word_com_previa_e_confirmacao(self):
+        import io
+        import zipfile
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from alunos.models import Aluno
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>AL SD PM 1018 YONE</w:t></w:r></w:p>"
+                                            "<w:p><w:r><w:t>AL SD PM 602 MANON</w:t></w:r></w:p></w:body></w:document>")
+        r = self.client.post(reverse("importar"), {"tipo": "documento", "turma": "CFP",
+                                                   "arquivo": SimpleUploadedFile("relacao.docx", buf.getvalue())})
+        self.assertContains(r, "Conferir alunos encontrados")
+        self.assertEqual(Aluno.objects.count(), 0)  # nada salvo antes de confirmar
+        self.client.post(reverse("importar"), {"tipo": "confirmar", "sel": ["1018"], "nome_1018": "YONE SILVA"})
+        self.assertEqual(list(Aluno.objects.values_list("numero", "nome_guerra")), [(1018, "YONE SILVA")])
+        self.assertEqual(Aluno.objects.get().pelotao.numero, 10)
+
+    def test_cadastro_e_edicao_manual(self):
+        from alunos.models import Aluno
+        self.client.post(reverse("aluno_cadastrar"), {"numero": "1519", "nome_guerra": "lino"})
+        a = Aluno.objects.get(numero=1519)
+        self.assertEqual((a.nome_guerra, a.pelotao.numero, a.companhia.nome), ("LINO", 15, "3ª CIA"))
+        self.client.post(reverse("aluno_cadastrar"), {"numero": "1519", "nome_guerra": "outro"})
+        self.assertEqual(Aluno.objects.count(), 1)  # não duplica
+        self.client.post(reverse("aluno_editar", args=[a.pk]), {"numero": "1519", "nome_guerra": "R. LINO", "pelotao": "15"})
+        a.refresh_from_db()
+        self.assertEqual(a.nome_guerra, "R. LINO")
+        self.assertFalse(a.ativo)  # caixa "ativo" desmarcada = desligado
+
+    def test_monitor_nao_cadastra_aluno(self):
+        from alunos.models import Aluno
+        m = User.objects.create_user("mon", password="x-segura-123")
+        m.groups.add(Group.objects.get(name="Monitor"))
+        self.client.force_login(m)
+        self.client.post(reverse("aluno_cadastrar"), {"numero": "1519", "nome_guerra": "lino"})
+        self.assertFalse(Aluno.objects.exists())
+
+    def test_escala_em_excel_modelo_dispositivo_3(self):
+        import io
+        from datetime import date
+
+        from openpyxl import load_workbook
+
+        from alunos.models import Aluno, Pelotao
+        from escalas import regras
+        from escalas.models import ModeloEscala
+        for pel in Pelotao.objects.all():
+            for i in range(1, 5):
+                Aluno.objects.create(numero=pel.numero * 100 + i, nome_guerra=f"N{pel.numero}{i}", pelotao=pel)
+        dia = date(2026, 3, 9)
+        regras.gerar_dia(dia, modelo=ModeloEscala.objects.get(nome__contains="Dispositivo 3"))
+        r = self.client.get(reverse("escala_xlsx"), {"data": dia.isoformat()})
+        self.assertEqual(r.status_code, 200)
+        wb = load_workbook(io.BytesIO(r.content))
+        textos = " ".join(str(c.value) for row in wb.active.iter_rows() for c in row if c.value)
+        self.assertIn("DISPOSITIVO 3 DE ORGANIZAÇÃO DA TROPA", textos)
+        self.assertIn("ALUNO DE DIA DA 2ª CIA", textos)
+        self.assertIn("MANUTENÇÃO DO CFAP", textos)

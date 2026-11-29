@@ -1,5 +1,7 @@
 """Endereços (URLs) do sistema."""
 
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
@@ -35,6 +37,7 @@ urlpatterns = [
     # Escala de alunos
     path("escala/", escalas.tela, name="escala"),
     path("escala/documento/", escalas.documento, name="escala_documento"),
+    path("escala/excel/", escalas.documento_xlsx, name="escala_xlsx"),
     path("escala/gerar/", escalas.gerar, name="escala_gerar"),
     path("escala/gerar-semana/", escalas.gerar_semana, name="escala_gerar_semana"),
     path("escala/apagar/", escalas.apagar, name="escala_apagar"),
@@ -58,6 +61,8 @@ urlpatterns = [
     path("alunos/", alunos.tela, name="alunos"),
     path("alunos/<int:aluno_id>/", alunos.ficha, name="aluno_ficha"),
     path("minha-ficha/", alunos.minha_ficha, name="minha_ficha"),
+    path("alunos/cadastrar/", alunos.cadastrar, name="aluno_cadastrar"),
+    path("alunos/<int:aluno_id>/editar/", alunos.editar, name="aluno_editar"),
     path("alunos/impedimento/", alunos.registrar_impedimento, name="impedimento_registrar"),
     path("alunos/impedimento/<int:impedimento_id>/encerrar/", alunos.encerrar_impedimento, name="impedimento_encerrar"),
 
@@ -69,3 +74,6 @@ urlpatterns = [
     # Administração (cadastros)
     path("admin/", admin.site.urls),
 ]
+
+if settings.DEBUG:  # em produção, o servidor web entrega os arquivos enviados
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

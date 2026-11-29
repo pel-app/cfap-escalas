@@ -108,4 +108,11 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# --- Arquivos enviados (brasões) --------------------------------------------
+MEDIA_URL = "arquivos/"
+MEDIA_ROOT = BASE_DIR / "arquivos"
+# Limite de envio (documentos com a relação de alunos)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

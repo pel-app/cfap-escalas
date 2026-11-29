@@ -73,7 +73,17 @@ TEXTOS = [
 # nome, dias, feriado, manutenção, linhas da turma, funções (nome → (horário, local)), textos
 MODELOS = [
     ("Dia útil", "0,1,2,3,4", False, True,
-     f"{TURMA} | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00\n{TURMA} | 6º AO 30º PELOTÕES | APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00.",
+     f"{TURMA} | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00 (CFAP)\n{TURMA} | 6º AO 30º PELOTÕES | APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00.",
+     {"Auxiliar ao Oficial de Dia": ("", ""), "Balizador": ("06H00/19H00", "ESTACIONAMENTO DO PARQUE DA CIDADE"),
+      "Aluno de Dia": ("", ""), "Hasteamento / Arriamento do Pavilhão Nacional": ("", ""),
+      "Auxiliar na Dobra do Pavilhão Nacional": ("", ""), "Mestre de Cerimônia / Cerimonialista": ("", "")},
+     ["OBS¹", "OBS²", "PRINCIPAIS ATRIBUIÇÕES DO PELOTÃO RESPONSÁVEL PELO MATERIAL DO PALANQUE",
+      "PRINCIPAIS ATRIBUIÇÕES ALUNO DE DIA À CIA", "ATRIBUIÇÃO DO AUXILIAR AO OFICIAL DE DIA",
+      "PRINCIPAIS ATRIBUIÇÕES DO CHEFE DE TURMA"]),
+    ("Dia útil · Parque da Cidade (Dispositivo 3)", "", False, True,
+     f"{TURMA} | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00 (PARQUE DA CIDADE)\n"
+     f"{TURMA} | 6º AO 30º PELOTÕES | APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00.\n"
+     f"{TURMA} | DISPOSITIVO 3 DE ORGANIZAÇÃO DA TROPA | (PARQUE DA CIDADE)",
      {"Auxiliar ao Oficial de Dia": ("", ""), "Balizador": ("06H00/19H00", "ESTACIONAMENTO DO PARQUE DA CIDADE"),
       "Aluno de Dia": ("", ""), "Hasteamento / Arriamento do Pavilhão Nacional": ("", ""),
       "Auxiliar na Dobra do Pavilhão Nacional": ("", ""), "Mestre de Cerimônia / Cerimonialista": ("", "")},

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Conferir importação · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Conferir alunos encontrados</h1></div>
+<p class="hint">Origem: {{ origem }}. Foram encontrados <b>{{ previa|length }}</b> alunos: <b>{{ novos }}</b> novos e <b>{{ alterados }}</b> com nome diferente do cadastro. Corrija o que precisar, desmarque o que não deve entrar e confirme.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="tipo" value="confirmar">
+<section class="panel">
+  <div class="toolbar"><button class="btn" type="submit">Salvar alunos marcados</button><a class="btn ghost" href="{% url 'importar' %}">Cancelar</a></div>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th><input type="checkbox" id="todos" checked aria-label="Marcar todos" onclick="document.querySelectorAll('input[name=sel]').forEach(c=>c.checked=this.checked)"></th><th>Nº</th><th>Nome de guerra</th><th>Pelotão</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for p in previa %}<tr>
+      <td><input type="checkbox" name="sel" value="{{ p.numero }}" {% if p.situacao != "igual" %}checked{% endif %} aria-label="Importar {{ p.numero }}"></td>
+      <td class="num">{{ p.numero }}</td>
+      <td><input class="vaga-num" style="width:220px;font-family:inherit" name="nome_{{ p.numero }}" value="{{ p.nome }}" aria-label="Nome do aluno {{ p.numero }}"></td>
+      <td class="num">{{ p.pelotao }}°</td>
+      <td>{% if p.situacao == "novo" %}<span class="pill ok">Novo</span>{% elif p.situacao == "alterado" %}<span class="pill warn">Cadastrado como {{ p.atual }}</span>{% else %}<span class="pill mute">Já cadastrado</span>{% endif %}</td>
+    </tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+</form>
+{% endblock %}

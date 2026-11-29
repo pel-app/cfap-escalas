@@ -218,3 +218,5 @@ code{font-family:var(--font-m);font-size:.85em}
 
 .barra-ciclo{height:8px;border-radius:4px;background:var(--surface2);border:1px solid var(--line);overflow:hidden}
 .barra-ciclo span{display:block;height:100%;background:var(--accent)}
+.field textarea{padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:inherit;width:100%;resize:vertical}
+details.panel>summary{cursor:pointer;list-style:none}details.panel>summary::-webkit-details-marker{display:none}details.panel>summary h2::before{content:"▸ ";color:var(--muted)}details.panel[open]>summary h2::before{content:"▾ "}

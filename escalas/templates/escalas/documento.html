@@ -38,12 +38,12 @@
 </style>
 </head>
 <body>
-<div class="barra"><button type="button" onclick="window.print()">Imprimir / Salvar em PDF</button><a href="{% url 'escala' %}?data={{ data|date:'Y-m-d' }}">Voltar para a escala</a></div>
+<div class="barra"><button type="button" onclick="window.print()">Imprimir / Salvar em PDF</button><a href="{% url 'escala_xlsx' %}?data={{ data|date:'Y-m-d' }}">Baixar em Excel</a><a href="{% url 'escala' %}?data={{ data|date:'Y-m-d' }}">Voltar para a escala</a></div>
 {% if escala.situacao != "publicada" %}<div class="aviso">RASCUNHO: esta escala ainda não foi publicada no sistema.</div>{% endif %}
 <div class="folha">
 <table>
   <colgroup><col style="width:22%"><col style="width:13%"><col style="width:24.5%"><col style="width:24.5%"><col style="width:16%"></colgroup>
-  <tr class="cab"><td class="brasao"></td><td colspan="3">{% for l in cabecalho %}{{ l }}<br>{% endfor %}<span class="ult">{{ cabecalho_final }}</span></td><td class="brasao"></td></tr>
+  <tr class="cab"><td class="brasao">{% if brasao_esq %}<img src="{{ brasao_esq }}" alt="" style="max-height:20mm;max-width:100%">{% endif %}</td><td colspan="3">{% for l in cabecalho %}{{ l }}<br>{% endfor %}<span class="ult">{{ cabecalho_final }}</span></td><td class="brasao" style="text-align:right">{% if brasao_dir %}<img src="{{ brasao_dir }}" alt="" style="max-height:20mm;max-width:100%">{% endif %}</td></tr>
   <tr><td colspan="5" class="titulo">{{ cfg.titulo_documento }}</td></tr>
   <tr><td colspan="5" class="info">DATA: {{ data|date:"d/m/Y" }} ({{ dia_nome }})<br>
     OFICIAL DE DIA: {{ escala.oficial_dia|default:"________________" }}<br>

@@ -32,6 +32,19 @@
   {% else %}<p class="muted" style="margin:0">Nenhum impedimento registrado a partir desta data.</p>{% endif %}
 </section>
 
+{% if pode.cadastros %}
+<section class="panel"><div class="ph"><h2>Cadastrar aluno</h2><a href="{% url 'importar' %}">Subir vários por documento ou planilha</a></div>
+  <form class="form" method="post" action="{% url 'aluno_cadastrar' %}">{% csrf_token %}
+    <div class="field"><label for="na-num">Número</label><input id="na-num" name="numero" inputmode="numeric" required placeholder="1018" autocomplete="off"></div>
+    <div class="field"><label for="na-nome">Nome de guerra</label><input id="na-nome" name="nome_guerra" required autocomplete="off"></div>
+    <div class="field"><label for="na-comp">Nome completo</label><input id="na-comp" name="nome_completo" autocomplete="off"></div>
+    <div class="field"><label for="na-pel">Pelotão</label><input id="na-pel" name="pelotao" inputmode="numeric" placeholder="automático pelo número" autocomplete="off"></div>
+    <button class="btn" type="submit">Cadastrar</button>
+  </form>
+  <p class="hint">O pelotão é calculado pelo número (1018 → 10º pelotão). Preencha só se for diferente.</p>
+</section>
+{% endif %}
+
 <section class="panel"><div class="ph"><h2>Efetivo de alunos</h2><span class="muted">{{ efetivo|length }} alunos · situação em {{ data|date:"d/m" }}{% if user.is_staff %} · <a href="{% url 'admin:alunos_aluno_changelist' %}">Cadastrar ou editar alunos</a>{% endif %}</span></div>
   <div class="tblwrap"><table class="tbl">
     <thead><tr><th>Nº</th><th>Nome</th><th>Pelotão</th><th>Situação</th><th class="r">Serviços {{ janela }} dias</th><th>Último serviço</th><th>Próximo serviço</th><th class="r">Material</th></tr></thead>

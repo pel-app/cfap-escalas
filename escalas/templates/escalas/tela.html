@@ -23,7 +23,8 @@
 <div class="toolbar">
   <span class="pill {% if escala.situacao == 'publicada' %}ok{% else %}warn{% endif %}">{{ escala.get_situacao_display }}{% if escala.publicada_em %} em {{ escala.publicada_em|date:"d/m H:i" }}{% endif %}</span>
   <span class="muted">Modelo: <b>{{ escala.modelo }}</b></span>
-  <a class="btn" href="{% url 'escala_documento' %}?data={{ data_iso }}" target="_blank" rel="noopener">Ver documento</a>
+  <a class="btn" href="{% url 'escala_documento' %}?data={{ data_iso }}" target="_blank" rel="noopener">Ver documento / PDF</a>
+  <a class="btn ghost" href="{% url 'escala_xlsx' %}?data={{ data_iso }}">Baixar em Excel</a>
   {% if pode.escala_gerar %}
     {% if escala.situacao != 'publicada' %}<form method="post" action="{% url 'escala_publicar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Publicar</button></form>{% endif %}
     <form class="toolbar" method="post" action="{% url 'escala_gerar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">

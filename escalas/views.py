@@ -109,13 +109,37 @@ def documento(request):
         return voltar(data)
     cfg = Configuracao.atual()
     cab = [l.strip() for l in cfg.cabecalho.splitlines() if l.strip()]
+    from .exportar import brasao_data_uri
+
     return render(request, "escalas/documento.html", {
+        "brasao_esq": brasao_data_uri(cfg.brasao_esquerdo), "brasao_dir": brasao_data_uri(cfg.brasao_direito),
         "data": data, "dia_nome": NOMES_DIA[data.weekday()], "escala": escala, "secoes": secoes,
         "cabecalho": cab[:-1], "cabecalho_final": cab[-1] if cab else "", "cfg": cfg,
         "linhas_turma": escala.modelo.linhas(),
         "textos": escala.modelo.textos.all(),
         "auxiliar": secoes["cabecalho"][0] if secoes["cabecalho"] else None,
     })
+
+
+@login_required
+@exige_tela("escala")
+def documento_xlsx(request):
+    """Baixa a escala em Excel, no layout oficial."""
+    from django.http import HttpResponse
+
+    from .exportar import escala_xlsx
+
+    data = data_da_tela(request)
+    escala, secoes = montar_secoes(data)
+    if not escala:
+        messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
+        return voltar(data)
+    conteudo = escala_xlsx(data, escala, secoes, Configuracao.atual(), NOMES_DIA[data.weekday()])
+    nome = f"ESCALA DE SERVICO INTERNO CFP - {data:%d.%m.%y} ({NOMES_DIA[data.weekday()]}).xlsx"
+    resp = HttpResponse(conteudo, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = f'attachment; filename="{nome}"'
+    registrar(request.user, f"Escala de {data:%d/%m/%Y} baixada em Excel", "escala")
+    return resp
 
 
 @login_required

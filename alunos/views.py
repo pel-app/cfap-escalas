@@ -14,7 +14,7 @@ from core.utils import contexto_data, data_da_tela
 from escalas import regras
 from escalas.models import Servico
 
-from .models import Aluno, Impedimento
+from .models import Aluno, Impedimento, Pelotao
 
 
 class ImpedimentoForm(forms.ModelForm):
@@ -159,3 +159,63 @@ def ficha(request, aluno_id):
         "registros": RegistroAlteracao.objects.filter(texto__contains=str(aluno)).select_related("usuario")[:30],
         "aba": "minha" if e_so_aluno(request.user) else "alunos",
     })
+
+
+def _dados_do_form(request):
+    """Lê e valida os campos do formulário de aluno. Devolve (dados, erro)."""
+    from .models import pelotao_do_numero
+
+    try:
+        numero = int(request.POST.get("numero", "").strip())
+    except ValueError:
+        return None, "Informe o número do aluno (só algarismos)."
+    nome = request.POST.get("nome_guerra", "").strip().upper()
+    if not nome:
+        return None, "Informe o nome de guerra."
+    pel_txt = request.POST.get("pelotao", "").strip()
+    pel_num = int(pel_txt) if pel_txt.isdigit() else pelotao_do_numero(numero)
+    pelotao = Pelotao.objects.filter(numero=pel_num).first()
+    if pelotao is None:
+        return None, f"O {pel_num}º pelotão não está cadastrado. Cadastre-o em Cadastros › Pelotões ou informe outro."
+    return {"numero": numero, "nome_guerra": nome, "pelotao": pelotao,
+            "nome_completo": request.POST.get("nome_completo", "").strip().upper()}, ""
+
+
+@login_required
+@require_POST
+@exige("cadastros")
+def cadastrar(request):
+    dados, erro = _dados_do_form(request)
+    if erro:
+        messages.error(request, erro)
+        return redirect("alunos")
+    existente = Aluno.objects.filter(numero=dados["numero"]).first()
+    if existente:
+        messages.error(request, f"Já existe {existente} com esse número. Para mudar os dados, abra a ficha dele.")
+        return redirect("aluno_ficha", existente.pk)
+    aluno = Aluno.objects.create(**dados)
+    registrar(request.user, f"Cadastro: aluno {aluno} incluído ({aluno.pelotao})", "cadastro")
+    messages.success(request, f"{aluno} cadastrado no {aluno.pelotao}.")
+    return redirect("alunos")
+
+
+@login_required
+@require_POST
+@exige("cadastros")
+def editar(request, aluno_id):
+    aluno = get_object_or_404(Aluno, pk=aluno_id)
+    dados, erro = _dados_do_form(request)
+    if erro:
+        messages.error(request, erro)
+        return redirect("aluno_ficha", aluno.pk)
+    if Aluno.objects.filter(numero=dados["numero"]).exclude(pk=aluno.pk).exists():
+        messages.error(request, f"O número {dados['numero']} já pertence a outro aluno.")
+        return redirect("aluno_ficha", aluno.pk)
+    antes = str(aluno)
+    for k, v in dados.items():
+        setattr(aluno, k, v)
+    aluno.ativo = request.POST.get("ativo") == "on"
+    aluno.save()
+    registrar(request.user, f"Cadastro: aluno {antes} alterado para {aluno} ({aluno.pelotao}{'' if aluno.ativo else ', desligado'})", "cadastro")
+    messages.success(request, "Dados do aluno salvos." + ("" if aluno.ativo else " O aluno foi desligado e sai das próximas escalas geradas."))
+    return redirect("aluno_ficha", aluno.pk)

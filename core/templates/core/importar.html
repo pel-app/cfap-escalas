@@ -2,7 +2,7 @@
 {% block titulo %}Importar planilha · Escalas CFAP{% endblock %}
 {% block conteudo %}
 <div class="pagehead"><h1>Importar planilha</h1></div>
-<p class="hint">Cadastre ou atualize alunos e monitores de uma vez, a partir de uma planilha do Excel (.xlsx) ou .csv. A primeira linha precisa ter os nomes das colunas. Quem já está cadastrado (mesmo número ou matrícula) é atualizado, sem duplicar.</p>
+<p class="hint">Cadastre ou atualize alunos e monitores de uma vez, por documento, planilha do Excel (.xlsx) ou .csv. Para cadastrar um aluno só, use a tela <a href="{% url 'alunos' %}">Alunos</a>. A primeira linha precisa ter os nomes das colunas. Quem já está cadastrado (mesmo número ou matrícula) é atualizado, sem duplicar.</p>
 
 {% if resultado and resultado.erros %}
 <section class="panel"><h2>Linhas não importadas ({{ resultado.erros|length }})</h2>
@@ -10,8 +10,27 @@
 </section>
 {% endif %}
 
+<section class="panel"><h2>Alunos a partir de documento</h2>
+  <p class="hint" style="margin:0">Envie um PDF, um Word (.docx) ou um texto com a relação de alunos: boletim, relação da turma ou até uma escala já publicada. O sistema encontra os alunos no formato <b>AL SD PM 1018 YONE</b> (ou "1018 YONE", um por linha) e mostra uma prévia para você conferir e corrigir antes de salvar. O pelotão vem do número.</p>
+  <div class="cols2">
+    <form class="form" method="post" enctype="multipart/form-data" style="grid-template-columns:1fr">{% csrf_token %}
+      <input type="hidden" name="tipo" value="documento">
+      <div class="field"><label for="id-arq">Documento (PDF, Word ou .txt)</label><input type="file" id="id-arq" name="arquivo" accept=".pdf,.docx,.txt" required></div>
+      <div class="field"><label for="id-turma">Turma (para pelotões novos)</label><input id="id-turma" name="turma" value="CFP 2026/2027"></div>
+      <div><button class="btn" type="submit">Ler documento</button></div>
+    </form>
+    <form class="form" method="post" style="grid-template-columns:1fr">{% csrf_token %}
+      <input type="hidden" name="tipo" value="texto">
+      <div class="field"><label for="it-txt">Ou cole a lista aqui</label><textarea id="it-txt" name="texto" rows="6" placeholder="AL SD PM 602 MANON&#10;AL SD PM 603 FRANCISCO&#10;1018 YONE" required></textarea></div>
+      <input type="hidden" name="turma" value="CFP 2026/2027">
+      <div><button class="btn ghost" type="submit">Ler texto</button></div>
+    </form>
+  </div>
+  <p class="hint">PDF escaneado (foto do papel) não tem texto para ler. Nesse caso, use a planilha ou cole a lista.</p>
+</section>
+
 <div class="cols2">
-  <section class="panel"><h2>Alunos</h2>
+  <section class="panel"><h2>Alunos por planilha</h2>
     <p class="hint" style="margin:0">Colunas: <b>NUMERO</b>, <b>NOME</b> (de guerra), PELOTAO e NOME COMPLETO (opcionais). Se o pelotão ficar em branco, ele vem do número: 1018 = 10º pelotão.</p>
     <form class="form" method="post" enctype="multipart/form-data" style="grid-template-columns:1fr">{% csrf_token %}
       <input type="hidden" name="tipo" value="alunos">

@@ -134,6 +134,24 @@ Cadastros › Configuração.
 - **Calendário do mês:** mostra a grade de serviço de cada dia.
 - **Importação:** cadastre todos os monitores e suas grades por planilha (tela **Importar**).
 
+## Cadastrar alunos
+
+Três formas (só o administrador):
+1. **Por documento:** na tela **Importar**, envie um **PDF, Word (.docx) ou texto**, ou cole a lista.
+   - O sistema encontra os alunos no formato `AL SD PM 1018 YONE` (ou `1018 YONE`, um por linha). Isso vale para boletins, relações da turma e escalas já publicadas.
+   - Ele mostra uma **prévia** para conferir, corrigir nomes e desmarcar antes de salvar. O pelotão vem do número.
+   - PDF escaneado (foto do papel) não tem texto: use a planilha ou cole a lista.
+2. **Por planilha** (.xlsx/.csv), também na tela Importar. Há planilhas-modelo para baixar.
+3. **Manual:** um por vez, na tela **Alunos › Cadastrar aluno**. Para corrigir ou desligar, use a ficha do aluno › **Editar dados**.
+
+## Documento da escala: PDF e Excel
+
+- **Ver documento / PDF:** abre a escala no layout oficial, com o botão **Imprimir / Salvar em PDF**.
+- **Baixar em Excel:** gera o .xlsx no mesmo layout (cores, células mescladas, A4), para ajustar se precisar.
+- **Brasões:** envie as imagens em Cadastros › Configuração (brasão da esquerda e da direita).
+- **Modelo "Dia útil · Parque da Cidade (Dispositivo 3)":** escolha-o na tela Escala ao gerar ou refazer o dia.
+  Para usá-lo sempre nos dias úteis, coloque `0,1,2,3,4` nos dias da semana dele e tire esses dias do modelo "Dia útil".
+
 ## Importar planilhas
 
 Na tela **Importar** (só administrador), envie um arquivo .xlsx ou .csv. Há planilhas-modelo para baixar.

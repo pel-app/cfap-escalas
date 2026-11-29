@@ -31,6 +31,13 @@ class Configuracao(models.Model):
         "DEPARTAMENTO GERAL DE EDUCAÇÃO E CULTURA\nCENTRO DE FORMAÇÃO E APERFEIÇOAMENTO DE PRAÇAS \"CEL MOREIRA\"",
         help_text="Uma linha por linha impressa. A última sai em negrito.",
     )
+    brasao_esquerdo = models.ImageField(
+        "brasão da esquerda", upload_to="brasoes/", blank=True,
+        help_text="Imagem PNG ou JPG (ex.: brasão do Estado). Aparece no documento e no Excel.",
+    )
+    brasao_direito = models.ImageField(
+        "brasão da direita", upload_to="brasoes/", blank=True, help_text="Ex.: brasão da PMPA.",
+    )
     titulo_documento = models.CharField("título do documento", max_length=120, default="ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP")
     escalante = models.CharField("escalante", max_length=80, blank=True, help_text="Ex.: SD PM FULANO")
     assinante_nome = models.CharField("quem assina", max_length=120, blank=True, help_text="Nome completo, posto e RG")

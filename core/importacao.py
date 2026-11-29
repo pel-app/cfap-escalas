@@ -122,3 +122,86 @@ def importar_monitores(arquivo, usuario=None):
         atualizados += not criado
     registrar(usuario, f"Importação de monitores: {criados} incluídos, {atualizados} atualizados, {len(erros)} linhas com erro", "cadastro")
     return criados, atualizados, erros
+
+
+# ============================================================================
+# Alunos a partir de DOCUMENTOS (PDF, Word, texto) — com prévia antes de salvar
+# ============================================================================
+
+import re
+import zipfile
+
+# "AL SD PM 1018 YONE", "AL. SD. PM 602 - MANON", "AL SD PM 2030 CARLOS DANIEL"
+PADRAO_PREFIXO = re.compile(
+    r"\bAL\.?\s*SD\.?\s*PM\.?\s*(?:N[º°O]?\.?\s*)?(\d{3,5})\s*[-–—:]?\s*"
+    r"([A-ZÀ-ÖØ-Ý][A-ZÀ-ÖØ-Ý'’.\- ]*?)"
+    r"(?=\s*(?:\bAL\.?\s*SD|[/|;,()\d]|\s{2,}|\n|$))",
+    re.IGNORECASE,
+)
+# lista simples: "1018 YONE" ou "1018 - YONE" (uma por linha)
+PADRAO_LINHA = re.compile(r"^\s*(\d{3,5})\s*[-–—.;:,]?\s*([A-Za-zÀ-ÖØ-öø-ý][A-Za-zÀ-ÖØ-öø-ý'’.\- ]{1,60}?)\s*$", re.MULTILINE)
+PALAVRAS_FORA = {"HORÁRIO", "HORARIO", "SOBREAVISO", "ALUNO", "ALUNOS", "PELOTÃO", "PELOTAO", "CIA", "ESCALADO"}
+
+
+def extrair_texto(arquivo):
+    """Texto de um PDF, Word (.docx) ou arquivo de texto."""
+    nome = (arquivo.name or "").lower()
+    if nome.endswith(".pdf"):
+        from pypdf import PdfReader
+
+        leitor = PdfReader(arquivo)
+        return "\n".join((p.extract_text() or "") for p in leitor.pages)
+    if nome.endswith(".docx"):
+        with zipfile.ZipFile(arquivo) as z:
+            xml = z.read("word/document.xml").decode("utf-8", "ignore")
+        xml = re.sub(r"</w:p>|</w:tc>|<w:br/>", "\n", xml)
+        return re.sub(r"<[^>]+>", "", xml)
+    if nome.endswith((".txt", ".csv")):
+        bruto = arquivo.read()
+        try:
+            return bruto.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return bruto.decode("latin-1")
+    raise ValueError("Envie um documento PDF, Word (.docx) ou texto (.txt). Para planilhas, use a importação de planilha.")
+
+
+def _limpar_nome(nome):
+    nome = re.sub(r"\s+", " ", nome.replace("’", "'")).strip(" .-–—").upper()
+    palavras = nome.split(" ")
+    while palavras and palavras[-1] in PALAVRAS_FORA:
+        palavras.pop()
+    return " ".join(palavras)
+
+
+def extrair_alunos(texto):
+    """Procura alunos no texto. Devolve [{numero, nome, pelotao, situacao, atual}] sem repetir número."""
+    achados = [(int(n), _limpar_nome(nm)) for n, nm in PADRAO_PREFIXO.findall(texto)]
+    if not achados:
+        achados = [(int(n), _limpar_nome(nm)) for n, nm in PADRAO_LINHA.findall(texto)]
+    vistos, resultado = set(), []
+    for numero, nome in achados:
+        if numero in vistos or not nome or len(nome) < 2:
+            continue
+        vistos.add(numero)
+        resultado.append({"numero": numero, "nome": nome, "pelotao": pelotao_do_numero(numero)})
+    existentes = {a.numero: a for a in Aluno.objects.filter(numero__in=vistos)}
+    for r in resultado:
+        atual = existentes.get(r["numero"])
+        r["atual"] = atual.nome_guerra if atual else ""
+        r["situacao"] = "novo" if not atual else ("igual" if atual.nome_guerra == r["nome"] else "alterado")
+    return sorted(resultado, key=lambda r: r["numero"])
+
+
+@transaction.atomic
+def salvar_alunos(linhas, usuario=None, turma="", origem="documento"):
+    """Grava a lista confirmada na prévia: [{numero, nome}]."""
+    criados = atualizados = 0
+    for l in linhas:
+        pelotao, _ = Pelotao.objects.get_or_create(numero=pelotao_do_numero(l["numero"]), defaults={"turma": turma})
+        _, criado = Aluno.objects.update_or_create(
+            numero=l["numero"], defaults={"nome_guerra": l["nome"].upper(), "pelotao": pelotao, "ativo": True}
+        )
+        criados += criado
+        atualizados += not criado
+    registrar(usuario, f"Importação de alunos por {origem}: {criados} incluídos, {atualizados} atualizados", "cadastro")
+    return criados, atualizados

@@ -219,11 +219,59 @@ def importar(request):
         resp["Content-Disposition"] = f'attachment; filename="modelo_{modelo}.csv"'
         return resp
 
+    from django.contrib import messages
+
+    from .importacao import extrair_alunos, extrair_texto, salvar_alunos
+
     resultado = None
+    tipo = request.POST.get("tipo") if request.method == "POST" else None
+
+    # --- documentos e texto colado: primeiro mostra a prévia ---
+    if tipo in ("documento", "texto"):
+        try:
+            if tipo == "documento":
+                arquivo = request.FILES.get("arquivo")
+                if not arquivo:
+                    raise ValueError("Escolha o documento.")
+                texto, origem = extrair_texto(arquivo), f"documento “{arquivo.name}”"
+            else:
+                texto, origem = request.POST.get("texto", ""), "texto colado"
+            previa = extrair_alunos(texto)
+        except ValueError as e:
+            messages.error(request, str(e))
+            return redirect("importar")
+        except Exception:
+            messages.error(request, "Não foi possível ler o documento. Confira se o PDF tem texto (não é foto/escaneado) ou cole a lista.")
+            return redirect("importar")
+        if not previa:
+            messages.warning(request, "Nenhum aluno encontrado. O documento precisa ter linhas como “AL SD PM 1018 YONE” ou “1018 YONE”.")
+            return redirect("importar")
+        request.session["previa_alunos"] = {"linhas": previa, "origem": origem, "turma": request.POST.get("turma", "").strip()}
+        return render(request, "core/importar_previa.html", {
+            "previa": previa, "origem": origem, "aba": "importar",
+            "novos": sum(1 for p in previa if p["situacao"] == "novo"),
+            "alterados": sum(1 for p in previa if p["situacao"] == "alterado"),
+        })
+    if tipo == "confirmar":
+        dados = request.session.pop("previa_alunos", None)
+        if not dados:
+            messages.error(request, "A prévia expirou. Envie o documento de novo.")
+            return redirect("importar")
+        marcados = set(request.POST.getlist("sel"))
+        linhas = []
+        for l in dados["linhas"]:
+            if str(l["numero"]) in marcados:
+                nome = request.POST.get(f"nome_{l['numero']}", l["nome"]).strip() or l["nome"]
+                linhas.append({"numero": l["numero"], "nome": nome})
+        if not linhas:
+            messages.warning(request, "Nenhum aluno marcado. Nada foi salvo.")
+            return redirect("importar")
+        c, a = salvar_alunos(linhas, request.user, dados.get("turma", ""), dados.get("origem", "documento"))
+        messages.success(request, f"Alunos salvos: {c} incluído(s), {a} atualizado(s).")
+        return redirect("alunos")
+
     if request.method == "POST":
-        from django.contrib import messages
         arquivo = request.FILES.get("arquivo")
-        tipo = request.POST.get("tipo")
         if not arquivo:
             messages.error(request, "Escolha o arquivo da planilha.")
         else:

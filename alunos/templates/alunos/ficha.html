@@ -40,6 +40,19 @@
   </section>
 </div>
 
+{% if pode.cadastros %}
+<details class="panel"><summary><h2 style="display:inline">Editar dados do aluno</h2></summary>
+  <form class="form" method="post" action="{% url 'aluno_editar' aluno.pk %}" style="margin-top:12px">{% csrf_token %}
+    <div class="field"><label for="ed-num">Número</label><input id="ed-num" name="numero" value="{{ aluno.numero }}" inputmode="numeric" required></div>
+    <div class="field"><label for="ed-nome">Nome de guerra</label><input id="ed-nome" name="nome_guerra" value="{{ aluno.nome_guerra }}" required></div>
+    <div class="field"><label for="ed-comp">Nome completo</label><input id="ed-comp" name="nome_completo" value="{{ aluno.nome_completo }}"></div>
+    <div class="field"><label for="ed-pel">Pelotão</label><input id="ed-pel" name="pelotao" value="{{ aluno.pelotao.numero|default:'' }}" inputmode="numeric"></div>
+    <label class="ck" style="font-family:inherit"><input type="checkbox" name="ativo"{% if aluno.ativo %} checked{% endif %}>Ativo (desmarque para desligar)</label>
+    <button class="btn" type="submit">Salvar</button>
+  </form>
+</details>
+{% endif %}
+
 <section class="panel"><h2>Funções já cumpridas</h2>
   <div class="chips">{% for nome, n in funcoes_cumpridas %}<span class="chip">{{ nome }} <b>{{ n }}×</b></span>{% empty %}<span class="muted">Nenhuma função cumprida ainda.</span>{% endfor %}</div>
   <p class="hint" style="margin:0">Pela regra de ciclo, o aluno só volta a uma função depois que todos do grupo também a cumprirem.</p>
