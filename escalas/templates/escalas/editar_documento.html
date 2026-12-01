@@ -5,7 +5,10 @@
   <h1>Editar documento</h1></div>
   <a class="btn ghost" href="{% url 'escala_pdf' %}?data={{ data_iso }}" target="_blank" rel="noopener">Abrir PDF</a></div>
 
-<p class="hint">Mudanças feitas aqui valem <b>só para a escala de {{ data|date:"d/m/Y" }}</b>. Os alunos escalados mudam na tela da escala (botão “Trocar”).{% if tem_ajustes %} <span class="pill warn">Este documento tem mudanças feitas à mão</span>{% endif %}</p>
+<p class="hint">Os alunos escalados mudam na tela da escala (botão “Trocar”) e sempre seguem o rodízio.
+  {% if herdado_de %}<span class="pill info">Formato que vem da escala de {{ herdado_de|date:"d/m/Y" }} — vale até você mudar</span>
+  {% elif definido_em and tem_ajustes %}<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>
+  {% elif so_neste_dia %}<span class="pill warn">Mudanças só deste dia</span>{% endif %}</p>
 
 <form method="post">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
 <section class="panel"><h2>Título e turma</h2>
@@ -72,6 +75,13 @@
 </section>
 
 {% if pode.escala_editar %}
+<section class="panel"><h2>Até quando vale</h2>
+  <label class="ck" style="font-family:inherit"><input type="radio" name="alcance" value="frente"{% if not so_neste_dia %} checked{% endif %}>
+    <span><b>Daqui para frente</b>: os próximos dias ({{ escala.modelo }}) saem neste formato até eu mudar ou tirar. Os alunos seguem o rodízio normal.</span></label>
+  <label class="ck" style="font-family:inherit"><input type="radio" name="alcance" value="dia"{% if so_neste_dia %} checked{% endif %}>
+    <span><b>Só neste dia</b> ({{ data|date:"d/m" }}): amanhã volta o formato de antes.</span></label>
+  <p class="hint">Vale para escalas do mesmo tipo de dia: o formato do dia útil não vai para o sábado nem para o domingo, que têm o próprio.</p>
+</section>
 <div class="toolbar">
   <button class="btn grande" name="acao" value="baixar">Salvar e baixar PDF</button>
   <button class="btn" name="acao" value="salvar">Salvar</button>

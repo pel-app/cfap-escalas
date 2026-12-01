@@ -33,6 +33,9 @@ não é programador.
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
 - Tudo do documento pode ser mudado à mão antes de baixar; sem mudanças, "Gerar e baixar PDF" sai direto.
 - Grade A/B é **só dos monitores**, nunca dos alunos.
+- **O formato do documento vale daqui para frente** (seções extras, destaque, turma, textos): cada escala nova copia o
+  da última do mesmo modelo, até ser mudado; "só neste dia" não passa adiante. Os alunos nunca são copiados (rodízio).
+  Regras em `escalas/regras.py` (`formato_herdado`, `aplicar_daqui_para_frente`).
 
 ## Como publicar uma mudança na página online
 

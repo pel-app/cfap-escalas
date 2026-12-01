@@ -176,6 +176,10 @@ Na escala gerada:
   Escolha onde entra, a cor da faixa (as mesmas do Excel), as colunas e as linhas (células separadas por `|`;
   **célula vazia junta com a de cima**; `//` quebra a linha dentro da célula). Dá para **tirar** a seção,
   **guardar** para usar em outros dias (Cadastros › Seções guardadas) e **copiar** as seções de outro dia.
+- **Até quando vale:** ao salvar, escolha **Daqui para frente** (padrão) ou **Só neste dia**. "Daqui para frente":
+  as próximas escalas do mesmo tipo de dia (dia útil, sábado, domingo/feriado) saem nesse formato, inclusive as já
+  geradas, até alguém mudar ou tirar; os **alunos continuam pelo rodízio**. "Só neste dia": no dia seguinte volta o
+  formato de antes. A tela mostra de onde veio o formato ("vem da escala de 02/12/2026").
 - **Destaque na linha HORÁRIO:** texto em vermelho sobre amarelo (ex.: "DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA").
 - **Baixar PDF** · **Compartilhar no grupo** (celular, exige HTTPS) · **Abrir PDF** · **Excel**.
 

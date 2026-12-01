@@ -296,7 +296,7 @@ class EdicaoETrocaTest(TestCase):
         tela = self.client.get(url, {"data": SEGUNDA.isoformat()})
         self.assertEqual(tela.status_code, 200)
         dados = {k: v for k, v in tela.context["info"].items() if k.startswith("horario_")}
-        dados.update({"data": SEGUNDA.isoformat(), "acao": "salvar", "titulo": "ESCALA ESPECIAL",
+        dados.update({"data": SEGUNDA.isoformat(), "acao": "salvar", "alcance": "dia", "titulo": "ESCALA ESPECIAL",
                       "turma": "CFP 2026/2027 | 6º AO 30º PELOTÕES | FORMATURA ÀS 08H00",
                       "textos": "OBS: TEXTO NOVO\n\nTITULO NOVO:\na) item novo",
                       "horario_aluno_de_dia": "07H00 ATÉ O NECESSÁRIO",
@@ -309,8 +309,8 @@ class EdicaoETrocaTest(TestCase):
         # o dia seguinte continua no padrão
         self.assertIn("ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", texto_pdf(self.client, SEGUNDA + timedelta(days=1)))
         # voltar ao padrão
-        self.client.post(url, {"data": SEGUNDA.isoformat(), "acao": "padrao"})
-        self.assertEqual(EscalaDia.objects.get(data=SEGUNDA).ajustes, {})
+        self.client.post(url, {"data": SEGUNDA.isoformat(), "acao": "padrao", "alcance": "dia"})
+        self.assertEqual(regras.formato_sem_controle(EscalaDia.objects.get(data=SEGUNDA).ajustes), {})
         self.assertIn("PRINCIPAIS ATRIBUIÇÕES DO CHEFE DE TURMA", texto_pdf(self.client, SEGUNDA))
 
     def test_trocar_mostra_motivo_de_cada_aluno(self):
@@ -328,8 +328,8 @@ class EdicaoETrocaTest(TestCase):
         self.assertTrue(all(c["aluno"].companhia.nome == "2ª CIA" for c in fila))
 
 
-class SecoesExtrasTest(TestCase):
-    """Acrescentar ao documento o que não é padrão (ex.: instrução de tiro de 02/12/2026)."""
+class AjudaDocumento:
+    ALCANCE = "dia"
 
     TIRO = {
         "novo_titulo": "INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE", "novo_posicao": "depois_balizamento",
@@ -351,7 +351,7 @@ class SecoesExtrasTest(TestCase):
         tela = self.client.get(self.url, {"data": dia.isoformat()})
         info = tela.context["info"]
         dados = {k: v for k, v in info.items() if k.startswith("horario_")}
-        dados.update({"data": dia.isoformat(), "acao": "salvar", "titulo": info["titulo"],
+        dados.update({"data": dia.isoformat(), "acao": "salvar", "alcance": self.ALCANCE, "titulo": info["titulo"],
                       "turma": tela.context["turma_texto"], "textos": tela.context["textos_texto"],
                       "bloco_total": str(len(tela.context["blocos"]))})
         for i, b in enumerate(tela.context["blocos"]):
@@ -368,6 +368,19 @@ class SecoesExtrasTest(TestCase):
         leitor = PdfReader(io.BytesIO(r.content))
         self.assertEqual(len(leitor.pages), 1)
         return leitor.pages[0].extract_text(), leitor.pages[0].get_contents().get_data().decode("latin1")
+
+
+
+class SecoesExtrasTest(AjudaDocumento, TestCase):
+    """Acrescentar ao documento o que não é padrão (ex.: instrução de tiro de 02/12/2026), só no dia."""
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        criar_alunos(10)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+        regras.gerar_dia(SEGUNDA)
+        regras.gerar_dia(SEGUNDA + timedelta(days=1))
+        self.url = reverse("escala_editar_documento")
 
     def test_adicionar_secao_e_destaque(self):
         self.postar(SEGUNDA, dict(self.TIRO, destaque_turma="dispositivo 1 de organização da tropa"))
@@ -410,3 +423,67 @@ class SecoesExtrasTest(TestCase):
         texto = self.conteudo_pdf(terca)[0]
         self.assertIn("ESTANDE", texto)
         self.assertIn("DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA", texto)
+
+
+class FormatoDaquiParaFrenteTest(AjudaDocumento, TestCase):
+    ALCANCE = "frente"
+    """O formato montado num dia continua nos dias seguintes até ser mudado; os alunos seguem o rodízio."""
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        criar_alunos(10)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+        self.url = reverse("escala_editar_documento")
+        regras.gerar_dia(SEGUNDA)
+        regras.gerar_dia(SEGUNDA + timedelta(days=1))   # terça já gerada antes da mudança
+
+    def test_proximos_dias_seguem_o_formato_e_o_rodizio(self):
+        self.postar(SEGUNDA, dict(self.TIRO, destaque_turma="DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA"))
+        terca, quarta = SEGUNDA + timedelta(days=1), SEGUNDA + timedelta(days=2)
+        regras.gerar_dia(quarta)                          # gerada depois da mudança
+        for dia in (terca, quarta):
+            texto = self.conteudo_pdf(dia)[0]
+            self.assertIn("ESTANDE", texto, dia)
+            self.assertIn("DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA", texto, dia)
+        adia = Funcao.objects.get(nome="Aluno de Dia")
+        alunos = {d: Servico.objects.get(data=d, funcao=adia, companhia__nome="2ª CIA", tipo="titular").aluno_id
+                  for d in (SEGUNDA, terca, quarta)}
+        self.assertEqual(len(set(alunos.values())), 3)    # alunos diferentes: o rodízio continua
+        # sábado tem o formato próprio
+        sabado = SEGUNDA + timedelta(days=5)
+        regras.gerar_dia(sabado)
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(sabado)[0])
+
+    def test_tirar_daqui_para_frente(self):
+        self.postar(SEGUNDA, self.TIRO)
+        terca = SEGUNDA + timedelta(days=1)
+        self.postar(terca, {"bloco_0_apagar": "1"})       # tirou na terça
+        quarta = SEGUNDA + timedelta(days=2)
+        regras.gerar_dia(quarta)
+        self.assertIn("ESTANDE", self.conteudo_pdf(SEGUNDA)[0])
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(terca)[0])
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(quarta)[0])
+
+    def test_so_neste_dia_nao_passa_adiante(self):
+        self.postar(SEGUNDA, dict(self.TIRO, alcance="dia"))
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(SEGUNDA + timedelta(days=1))[0])
+        quarta = SEGUNDA + timedelta(days=2)
+        regras.gerar_dia(quarta)
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(quarta)[0])
+
+    def test_dia_so_neste_dia_no_meio_nao_interrompe(self):
+        self.postar(SEGUNDA, self.TIRO)
+        terca = SEGUNDA + timedelta(days=1)
+        self.postar(terca, {"bloco_0_apagar": "1", "alcance": "dia"})   # terça diferente, só nela
+        quarta = SEGUNDA + timedelta(days=2)
+        regras.gerar_dia(quarta)
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(terca)[0])
+        self.assertIn("ESTANDE", self.conteudo_pdf(quarta)[0])         # quarta volta ao formato de segunda
+
+    def test_voltar_ao_padrao_daqui_para_frente(self):
+        self.postar(SEGUNDA, self.TIRO)
+        terca = SEGUNDA + timedelta(days=1)
+        self.client.post(self.url, {"data": terca.isoformat(), "acao": "padrao", "alcance": "frente"})
+        quarta = SEGUNDA + timedelta(days=2)
+        regras.gerar_dia(quarta)
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(quarta)[0])

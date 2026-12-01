@@ -402,11 +402,17 @@ def editar_documento(request):
         if not pode(request.user, "escala_editar"):
             messages.error(request, "Seu perfil não permite editar a escala.")
             return voltar(data)
+        daqui_para_frente = request.POST.get("alcance", "frente") != "dia"
+        controle = {"_definido_em": data.isoformat()} if daqui_para_frente else {"so_neste_dia": True}
         if request.POST.get("acao") == "padrao":
-            escala.ajustes = {}
+            escala.ajustes = controle
             escala.save(update_fields=["ajustes"])
-            registrar(request.user, f"Escala {data:%d/%m}: documento voltou ao padrão do modelo", "escala")
-            messages.success(request, "O documento voltou ao padrão do modelo.")
+            outras = regras.aplicar_daqui_para_frente(escala, request.user) if daqui_para_frente else []
+            registrar(request.user, f"Escala {data:%d/%m}: documento voltou ao padrão do modelo"
+                      + (" (daqui para frente)" if daqui_para_frente else " (só neste dia)"), "escala")
+            messages.success(request, "O documento voltou ao padrão do modelo"
+                             + (" daqui para frente." if daqui_para_frente else " só neste dia.")
+                             + (f" Também nas escalas já geradas de {', '.join(f'{d:%d/%m}' for d in outras)}." if outras else ""))
             return redirect(f"{reverse('escala_editar_documento')}?data={data.isoformat()}")
 
         salvo = escala.ajustes
@@ -442,8 +448,10 @@ def editar_documento(request):
             novos["destaque_turma"] = destaque
         if blocos:
             novos["blocos"] = blocos
-        escala.ajustes = novos
+        mudou = regras.formato_sem_controle(salvo) != novos
+        escala.ajustes = dict(novos, **controle)
         escala.save(update_fields=["ajustes"])
+        outras = regras.aplicar_daqui_para_frente(escala, request.user) if daqui_para_frente else []
 
         # manutenção: mudar local/pelotão, apagar linha, incluir linha
         for m in secoes.get("manutencao") or []:
@@ -461,8 +469,12 @@ def editar_documento(request):
                 data=data, local=None, local_texto=novo_local, posicao=(ultima.posicao + 1) if ultima else 1,
                 pelotao=Pelotao.objects.filter(pk=request.POST.get("nova_pel") or 0).first(),
             )
-        if salvo != novos or novo_local:
-            registrar(request.user, f"Escala {data:%d/%m}: documento ajustado à mão", "escala")
+        if mudou or novo_local:
+            registrar(request.user, f"Escala {data:%d/%m}: documento ajustado à mão"
+                      + (" (daqui para frente)" if daqui_para_frente else " (só neste dia)"), "escala")
+        if outras:
+            messages.info(request, "O mesmo formato foi aplicado nas escalas já geradas de "
+                          + ", ".join(f"{d:%d/%m}" for d in outras) + " (os alunos continuam os do rodízio).")
         for nome in guardadas:
             registrar(request.user, f"Seção guardada para outros dias: {nome}", "escala")
         messages.success(request, "Documento salvo. Baixe o PDF para conferir."
@@ -478,7 +490,11 @@ def editar_documento(request):
         "textos_texto": "\n\n".join(info["textos"]),
         "funcoes": [(f, info["nome_funcao"](f)) for f in funcoes],
         "manutencao": [(m, m.nome_local.upper()) for m in secoes.get("manutencao") or []],
-        "pelotoes": Pelotao.objects.filter(ativo=True), "tem_ajustes": bool(escala.ajustes),
+        "pelotoes": Pelotao.objects.filter(ativo=True),
+        "tem_ajustes": bool(regras.formato_sem_controle(escala.ajustes)),
+        "so_neste_dia": bool((escala.ajustes or {}).get("so_neste_dia")),
+        "herdado_de": _data_iso((escala.ajustes or {}).get("_herdado_de")),
+        "definido_em": _data_iso((escala.ajustes or {}).get("_definido_em")),
         "secoes": secoes, "nome_pdf": nome_arquivo(data, "pdf"), "aba": "escala",
         "blocos": (escala.ajustes or {}).get("blocos") or [],
         "posicoes": POSICOES, "cores": [(k, v[0], v[1]) for k, v in CORES.items()],
@@ -486,6 +502,14 @@ def editar_documento(request):
         "guardadas": SecaoGuardada.objects.all(),
     })
     return render(request, "escalas/editar_documento.html", ctx)
+
+
+def _data_iso(texto):
+    from datetime import date as _date
+    try:
+        return _date.fromisoformat(texto) if texto else None
+    except ValueError:
+        return None
 
 
 CAMPOS_SECAO = ("posicao", "titulo", "cor_titulo", "cor_texto_titulo", "colunas", "cor_colunas", "linhas", "notas")

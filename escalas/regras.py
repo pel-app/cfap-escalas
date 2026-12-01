@@ -363,6 +363,59 @@ def companhias_ativas():
 # Operações usadas pelas telas
 # ============================================================================
 
+# ---------------------------------------------------------------------------
+# Formato do documento “daqui para frente”
+#   EscalaDia.ajustes guarda as mudanças feitas à mão no documento (seções extras, destaque,
+#   linhas da turma, textos...). Chaves de controle:
+#     "_definido_em": "AAAA-MM-DD"  -> o escalante definiu este formato neste dia, para valer dali em diante
+#     "_herdado_de":  "AAAA-MM-DD"  -> formato copiado automaticamente de um dia anterior
+#     "so_neste_dia": True          -> mudança só deste dia; os dias seguintes não copiam
+# Os alunos nunca são copiados: seguem sempre o rodízio.
+# ---------------------------------------------------------------------------
+CHAVES_CONTROLE = ("_definido_em", "_herdado_de", "so_neste_dia")
+
+
+def formato_sem_controle(ajustes):
+    return {k: v for k, v in (ajustes or {}).items() if k not in CHAVES_CONTROLE}
+
+
+def formato_herdado(data, modelo):
+    """Formato da última escala do mesmo modelo (Dia útil, Sábado, Domingo...) antes da data,
+    pulando as marcadas “só neste dia”. Sem nenhuma, é o padrão do modelo ({})."""
+    for e in EscalaDia.objects.filter(data__lt=data, modelo=modelo).order_by("-data")[:120]:
+        aj = e.ajustes or {}
+        if aj.get("so_neste_dia"):
+            continue
+        formato = formato_sem_controle(aj)
+        if not formato and not aj.get("_definido_em"):
+            return {}
+        origem = aj.get("_definido_em") or aj.get("_herdado_de") or e.data.isoformat()
+        return dict(formato, _herdado_de=origem) if formato else {}
+    return {}
+
+
+def aplicar_daqui_para_frente(escala, usuario=None):
+    """Leva o formato desta escala para as escalas seguintes do mesmo modelo que já foram geradas.
+    Não mexe nas marcadas “só neste dia” e para num dia em que outro formato foi definido."""
+    formato = formato_sem_controle(escala.ajustes)
+    novo = dict(formato, _herdado_de=escala.data.isoformat()) if formato else {}
+    alteradas = []
+    for e in EscalaDia.objects.filter(data__gt=escala.data, modelo=escala.modelo).order_by("data"):
+        aj = e.ajustes or {}
+        if aj.get("_definido_em"):
+            break
+        if aj.get("so_neste_dia"):
+            continue
+        if aj != novo:
+            e.ajustes = dict(novo)
+            e.save(update_fields=["ajustes"])
+            alteradas.append(e.data)
+    if alteradas:
+        registrar(usuario, f"Formato do documento de {escala.data:%d/%m} aplicado também em "
+                  + ", ".join(f"{d:%d/%m}" for d in alteradas), "escala")
+    return alteradas
+
+
 def gerar_dia(data, usuario=None, planejador=None, modelo=None):
     """Monta (ou remonta) a escala do dia automaticamente."""
     p = planejador or Planejador(data)
@@ -423,9 +476,16 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
         Manutencao.objects.filter(data=data).delete()
         Servico.objects.bulk_create(novos)
         Manutencao.objects.bulk_create(manut)
+        # o formato do documento (seções extras, destaques...) continua o dos dias anteriores até ser mudado;
+        # ao refazer o mesmo dia com o mesmo modelo, mantém o que já estava
+        if anterior and anterior.modelo_id == modelo.pk:
+            ajustes = anterior.ajustes or {}
+        else:
+            ajustes = formato_herdado(data, modelo)
         escala, _ = EscalaDia.objects.update_or_create(
             data=data,
-            defaults={"modelo": modelo, "situacao": "rascunho", "publicada_por": None, "publicada_em": None},
+            defaults={"modelo": modelo, "situacao": "rascunho", "publicada_por": None, "publicada_em": None,
+                      "ajustes": ajustes},
         )
         registrar(usuario, f"Escala de {data:%d/%m/%Y} gerada automaticamente (modelo {modelo})", "escala")
     for s in Servico.objects.filter(data=data, aluno__isnull=False).select_related("funcao"):
