@@ -9,8 +9,12 @@ não é programador.
 1. **Página online em uso** — `pagina-online/escala.html`, publicada no claude.ai em
    **https://claude.ai/artifact/JZ6KMvtqdTWiJYoiSDTu1y** (nome "Escalas CFAP").
    É a parte usada no dia a dia. Leia `pagina-online/LEIAME.md` antes de mexer.
-2. **Sistema completo em Python/Django** — o resto do repositório (monitores, grades A/B, cautela de
-   material, perfis de acesso, relatórios). Ainda não está instalado em servidor. Testes: `python manage.py test`.
+2. **Sistema completo em Python/Django** — o resto do repositório (escala de serviço interno, monitores, grades A/B,
+   cautela de material, perfis de acesso, relatórios). **É o caminho definitivo**: funciona sem o Claude, sem internet
+   e sem custo. A escala de serviço interno já tem tudo o que a página online tem (PDF oficial em `escalas/pdf.py`,
+   conteúdo do documento em `escalas/documento.py`, alterações em `alunos/alteracoes.py`, painel Trocar em
+   `escalas/regras.py:candidatos`). Ainda não está instalado num computador do CFAP. Testes: `python manage.py test`.
+   **Não adicione dependência de serviço externo** (CDN, fontes da internet, APIs pagas).
 
 ## Regras da escala (combinadas com o usuário — não mude sem ele pedir)
 

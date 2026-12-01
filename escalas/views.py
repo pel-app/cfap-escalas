@@ -103,24 +103,8 @@ def tela(request):
 @login_required
 @exige_tela("escala")
 def documento(request):
-    """A escala no formato oficial, pronta para imprimir ou salvar em PDF e assinar."""
-    data = data_da_tela(request)
-    escala, secoes = montar_secoes(data)
-    if not escala:
-        messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
-        return voltar(data)
-    cfg = Configuracao.atual()
-    cab = [l.strip() for l in cfg.cabecalho.splitlines() if l.strip()]
-    from .exportar import brasao_data_uri
-
-    return render(request, "escalas/documento.html", {
-        "brasao_esq": brasao_data_uri(cfg.brasao_esquerdo), "brasao_dir": brasao_data_uri(cfg.brasao_direito),
-        "data": data, "dia_nome": NOMES_DIA[data.weekday()], "escala": escala, "secoes": secoes,
-        "cabecalho": cab[:-1], "cabecalho_final": cab[-1] if cab else "", "cfg": cfg,
-        "linhas_turma": escala.modelo.linhas(),
-        "textos": escala.modelo.textos.all(),
-        "auxiliar": secoes["cabecalho"][0] if secoes["cabecalho"] else None,
-    })
+    """“Ver documento”: abre o PDF oficial no navegador (é o mesmo arquivo que vai para o grupo)."""
+    return redirect(f"{reverse('escala_pdf')}?data={data_da_tela(request).isoformat()}")
 
 
 def nome_arquivo(data, extensao):
@@ -161,6 +145,12 @@ def gerar_documento(request):
             messages.error(request, str(e))
             return voltar(data)
     bloqueios = [c for c in regras.conflitos(data) if c["nivel"] == "bloqueio"]
+    if request.POST.get("baixar"):
+        # “Gerar e baixar PDF”: sem conferência, já entrega o arquivo
+        registrar(request.user, f"Escala de {data:%d/%m/%Y} gerada e baixada em PDF", "escala")
+        if bloqueios:
+            messages.warning(request, f"Atenção: {len(bloqueios)} aluno(s) indisponível(is) na escala de {data:%d/%m}.")
+        return redirect(f"{reverse('escala_pdf')}?data={data.isoformat()}&baixar=1")
     if bloqueios:
         messages.warning(request, f"Escala de {data:%d/%m} gerada, mas há {len(bloqueios)} aluno(s) indisponível(is). Resolva antes de enviar.")
     else:
@@ -235,6 +225,12 @@ def publicar(request):
     if not EscalaDia.objects.filter(data=data).exists():
         return voltar(data)
     bloqueios = [c for c in regras.conflitos(data) if c["nivel"] == "bloqueio"]
+    if request.POST.get("baixar"):
+        # “Gerar e baixar PDF”: sem conferência, já entrega o arquivo
+        registrar(request.user, f"Escala de {data:%d/%m/%Y} gerada e baixada em PDF", "escala")
+        if bloqueios:
+            messages.warning(request, f"Atenção: {len(bloqueios)} aluno(s) indisponível(is) na escala de {data:%d/%m}.")
+        return redirect(f"{reverse('escala_pdf')}?data={data.isoformat()}&baixar=1")
     if bloqueios:
         messages.error(request, f"Resolva {len(bloqueios)} aluno(s) indisponível(is) antes de publicar.")
         return voltar(data)
@@ -343,3 +339,136 @@ def ajustar_folga(request):
     registrar(request.user, f"Folga mínima entre serviços ajustada para {n} dias")
     messages.success(request, f"Folga mínima ajustada para {n} dias.")
     return voltar(data)
+
+
+@login_required
+@exige_tela("escala")
+def trocar(request, servico_id):
+    """Painel “Trocar”: próximos da fila (ou busca), cada um com o motivo em verde/amarelo/vermelho."""
+    servico = get_object_or_404(Servico.objects.select_related("funcao", "companhia", "aluno"), pk=servico_id)
+    busca = request.GET.get("busca", "")
+    return render(request, "escalas/trocar.html", {
+        "servico": servico, "rotulo": regras.descrever(servico), "busca": busca,
+        "candidatos": regras.candidatos(servico, busca),
+        "data": servico.data, "data_iso": servico.data.isoformat(), "aba": "escala",
+    })
+
+
+def _texto_turma(linhas):
+    return "\n".join(" | ".join(l) for l in linhas)
+
+
+def _ler_turma(texto):
+    out = []
+    for linha in (texto or "").splitlines():
+        partes = [x.strip() for x in linha.split("|")]
+        if any(partes):
+            out.append((partes + ["", "", ""])[:3])
+    return out
+
+
+def _ler_blocos(texto):
+    """Blocos de texto separados por uma linha em branco."""
+    blocos, atual = [], []
+    for linha in (texto or "").replace("\r", "").split("\n"):
+        if linha.strip():
+            atual.append(linha.strip())
+        elif atual:
+            blocos.append("\n".join(atual))
+            atual = []
+    if atual:
+        blocos.append("\n".join(atual))
+    return blocos
+
+
+@login_required
+@exige_tela("escala")
+def editar_documento(request):
+    """Mudar à mão, só nesta escala, qualquer texto do documento antes de baixar."""
+    from .documento import info_documento
+
+    data = data_da_tela(request)
+    escala, secoes = montar_secoes(data)
+    if not escala:
+        messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
+        return voltar(data)
+    cfg = Configuracao.atual()
+    funcoes = list(Funcao.objects.filter(servicos__data=data).distinct().order_by("ordem"))
+
+    if request.method == "POST":
+        from core.permissoes import pode
+
+        if not pode(request.user, "escala_editar"):
+            messages.error(request, "Seu perfil não permite editar a escala.")
+            return voltar(data)
+        if request.POST.get("acao") == "padrao":
+            escala.ajustes = {}
+            escala.save(update_fields=["ajustes"])
+            registrar(request.user, f"Escala {data:%d/%m}: documento voltou ao padrão do modelo", "escala")
+            messages.success(request, "O documento voltou ao padrão do modelo.")
+            return redirect(f"{reverse('escala_editar_documento')}?data={data.isoformat()}")
+
+        salvo = escala.ajustes
+        escala.ajustes = {}
+        padrao = info_documento(escala, secoes, cfg)
+        novos = {}
+        titulo = request.POST.get("titulo", "").strip()
+        if titulo and titulo != padrao["titulo"]:
+            novos["titulo"] = titulo
+        turma = _ler_turma(request.POST.get("turma"))
+        if turma != [list(x) for x in padrao["turma"]]:
+            novos["turma"] = turma
+        horarios = {}
+        for chave in ("balizamento", "aluno_de_dia", "missao"):
+            valor = request.POST.get(f"horario_{chave}", "").replace("\r", "").strip()
+            if valor != padrao[f"horario_{chave}"]:
+                horarios[chave] = valor
+        if horarios:
+            novos["horarios"] = horarios
+        nomes = {}
+        for f in funcoes:
+            valor = request.POST.get(f"nome_{f.pk}", "").strip().upper()
+            if valor and valor != f.nome_impresso:
+                nomes[str(f.pk)] = valor
+        if nomes:
+            novos["nomes"] = nomes
+        textos = _ler_blocos(request.POST.get("textos"))
+        if textos != padrao["textos"]:
+            novos["textos"] = textos
+        escala.ajustes = novos
+        escala.save(update_fields=["ajustes"])
+
+        # manutenção: mudar local/pelotão, apagar linha, incluir linha
+        for m in secoes.get("manutencao") or []:
+            if request.POST.get(f"man_apagar_{m.pk}"):
+                m.delete()
+                continue
+            local = request.POST.get(f"man_local_{m.pk}", "").strip().upper()
+            m.local_texto = "" if (m.local_id and local == m.local.nome.upper()) or not local else local
+            m.pelotao = Pelotao.objects.filter(pk=request.POST.get(f"man_pel_{m.pk}") or 0).first()
+            m.save()
+        novo_local = request.POST.get("nova_local", "").strip().upper()
+        if novo_local:
+            ultima = Manutencao.objects.filter(data=data).order_by("-posicao").first()
+            Manutencao.objects.create(
+                data=data, local=None, local_texto=novo_local, posicao=(ultima.posicao + 1) if ultima else 1,
+                pelotao=Pelotao.objects.filter(pk=request.POST.get("nova_pel") or 0).first(),
+            )
+        if salvo != novos or novo_local:
+            registrar(request.user, f"Escala {data:%d/%m}: documento ajustado à mão", "escala")
+        messages.success(request, "Documento salvo. Baixe o PDF para conferir.")
+        if request.POST.get("acao") == "baixar":
+            return redirect(f"{reverse('escala_pdf')}?data={data.isoformat()}&baixar=1")
+        return redirect(f"{reverse('escala_editar_documento')}?data={data.isoformat()}")
+
+    info = info_documento(escala, secoes, cfg)
+    ctx = contexto_data(data)
+    ctx.update({
+        "escala": escala, "info": info, "turma_texto": _texto_turma(info["turma"]),
+        "textos_texto": "\n\n".join(info["textos"]),
+        "funcoes": [(f, info["nome_funcao"](f)) for f in funcoes],
+        "manutencao": [(m, m.nome_local.upper()) for m in secoes.get("manutencao") or []],
+        "pelotoes": Pelotao.objects.filter(ativo=True), "tem_ajustes": bool(escala.ajustes),
+        "secoes": secoes, "nome_pdf": nome_arquivo(data, "pdf"), "aba": "escala",
+    })
+    return render(request, "escalas/editar_documento.html", ctx)

@@ -96,7 +96,8 @@ com sobreaviso, Missões (pavilhão e cerimonial), Manutenção do CFAP, atribui
    Por função dá para trocar para "um pelotão por dia" (Cadastros › Funções).
 4. **Balizadores e duplas das missões** saem de um mesmo pelotão, em números seguidos.
 5. **Manutenção:** os pelotões se revezam pelos locais.
-6. Quem tem **impedimento** (dispensa, licença, férias, missão) nunca é escalado. Se o impedimento chegar depois, o sistema avisa e o botão **Substituir pelo sobreaviso** resolve.
+6. Quem tem **alteração** (DM, fora do CFAP, licença, férias, missão, baixa, luto/núpcias) **não é escalado do início ao último dia, inclusive**; volta no dia seguinte ao término. Se a alteração chegar depois da escala pronta, o sistema avisa e o botão **Substituir** resolve (entra o sobreaviso).
+   **Uma função por dia** para cada aluno.
 7. A escala só pode ser **publicada** sem alunos indisponíveis e sem vagas em aberto.
 
 8. **Não repetição:** no **Aluno de Dia** e no **Auxiliar ao Oficial de Dia**, quem já foi escalado não é escalado de novo até todos do grupo cumprirem.
@@ -120,8 +121,8 @@ Ela roda de duas formas:
    - Windows (Agendador de Tarefas): ação `C:\caminho\cfap-sistema\.venv\Scripts\python.exe manage.py gerar_escalas_automaticas`, com "Iniciar em" apontando para a pasta do sistema.
 2. **Garantia extra:** mesmo sem a tarefa agendada, ao abrir o Painel ou a Escala o sistema confere (no máximo a cada 10 minutos) e gera o que faltar.
 
-**Rotina sugerida:** o escalante gera os próximos dias, confere, preenche Oficial de Dia e Adjunto,
-publica e abre **Ver documento → Imprimir / Salvar em PDF**. O PDF é assinado no gov.br, como hoje.
+**Rotina sugerida:** o escalante lança as alterações do dia, confere a escala, preenche Oficial de Dia e Adjunto,
+publica e clica em **Baixar PDF**. O PDF é assinado no gov.br, como hoje.
 
 **O número do aluno indica o pelotão** (1018 = 10º pelotão, aluno 18). Na importação, o pelotão é deduzido do número.
 
@@ -147,23 +148,36 @@ Três formas (só o administrador):
 2. **Por planilha** (.xlsx/.csv), também na tela Importar. Há planilhas-modelo para baixar.
 3. **Manual:** um por vez, na tela **Alunos › Cadastrar aluno**. Para corrigir ou desligar, use a ficha do aluno › **Editar dados**.
 
+## Alterações dos alunos (DM, fora do CFAP…)
+
+Tela **Alunos**:
+- **Lançar alteração:** número do aluno, tipo, detalhe (opcional, sem diagnóstico/CID), início e **término ou "quantos dias"**
+  (início 01/12 + 3 dias = até 03/12, volta em 04/12).
+- **Colar lista:** cole várias de uma vez, uma por linha (`1018 DM até 02/12`, `1205 fora do CFAP 01/12 a 05/12`,
+  `705 licença 3 dias`). O sistema mostra a prévia para conferir antes de registrar.
+- **Indisponíveis em dd/mm** com "pode ser escalado a partir de"; **Voltou em dd/mm** encerra a alteração antes do previsto;
+  **Apagar** remove uma alteração lançada por engano. Tudo fica no Registro.
+
 ## Gerar a escala e enviar no grupo
 
-Na tela **Escala**, escolha o dia e clique em **Gerar escala**. O sistema monta a escala e prepara o **documento em PDF**
-no modelo oficial (por padrão, o de dia útil no Parque da Cidade, com "Dispositivo 3"), sempre em **uma página**.
-- **Baixar PDF:** salva o arquivo `ESCALA DE SERVICO INTERNO CFP - 09.12.26 (QUARTA-FEIRA).pdf`.
-- **Compartilhar no grupo:** no celular, abre o menu de compartilhar (WhatsApp, Telegram…) com o PDF anexado. Exige o sistema em HTTPS.
-- Os dias gerados automaticamente também têm o PDF pronto: basta abrir o dia e baixar.
+Na tela **Escala**, escolha o dia:
+- **Gerar e baixar PDF:** gera a escala e já baixa o documento, sem precisar conferir nada.
+- **Gerar e conferir antes:** gera e mostra a escala para revisar.
+
+Na escala gerada:
+- **Trocar** (em cada vaga): mostra os próximos da fila do rodízio, ou busca por número/nome, cada um com a situação:
+  verde = disponível; amarelo = pode, com atenção (sem folga, já cumpriu a função → fica como *escolha manual*);
+  vermelho = não pode, com o motivo (ex.: "DM até 29/11 (pode a partir de 30/11)", "já escalado hoje", "é da 3ª CIA").
+- **Editar documento:** muda à mão, **só naquele dia**, título, linhas da turma, horários, nomes das funções,
+  manutenção (local/pelotão, incluir/apagar linhas) e atribuições/observações. **Voltar ao padrão** desfaz.
+- **Baixar PDF** · **Compartilhar no grupo** (celular, exige HTTPS) · **Abrir PDF** · **Excel**.
+
+O arquivo sai como `ESCALA DE SERVICO INTERNO CFP - 09.12.26 (QUARTA-FEIRA).pdf`, **igual aos originais assinados**:
+moldura, brasão do Estado do Pará à esquerda e da PMPA à direita (já vêm no sistema, em `static/brasoes/`;
+para trocar, envie outras imagens em Cadastros › Configuração), cores medidas nos originais e sempre **uma página**.
+No domingo/feriado sai "ALUNO DE DIA DA 2ª CIA CFP" (campo "texto depois da companhia" do modelo).
 
 Os alunos **não têm grade A/B**. As grades são só dos monitores.
-
-## Documento da escala: PDF e Excel
-
-- **Ver documento / PDF:** abre a escala no layout oficial, com o botão **Imprimir / Salvar em PDF**.
-- **Baixar em Excel:** gera o .xlsx no mesmo layout (cores, células mescladas, A4), para ajustar se precisar.
-- **Brasões:** envie as imagens em Cadastros › Configuração (brasão da esquerda e da direita).
-- **Modelo "Dia útil · Parque da Cidade (Dispositivo 3)":** escolha-o na tela Escala ao gerar ou refazer o dia.
-  Para usá-lo sempre nos dias úteis, coloque `0,1,2,3,4` nos dias da semana dele e tire esses dias do modelo "Dia útil".
 
 ## Importar planilhas
 
@@ -204,6 +218,14 @@ Entre em **Cadastros** (no menu, só para administradores) ou em `/admin`. Lá d
 - criar **usuários** para cada monitor.
 
 ---
+
+## Funciona sem o Claude, sem internet e sem custo
+
+O sistema Python **não depende do Claude nem de nenhum serviço pago**:
+- tudo é software livre e gratuito (Python, Django, SQLite, reportlab, openpyxl, pypdf, pillow);
+- o PDF é gerado no próprio computador; brasões e fontes vêm junto com o sistema (nenhum arquivo é buscado na internet);
+- pode rodar num computador do CFAP e ser acessado pela rede interna, pelo navegador (computador ou celular no Wi-Fi do CFAP);
+- o Claude só foi usado para escrever o código. A página do claude.ai (`pagina-online/`) é outra coisa e depende do claude.ai.
 
 ## Duas partes do projeto
 

@@ -11,8 +11,11 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-VERMELHO = PatternFill("solid", fgColor="F26B6B")
-CINZA = PatternFill("solid", fgColor="E6E6E6")
+# cores medidas no PDF oficial assinado
+VERMELHO = PatternFill("solid", fgColor="FA5F5F")
+CINZA = PatternFill("solid", fgColor="E7E6E6")
+CINZA_ESCURO = PatternFill("solid", fgColor="D9D9D9")
+AZUL = PatternFill("solid", fgColor="D6DCE4")
 AMARELO = PatternFill("solid", fgColor="FFFF00")
 FINO = Side(style="thin", color="000000")
 BORDA = Border(left=FINO, right=FINO, top=FINO, bottom=FINO)
@@ -91,27 +94,30 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
         f.nova_linha(14)
     _brasoes(ws, cfg, linhas=len(cab))
 
-    f.celula(1, 5, cfg.titulo_documento, fill=VERMELHO, tamanho=11)
+    from .documento import blocos_de_texto, info_documento, linhas_manutencao
+
+    doc = info_documento(escala, secoes, cfg)
+    f.celula(1, 5, doc["titulo"], fill=VERMELHO, tamanho=11)
     f.nova_linha(16)
-    aux = secoes["cabecalho"][0] if secoes.get("cabecalho") else None
     info = [
         f"DATA: {data:%d/%m/%Y} ({dia_nome})",
         f"OFICIAL DE DIA: {escala.oficial_dia or '________________'}",
         f"ADJUNTO AO OF. DE DIA: {escala.adjunto or '________________'}",
     ]
-    if aux:
-        txt = f"{aux['funcao'].nome.upper()}: {_aluno(aux['titular'])}"
-        if aux["sobreaviso"]:
-            txt += f" / SOBREAVISO: {_aluno(aux['sobreaviso'])}"
-        info.append(txt)
     for texto in info:
         f.celula(1, 5, texto, fill=CINZA, tamanho=9)
         f.nova_linha(13)
+    for aux in secoes.get("cabecalho") or []:
+        txt = f"{doc['nome_funcao'](aux['funcao'])}: {_aluno(aux['titular'])}"
+        if aux["funcao"].tem_sobreaviso:
+            txt += f"  / SOBREAVISO: {_aluno(aux['sobreaviso'])}"
+        f.celula(1, 5, txt, tamanho=9)
+        f.nova_linha(13)
 
-    linhas_turma = escala.modelo.linhas()
+    linhas_turma = [(list(x) + ["", "", ""])[:3] for x in doc["turma"]]
     if linhas_turma:
-        f.celula(1, 4, "", borda=True)
-        f.celula(5, 5, "HORÁRIO", fill=CINZA)
+        f.celula(1, 4, "", fill=CINZA_ESCURO)
+        f.celula(5, 5, "HORÁRIO", fill=CINZA_ESCURO)
         f.nova_linha()
         for turma, pelotoes, horario in linhas_turma:
             f.celula(1, 2, turma)
@@ -120,21 +126,19 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
             f.nova_linha(22)
 
     if secoes.get("balizamento"):
-        f.celula(1, 2, "FUNÇÃO", fill=CINZA)
-        f.celula(3, 4, "ALUNOS", fill=CINZA)
-        f.celula(5, 5, "HORÁRIO", fill=CINZA)
+        f.celula(1, 2, "FUNÇÃO", fill=CINZA_ESCURO)
+        f.celula(3, 4, "ALUNOS", fill=CINZA_ESCURO)
+        f.celula(5, 5, "HORÁRIO", fill=CINZA_ESCURO)
         f.nova_linha()
         ini = f.linha
         for g in secoes["balizamento"]:
-            f.celula(1, 2, g["funcao"].nome.upper())
+            f.celula(1, 2, doc["nome_funcao"](g["funcao"]))
             for k, l in enumerate(g["pares"]):
                 f.celula(3 + k, 3 + k, _aluno(l["titular"]))
             if len(g["pares"]) == 1:
                 f.celula(4, 4, "")
             f.nova_linha()
-        item = secoes["balizamento"][0]["item"]
-        texto = (item.horario_final if item else "") + (f"\n({item.local})" if item and item.local else "")
-        f.mesclar_vertical(5, ini, f.linha - 1, texto, tamanho=7)
+        f.mesclar_vertical(5, ini, f.linha - 1, doc["horario_balizamento"], tamanho=7)
 
     if secoes.get("aluno_de_dia"):
         for col, txt in enumerate(["COMPANHIAS", "PELOTÕES", "ALUNO DE DIA", "SOBREAVISO", "HORÁRIO"], start=1):
@@ -142,53 +146,48 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
         f.nova_linha()
         ini = f.linha
         for l in secoes["aluno_de_dia"]:
-            f.celula(1, 1, f"{l['funcao'].nome.upper()} DA {str(l['companhia']).upper()}", alinhar=ESQUERDA, tamanho=9)
-            f.celula(2, 2, l["companhia"].faixa_pelotoes, tamanho=9)
+            f.celula(1, 1, f"{doc['nome_funcao'](l['funcao'])} DA {str(l['companhia']).upper()}{doc['sufixo_companhia']}", fill=CINZA, tamanho=9)
+            f.celula(2, 2, l["companhia"].faixa_pelotoes, fill=CINZA, tamanho=9)
             f.celula(3, 3, _aluno(l["titular"]))
             f.celula(4, 4, _aluno(l["sobreaviso"]))
             f.nova_linha()
-        item = secoes["aluno_de_dia"][0]["item"]
-        f.mesclar_vertical(5, ini, f.linha - 1, item.horario_final if item else "", tamanho=7)
+        f.mesclar_vertical(5, ini, f.linha - 1, doc["horario_aluno_de_dia"], tamanho=7)
 
     if secoes.get("missao"):
-        f.celula(1, 2, "MISSÃO", fill=CINZA)
-        f.celula(3, 3, "ALUNO ESCALADO", fill=CINZA)
-        f.celula(4, 4, "ALUNO ESCALADO", fill=CINZA)
-        f.celula(5, 5, "HORÁRIO", fill=CINZA)
+        f.celula(1, 2, "MISSÃO", fill=AZUL)
+        f.celula(3, 3, "ALUNO ESCALADO")
+        f.celula(4, 4, "ALUNO ESCALADO")
+        f.celula(5, 5, "HORÁRIO")
         f.nova_linha()
         ini = f.linha
         for g in secoes["missao"]:
-            f.celula(1, 2, g["funcao"].nome.upper(), tamanho=7)
+            f.celula(1, 2, doc["nome_funcao"](g["funcao"]), fill=AZUL, tamanho=7)
             for k, l in enumerate(g["pares"]):
                 f.celula(3 + k, 3 + k, _aluno(l["titular"]))
             if len(g["pares"]) == 1:
                 f.celula(4, 4, "")
             f.nova_linha()
-        item = secoes["missao"][0]["item"]
-        f.mesclar_vertical(5, ini, f.linha - 1, item.horario_final if item else "", tamanho=7)
+        f.mesclar_vertical(5, ini, f.linha - 1, doc["horario_missao"], tamanho=7)
 
     if secoes.get("manutencao"):
         f.celula(1, 5, "MANUTENÇÃO DO CFAP", fill=VERMELHO)
         f.nova_linha()
-        f.celula(1, 3, "LOCAL")
-        f.celula(4, 5, "PELOTÕES")
+        f.celula(1, 3, "LOCAL", fill=CINZA)
+        f.celula(4, 5, "PELOTÕES", fill=CINZA)
         f.nova_linha()
-        por_local = {}
-        for m in secoes["manutencao"]:
-            por_local.setdefault(m.local, []).append(m)
-        for local, ms in por_local.items():
-            f.celula(1, 3, local.nome.upper())
-            f.celula(4, 5, "/ ".join(f"{m.pelotao.numero}° PELOTÃO" if m.pelotao else "—" for m in ms))
+        for local, pels in linhas_manutencao(secoes["manutencao"]):
+            f.celula(1, 3, local)
+            f.celula(4, 5, pels)
             f.nova_linha()
 
-    for t in escala.modelo.textos.all():
-        if t.destaque:
-            f.celula(1, 5, f"{t.titulo}: " + " ".join(t.itens()), fill=AMARELO, tamanho=7)
+    for tipo, ls in blocos_de_texto(doc["textos"]):
+        if tipo == "obs":
+            f.celula(1, 5, ls[0], fill=AMARELO, tamanho=7)
             f.nova_linha(22)
         else:
-            f.celula(1, 5, f"{t.titulo}:", tamanho=7)
+            f.celula(1, 5, ls[0], fill=CINZA, tamanho=7)
             f.nova_linha()
-            for item in t.itens():
+            for item in ls[1:]:
                 f.celula(1, 5, item, tamanho=7, alinhar=ESQUERDA)
                 f.nova_linha(11 if len(item) < 150 else 20)
     if escala.observacao:
@@ -219,13 +218,17 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
 def _brasoes(ws, cfg, linhas):
     from openpyxl.drawing.image import Image as XLImage
 
-    for campo, celula in ((cfg.brasao_esquerdo, "A1"), (cfg.brasao_direito, "E1")):
-        if not campo:
-            continue
+    from .pdf import BRASAO_DIR_PADRAO, BRASAO_ESQ_PADRAO
+
+    for campo, padrao, celula in ((cfg.brasao_esquerdo, BRASAO_ESQ_PADRAO, "A1"), (cfg.brasao_direito, BRASAO_DIR_PADRAO, "E1")):
         try:
-            campo.open("rb")
-            img = XLImage(io.BytesIO(campo.read()))
-            campo.close()
+            if campo:
+                campo.open("rb")
+                dados = campo.read()
+                campo.close()
+            else:
+                dados = padrao.read_bytes()  # brasão que já vem com o sistema
+            img = XLImage(io.BytesIO(dados))
         except (FileNotFoundError, ValueError, OSError):
             continue
         altura = 14 * linhas * 1.33

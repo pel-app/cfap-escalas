@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Editar documento · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><div><p class="hint" style="margin:0 0 4px"><a href="{% url 'escala' %}?data={{ data_iso }}">Escala de {{ data|date:"d/m/Y" }}</a> › Editar documento</p>
+  <h1>Editar documento</h1></div>
+  <a class="btn ghost" href="{% url 'escala_pdf' %}?data={{ data_iso }}" target="_blank" rel="noopener">Abrir PDF</a></div>
+
+<p class="hint">Mudanças feitas aqui valem <b>só para a escala de {{ data|date:"d/m/Y" }}</b>. Os alunos escalados mudam na tela da escala (botão “Trocar”).{% if tem_ajustes %} <span class="pill warn">Este documento tem mudanças feitas à mão</span>{% endif %}</p>
+
+<form method="post">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
+<section class="panel"><h2>Título e turma</h2>
+  <div class="field"><label for="d-tit">Título</label><input id="d-tit" name="titulo" value="{{ info.titulo }}" style="width:100%"></div>
+  <div class="field"><label for="d-turma">Linhas da turma — uma por linha: TURMA | PELOTÕES | HORÁRIO</label>
+    <textarea id="d-turma" name="turma" rows="4" style="width:100%">{{ turma_texto }}</textarea></div>
+</section>
+
+<section class="panel"><h2>Nomes das funções e horários</h2>
+  {% for f, nome in funcoes %}
+  <div class="field"><label for="d-f{{ f.pk }}">{{ f.nome }}</label><input id="d-f{{ f.pk }}" name="nome_{{ f.pk }}" value="{{ nome }}" style="width:100%"></div>
+  {% endfor %}
+  {% if secoes.balizamento %}<div class="field"><label for="d-hb">Horário dos balizadores</label><textarea id="d-hb" name="horario_balizamento" rows="2" style="width:100%">{{ info.horario_balizamento }}</textarea></div>{% else %}<input type="hidden" name="horario_balizamento" value="{{ info.horario_balizamento }}">{% endif %}
+  {% if secoes.aluno_de_dia %}<div class="field"><label for="d-ha">Horário do Aluno de Dia</label><textarea id="d-ha" name="horario_aluno_de_dia" rows="2" style="width:100%">{{ info.horario_aluno_de_dia }}</textarea></div>{% else %}<input type="hidden" name="horario_aluno_de_dia" value="{{ info.horario_aluno_de_dia }}">{% endif %}
+  {% if secoes.missao %}<div class="field"><label for="d-hm">Horário das missões</label><textarea id="d-hm" name="horario_missao" rows="2" style="width:100%">{{ info.horario_missao }}</textarea></div>{% else %}<input type="hidden" name="horario_missao" value="{{ info.horario_missao }}">{% endif %}
+</section>
+
+<section class="panel"><h2>Manutenção do CFAP</h2>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Local</th><th>Pelotão</th><th>Apagar</th></tr></thead>
+    <tbody>
+    {% for m, local in manutencao %}
+      <tr><td><input name="man_local_{{ m.pk }}" value="{{ local }}" aria-label="Local"></td>
+        <td><select name="man_pel_{{ m.pk }}" aria-label="Pelotão"><option value="">—</option>{% for p in pelotoes %}<option value="{{ p.pk }}"{% if p.pk == m.pelotao_id %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></td>
+        <td><input type="checkbox" name="man_apagar_{{ m.pk }}" value="1" aria-label="Apagar esta linha"></td></tr>
+    {% endfor %}
+      <tr><td><input name="nova_local" placeholder="Incluir local (ex.: ANEXO III)" aria-label="Novo local"></td>
+        <td><select name="nova_pel" aria-label="Pelotão do novo local"><option value="">—</option>{% for p in pelotoes %}<option value="{{ p.pk }}">{{ p }}</option>{% endfor %}</select></td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p class="hint">Linhas do mesmo local saem juntas no documento (ex.: “24° PELOTÃO/ 25° PELOTÃO”).</p>
+</section>
+
+<section class="panel"><h2>Atribuições e observações</h2>
+  <p class="hint">Separe os blocos com uma linha em branco. A primeira linha de cada bloco é o título (fundo cinza); as demais são os itens. Bloco que começa com “OBS” sai numa faixa amarela.</p>
+  <textarea name="textos" rows="18" style="width:100%">{{ textos_texto }}</textarea>
+</section>
+
+{% if pode.escala_editar %}
+<div class="toolbar">
+  <button class="btn grande" name="acao" value="baixar">Salvar e baixar PDF</button>
+  <button class="btn" name="acao" value="salvar">Salvar</button>
+  {% if tem_ajustes %}<button class="btn ghost danger" name="acao" value="padrao" data-confirmar="Desfazer as mudanças deste documento e voltar ao padrão do modelo?">Voltar ao padrão</button>{% endif %}
+</div>
+{% endif %}
+</form>
+{% endblock %}

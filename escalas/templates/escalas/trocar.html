@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Trocar aluno · Escalas CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><div><p class="hint" style="margin:0 0 4px"><a href="{% url 'escala' %}?data={{ data_iso }}">Escala de {{ data|date:"d/m/Y" }}</a> › Trocar</p>
+  <h1>{{ rotulo }}</h1>
+  <p class="muted" style="margin:4px 0 0">Hoje: <b>{{ servico.aluno|default:"vaga em aberto" }}</b></p></div></div>
+
+<section class="panel">
+  <form class="toolbar" method="get">
+    <input name="busca" value="{{ busca }}" placeholder="Número ou nome do aluno" aria-label="Buscar aluno" autocomplete="off">
+    <button class="btn ghost">Buscar</button>
+    {% if busca %}<a class="btn ghost" href="?">Ver os próximos da fila</a>{% endif %}
+  </form>
+  <p class="hint">{% if busca %}Resultado da busca.{% else %}Os próximos na ordem do rodízio.{% endif %}
+    <span class="pill ok">Disponível</span> <span class="pill warn">Pode, com atenção</span> <span class="pill crit">Não pode</span>.
+    Escolher alguém que já cumpriu a função fica registrado como <b>escolha manual</b>.</p>
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Aluno</th><th>Pelotão</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+    {% for c in candidatos %}
+      <tr><td>{{ c.aluno }}</td><td>{{ c.aluno.pelotao|default:"—" }}</td>
+        <td><span class="pill {% if c.nivel == 'bloqueio' %}crit{% elif c.nivel == 'aviso' %}warn{% else %}ok{% endif %}">{{ c.texto }}</span></td>
+        <td class="r">{% if c.nivel != 'bloqueio' and pode.escala_editar %}
+          <form method="post" action="{% url 'escala_vaga' servico.pk %}">{% csrf_token %}<input type="hidden" name="aluno" value="{{ c.aluno.numero }}"><button class="btn sm">Escolher</button></form>
+        {% endif %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">Nenhum aluno encontrado.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if servico.aluno and pode.escala_editar %}
+  <form method="post" action="{% url 'escala_vaga' servico.pk %}" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="aluno" value="">
+    <button class="btn ghost danger" data-confirmar="Deixar a vaga em aberto?">Deixar a vaga em aberto</button></form>
+  {% endif %}
+</section>
+{% endblock %}

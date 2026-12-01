@@ -1,35 +1,92 @@
 {% extends "base.html" %}
-{% block titulo %}Alunos e impedimentos · Escalas CFAP{% endblock %}
+{% block titulo %}Alunos e alterações · Escalas CFAP{% endblock %}
 {% block conteudo %}
-<div class="pagehead"><h1>Alunos e impedimentos</h1>{% include "includes/datanav.html" with destino="alunos" %}</div>
+<div class="pagehead"><h1>Alunos e alterações</h1>{% include "includes/datanav.html" with destino="alunos" %}</div>
+
+<p class="hint">Quem tem alteração (DM, fora do CFAP, licença, férias, missão…) <b>não pode ser escalado em nenhum dia do período, do início ao último dia, inclusive</b>, e volta à escala no dia seguinte ao término. Na troca manual da escala ele aparece bloqueado, com o motivo.</p>
+
+{% if previa %}
+<section class="panel destaque"><h2>Conferir alterações</h2>
+  <p class="hint">Confira tipo e período de cada linha. Linhas com aluno não cadastrado ficam desmarcadas.</p>
+  <form method="post" action="{% url 'alteracoes_lista' %}">{% csrf_token %}
+    <input type="hidden" name="data" value="{{ data_iso }}"><input type="hidden" name="acao" value="salvar">
+    <input type="hidden" name="total" value="{{ previa|length }}">
+    <div class="tblwrap"><table class="tbl">
+      <thead><tr><th></th><th>Aluno</th><th>Alteração</th><th>Detalhe</th><th>Início</th><th>Término</th><th>Linha colada</th></tr></thead>
+      <tbody>
+      {% for l in previa %}
+        <tr>
+          <td><input type="checkbox" name="marcar_{{ forloop.counter0 }}" value="1" {% if not l.erro %}checked{% else %}disabled{% endif %} aria-label="Registrar esta linha"></td>
+          <td>{% if l.aluno %}{{ l.aluno }}{% else %}<span class="pill crit">{{ l.erro }}</span>{% endif %}
+              <input type="hidden" name="numero_{{ forloop.counter0 }}" value="{{ l.numero|default:'' }}"></td>
+          <td><select name="tipo_{{ forloop.counter0 }}" aria-label="Tipo">{% for v, n in tipos %}<option value="{{ v }}" {% if v == l.tipo %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></td>
+          <td><input name="detalhe_{{ forloop.counter0 }}" value="{{ l.detalhe }}" maxlength="80" aria-label="Detalhe"></td>
+          <td><input type="date" name="inicio_{{ forloop.counter0 }}" value="{{ l.inicio|date:'Y-m-d' }}" aria-label="Início"></td>
+          <td><input type="date" name="fim_{{ forloop.counter0 }}" value="{{ l.fim|date:'Y-m-d' }}" aria-label="Término"></td>
+          <td class="muted">{{ l.linha }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="toolbar"><button class="btn" type="submit">Registrar alterações marcadas</button>
+      <a class="btn ghost" href="{% url 'alunos' %}?data={{ data_iso }}">Cancelar</a></div>
+  </form>
+</section>
+{% endif %}
 
 {% if pode.impedimento %}
-<section class="panel"><h2>Registrar impedimento</h2>
-  <p class="hint">Registre aqui dispensas médicas, licenças, férias e missões. O aluno fica bloqueado na escala durante todo o período. Basta o tipo e o período: não é necessário lançar diagnóstico ou CID.</p>
+<section class="panel"><h2>Lançar alteração</h2>
+  <p class="hint">Informe o término <b>ou</b> quantos dias (ex.: início 01/12 e 3 dias = até 03/12). Não lance diagnóstico ou CID.</p>
   <form class="form" method="post" action="{% url 'impedimento_registrar' %}">{% csrf_token %}
     <input type="hidden" name="data" value="{{ data_iso }}">
     {% for campo in form %}
     <div class="field"><label for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}{{ campo.errors }}</div>
     {% endfor %}
+    {{ form.non_field_errors }}
     <button class="btn" type="submit">Registrar</button>
+  </form>
+</section>
+
+<section class="panel"><h2>Colar lista de alterações</h2>
+  <p class="hint">Uma por linha, com o número do aluno. Exemplos: <code>1018 DM até 02/12</code> · <code>1205 fora do CFAP 01/12 a 05/12</code> · <code>705 licença 3 dias</code>. Antes de registrar, o sistema mostra tudo para você conferir.</p>
+  <form method="post" action="{% url 'alteracoes_lista' %}">{% csrf_token %}
+    <input type="hidden" name="data" value="{{ data_iso }}">
+    <textarea name="texto" rows="5" style="width:100%" aria-label="Lista de alterações" placeholder="AL SD PM 1018 SILVA DM até 02/12">{{ texto_lista }}</textarea>
+    <div class="toolbar"><button class="btn" type="submit">Conferir</button></div>
   </form>
 </section>
 {% endif %}
 
-<section class="panel"><h2>Impedimentos em curso e futuros</h2>
+<section class="panel"><div class="ph"><h2>Indisponíveis em {{ data|date:"d/m" }}</h2><span class="muted">{{ indisponiveis|length }} aluno{{ indisponiveis|length|pluralize }}</span></div>
+  {% if indisponiveis %}
+  <div class="tblwrap"><table class="tbl">
+    <thead><tr><th>Aluno</th><th>Alteração</th><th>Até</th><th>Pode ser escalado a partir de</th></tr></thead>
+    <tbody>{% for i in indisponiveis %}
+      <tr><td><a href="{% url 'aluno_ficha' i.aluno.pk %}">{{ i.aluno }}</a></td><td>{{ i.tipo_curto }}{% if i.detalhe %} — {{ i.detalhe }}{% endif %}</td>
+        <td class="num">{{ i.fim|date:"d/m" }}</td><td class="num"><b>{{ i.volta_em|date:"d/m" }}</b></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted" style="margin:0">Todos disponíveis nesta data.</p>{% endif %}
+</section>
+
+<section class="panel"><h2>Alterações em curso e futuras</h2>
   {% if impedimentos %}
   <div class="tblwrap"><table class="tbl">
-    <thead><tr><th>Aluno</th><th>Tipo</th><th>Período</th><th>Situação</th><th>Documento</th><th></th></tr></thead>
+    <thead><tr><th>Aluno</th><th>Alteração</th><th>Período</th><th>Volta em</th><th>Situação</th><th>Documento</th><th></th></tr></thead>
     <tbody>
     {% for i in impedimentos %}
-      <tr><td><a href="{% url 'aluno_ficha' i.aluno.pk %}">{{ i.aluno }}</a></td><td>{{ i.get_tipo_display }}</td><td class="num">{{ i.inicio|date:"d/m" }} a {{ i.fim|date:"d/m" }}</td>
-        <td>{% if i.em_curso %}<span class="pill crit">Em curso</span>{% else %}<span class="pill info">Programado</span>{% endif %}</td>
+      <tr><td><a href="{% url 'aluno_ficha' i.aluno.pk %}">{{ i.aluno }}</a></td><td>{{ i.tipo_curto }}{% if i.detalhe %} — {{ i.detalhe }}{% endif %}</td>
+        <td class="num">{{ i.inicio|date:"d/m" }} a {{ i.fim|date:"d/m" }}</td><td class="num">{{ i.volta_em|date:"d/m" }}</td>
+        <td>{% if i.em_curso %}<span class="pill crit">Em curso</span>{% else %}<span class="pill info">Programada</span>{% endif %}</td>
         <td>{{ i.documento|default:"—" }}</td>
-        <td class="r">{% if pode.impedimento %}<form method="post" action="{% url 'impedimento_encerrar' i.pk %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost sm danger" data-confirmar="Confirmar?">Remover</button></form>{% endif %}</td></tr>
+        <td class="r">{% if pode.impedimento %}
+          <form method="post" action="{% url 'impedimento_voltou' i.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost sm" title="Encerra a alteração ontem: já pode ser escalado nesta data">Voltou em {{ data|date:"d/m" }}</button></form>
+          <form method="post" action="{% url 'impedimento_encerrar' i.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost sm danger" data-confirmar="Apagar esta alteração (lançada por engano)?">Apagar</button></form>
+        {% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}<p class="muted" style="margin:0">Nenhum impedimento registrado a partir desta data.</p>{% endif %}
+  {% else %}<p class="muted" style="margin:0">Nenhuma alteração a partir desta data.</p>{% endif %}
 </section>
 
 {% if pode.cadastros %}
@@ -51,7 +108,7 @@
     <tbody>
     {% for e in efetivo %}
       <tr><td class="num">{{ e.aluno.numero }}</td><td><a href="{% url 'aluno_ficha' e.aluno.pk %}">{{ e.aluno.nome_guerra }}</a></td><td>{{ e.aluno.pelotao|default:"—" }}</td>
-        <td>{% if e.impedimento %}<span class="pill crit">{{ e.impedimento.get_tipo_display }} até {{ e.impedimento.fim|date:"d/m" }}</span>{% elif e.funcao_hoje %}<span class="pill info">{{ e.funcao_hoje.funcao.nome }}{% if e.funcao_hoje.tipo == "sobreaviso" %} (sobreaviso){% endif %}</span>{% else %}<span class="pill ok">Disponível</span>{% endif %}</td>
+        <td>{% if e.impedimento %}<span class="pill crit" title="Pode ser escalado a partir de {{ e.impedimento.volta_em|date:'d/m' }}">{{ e.impedimento.tipo_curto }} até {{ e.impedimento.fim|date:"d/m" }}</span>{% elif e.funcao_hoje %}<span class="pill info">{{ e.funcao_hoje.funcao.nome }}{% if e.funcao_hoje.tipo == "sobreaviso" %} (sobreaviso){% endif %}</span>{% else %}<span class="pill ok">Disponível</span>{% endif %}</td>
         <td class="r num">{{ e.carga|floatformat:"-1" }}</td>
         <td class="num">{{ e.ultimo|date:"d/m"|default:"—" }}</td><td class="num">{{ e.proximo|date:"d/m"|default:"—" }}</td>
         <td class="r">{% if e.aluno.material %}<a class="btn ghost sm" href="{% url 'material' %}?aluno={{ e.aluno.pk }}">{{ e.aluno.material }} ite{{ e.aluno.material|pluralize:"m,ns" }}</a>{% else %}<span class="muted">—</span>{% endif %}</td></tr>

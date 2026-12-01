@@ -1,167 +1,261 @@
 """
-Gera o PDF da "Escala de Expediente e Serviço Interno CFP" no layout oficial,
-pronto para enviar no grupo ou assinar no gov.br.
+Gera o PDF da "Escala de Expediente e Serviço Interno CFP" igual aos documentos oficiais
+assinados (28, 29 e 30/11/2026): moldura em volta de tudo, brasão do Estado do Pará à esquerda
+e da PMPA à direita, cores medidas nos originais, sempre numa página só.
+
+Não depende de internet nem de serviço externo: usa só a biblioteca reportlab e a fonte
+Helvetica, que já vem nela.
 """
 
 import io
+from pathlib import Path
 from xml.sax.saxutils import escape
 
+from django.conf import settings
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Image, KeepInFrame, Paragraph, SimpleDocTemplate, Table, TableStyle
+from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
+from reportlab.platypus import Paragraph, Table, TableStyle
 
-VERMELHO = colors.HexColor("#F26B6B")
-CINZA = colors.HexColor("#E6E6E6")
-AMARELO = colors.HexColor("#FFFF00")
-LARGURA = 190 * mm
-COLUNAS = [LARGURA * p for p in (0.22, 0.13, 0.245, 0.245, 0.16)]
+from .documento import (
+    LINHA_EM_BRANCO, blocos_de_texto, cabecalho_dia, info_documento, linhas_manutencao, nome_aluno,
+)
 
+# cores medidas no PDF oficial assinado
+VERMELHO = colors.Color(250 / 255, 95 / 255, 95 / 255)
+CINZA = colors.Color(231 / 255, 230 / 255, 230 / 255)
+CINZA_ESCURO = colors.Color(217 / 255, 217 / 255, 217 / 255)
+AZUL = colors.Color(214 / 255, 220 / 255, 228 / 255)
+AMARELO = colors.Color(1, 1, 0)
 
-def _p(texto, tam=6.8, negrito=True, alinhar=TA_CENTER):
-    estilo = ParagraphStyle(
-        "c", fontName="Helvetica-Bold" if negrito else "Helvetica", fontSize=tam,
-        leading=tam + 1.6, alignment=alinhar, textColor=colors.black,
-    )
-    return Paragraph(escape(str(texto or "")).replace("\n", "<br/>"), estilo)
+PAGINA_L, PAGINA_A = A4
+X0 = 7.5 * mm            # margem esquerda da moldura
+LARGURA = 195 * mm       # largura da moldura
+Y0 = 19 * mm             # a moldura começa na mesma altura do original (medido do topo)
+LIMITE = 287 * mm        # a moldura não pode passar daqui
+COLUNAS = [LARGURA * f for f in (0.193, 0.153, 0.233, 0.231, 0.19)]
 
-
-def _aluno(s):
-    return str(s.aluno).upper() if s and s.aluno else "—"
-
-
-def _imagem(campo, altura):
-    if not campo:
-        return ""
-    try:
-        campo.open("rb")
-        dados = io.BytesIO(campo.read())
-        campo.close()
-        img = Image(dados)
-        prop = altura / img.drawHeight
-        img.drawHeight, img.drawWidth = altura, img.drawWidth * prop
-        return img
-    except Exception:
-        return ""
+PASTA_BRASOES = Path(settings.BASE_DIR) / "static" / "brasoes"
+BRASAO_ESQ_PADRAO = PASTA_BRASOES / "brasao_estado_para.png"
+BRASAO_DIR_PADRAO = PASTA_BRASOES / "brasao_pmpa.png"
 
 
-def escala_pdf(data, escala, secoes, cfg, dia_nome):
+def _brasao(campo, padrao):
+    """Brasão enviado na Configuração; se não houver, o padrão que já vem com o sistema."""
+    if campo:
+        try:
+            campo.open("rb")
+            dados = campo.read()
+            campo.close()
+            return ImageReader(io.BytesIO(dados))
+        except Exception:
+            pass
+    return ImageReader(str(padrao)) if padrao.exists() else None
+
+
+def _montar(data, escala, secoes, cfg, k):
+    info = info_documento(escala, secoes, cfg)
     linhas, estilos = [], []
+    largura_cel = {}     # (linha, coluna) -> largura real da célula (com as colunas mescladas)
+    verticais = []       # (linha inicial, linha final) das células HORÁRIO mescladas na vertical
 
-    def linha(celulas, spans=(), fundo=None, fundo_cols=None):
+    def cel(texto, tam=7.2, esquerda=False):
+        estilo = ParagraphStyle(
+            "c", fontName="Helvetica-Bold", fontSize=tam * k, leading=tam * k * 1.15,
+            alignment=TA_LEFT if esquerda else TA_CENTER, textColor=colors.black,
+        )
+        return Paragraph(escape(str(texto or "")).replace("\n", "<br/>"), estilo)
+
+    def linha(celulas, spans=(), fundos=()):
         r = len(linhas)
         celulas = list(celulas) + [""] * (5 - len(celulas))
         linhas.append(celulas)
         for c0, c1 in spans:
             estilos.append(("SPAN", (c0, r), (c1, r)))
-        if fundo:
-            c0, c1 = fundo_cols or (0, 4)
-            estilos.append(("BACKGROUND", (c0, r), (c1, r), fundo))
+            largura_cel[(r, c0)] = sum(COLUNAS[c0:c1 + 1])
+        for c0, c1, cor in fundos:
+            estilos.append(("BACKGROUND", (c0, r), (c1, r), cor))
         return r
 
-    # cabeçalho institucional com brasões
-    cab = [l.strip() for l in cfg.cabecalho.splitlines() if l.strip()]
-    estilo_cab = ParagraphStyle("cab", fontName="Helvetica", fontSize=8.6, leading=10.4, alignment=TA_CENTER)
-    corpo = "<br/>".join(escape(l) for l in cab[:-1])
-    if cab:
-        corpo += ("<br/>" if corpo else "") + f"<b>{escape(cab[-1])}</b>"
-    r_cab = linha([_imagem(cfg.brasao_esquerdo, 17 * mm), Paragraph(corpo, estilo_cab), "", "",
-                   _imagem(cfg.brasao_direito, 17 * mm)], spans=[(1, 3)])
-
-    r_ini = linha([_p(cfg.titulo_documento, 9.5)], spans=[(0, 4)], fundo=VERMELHO)
-    aux = secoes["cabecalho"][0] if secoes.get("cabecalho") else None
-    info = [f"DATA: {data:%d/%m/%Y} ({dia_nome})",
-            f"OFICIAL DE DIA: {escala.oficial_dia or '________________'}",
-            f"ADJUNTO AO OF. DE DIA: {escala.adjunto or '________________'}"]
-    if aux:
-        txt = f"{aux['funcao'].nome.upper()}: {_aluno(aux['titular'])}"
-        if aux["sobreaviso"]:
-            txt += f" / SOBREAVISO: {_aluno(aux['sobreaviso'])}"
-        info.append(txt)
-    linha([_p("\n".join(info), 8)], spans=[(0, 4)], fundo=CINZA)
-
-    turma = escala.modelo.linhas()
-    if turma:
-        linha(["", "", "", "", _p("HORÁRIO")], spans=[(0, 3)], fundo=CINZA, fundo_cols=(4, 4))
-        for t, pel, hor in turma:
-            linha([_p(t), "", _p(pel), "", _p(hor, 6)], spans=[(0, 1), (2, 3)])
-
-    def bloco_vertical(ini, fim, texto):
+    def vertical(ini, fim, texto, tam):
+        """Coluna HORÁRIO mesclada ao lado de um grupo de linhas."""
+        linhas[ini][4] = cel(texto, tam)
         if fim > ini:
             estilos.append(("SPAN", (4, ini), (4, fim)))
-        linhas[ini][4] = _p(texto, 6.2)
+            verticais.append((ini, fim))
 
+    def cabe(texto, tam, largura):
+        """Reduz a fonte só o necessário para o texto caber numa linha (ex.: “ALUNO DE DIA DA 2ª CIA CFP”)."""
+        disponivel = largura - 2 * 0.6 * mm
+        while tam > 5 and stringWidth(texto, "Helvetica-Bold", tam * k) > disponivel:
+            tam -= 0.2
+        return tam
+
+    def par(pares, i):
+        return cel(nome_aluno(pares[i]["titular"])) if len(pares) > i else ""
+
+    # título e identificação do dia
+    linha([cel(info["titulo"], 10.5)], [(0, 4)], [(0, 4, VERMELHO)])
+    linha([cel("\n".join([
+        cabecalho_dia(data),
+        f"OFICIAL DE DIA: {escala.oficial_dia or LINHA_EM_BRANCO}",
+        f"ADJUNTO AO OF. DE DIA: {escala.adjunto or LINHA_EM_BRANCO}",
+    ]), 8.6)], [(0, 4)], [(0, 4, CINZA)])
+    for aux in secoes.get("cabecalho") or []:
+        txt = f"{info['nome_funcao'](aux['funcao'])}: {nome_aluno(aux['titular'])}"
+        if aux["funcao"].tem_sobreaviso:
+            txt += f"  / SOBREAVISO: {nome_aluno(aux['sobreaviso'])}"
+        linha([cel(txt, 8.6)], [(0, 4)])
+
+    # turma
+    linha(["", "", "", "", cel("HORÁRIO", 6.4)], [(0, 3)], [(0, 4, CINZA_ESCURO)])
+    for t, p, h in [(list(x) + ["", "", ""])[:3] for x in info["turma"]]:
+        linha([cel(t, 7), "", cel(p, 6.6), "", cel(h, 6)], [(0, 1), (2, 3)])
+
+    # balizamento
     if secoes.get("balizamento"):
-        linha([_p("FUNÇÃO"), "", _p("ALUNOS"), "", _p("HORÁRIO")], spans=[(0, 1), (2, 3)], fundo=CINZA)
+        linha([cel("FUNÇÃO"), "", cel("ALUNOS"), "", cel("HORÁRIO")], [(0, 1), (2, 3)], [(0, 4, CINZA_ESCURO)])
         ini = len(linhas)
         for g in secoes["balizamento"]:
-            alunos = [_p(_aluno(l["titular"])) for l in g["pares"]] + [""]
-            linha([_p(g["funcao"].nome.upper()), "", alunos[0], alunos[1] if len(g["pares"]) > 1 else ""], spans=[(0, 1)])
-        item = secoes["balizamento"][0]["item"]
-        bloco_vertical(ini, len(linhas) - 1, (item.horario_final if item else "") + (f"\n({item.local})" if item and item.local else ""))
+            linha([cel(info["nome_funcao"](g["funcao"])), "", par(g["pares"], 0), par(g["pares"], 1)], [(0, 1)])
+        vertical(ini, len(linhas) - 1, info["horario_balizamento"], 6)
 
+    # Aluno de Dia das companhias
     if secoes.get("aluno_de_dia"):
-        linha([_p(t) for t in ("COMPANHIAS", "PELOTÕES", "ALUNO DE DIA", "SOBREAVISO", "HORÁRIO")], fundo=VERMELHO)
+        linha([cel(t, 7) for t in ("COMPANHIAS", "PELOTÕES", "ALUNO DE DIA", "SOBREAVISO", "HORÁRIO")],
+              fundos=[(0, 4, VERMELHO)])
         ini = len(linhas)
         for l in secoes["aluno_de_dia"]:
-            linha([_p(f"{l['funcao'].nome.upper()} DA {str(l['companhia']).upper()}", 7.4, alinhar=TA_LEFT),
-                   _p(l["companhia"].faixa_pelotoes, 7.4), _p(_aluno(l["titular"])), _p(_aluno(l["sobreaviso"]))])
-        item = secoes["aluno_de_dia"][0]["item"]
-        bloco_vertical(ini, len(linhas) - 1, item.horario_final if item else "")
+            cia, nome = l["companhia"], info["nome_funcao"](l["funcao"])
+            rotulo = f"{nome} DA {str(cia).upper()}{info['sufixo_companhia']}" if cia else nome
+            linha([cel(rotulo, cabe(rotulo, 8.6, COLUNAS[0])), cel(cia.faixa_pelotoes if cia else "", 8.6),
+                   cel(nome_aluno(l["titular"])), cel(nome_aluno(l["sobreaviso"]))], fundos=[(0, 1, CINZA)])
+        vertical(ini, len(linhas) - 1, info["horario_aluno_de_dia"], 6.4)
 
+    # missões
     if secoes.get("missao"):
-        linha([_p("MISSÃO"), "", _p("ALUNO ESCALADO"), _p("ALUNO ESCALADO"), _p("HORÁRIO")], spans=[(0, 1)], fundo=CINZA)
+        linha([cel("MISSÃO", 8.4), "", cel("ALUNO ESCALADO"), cel("ALUNO ESCALADO"), cel("HORÁRIO")],
+              [(0, 1)], [(0, 1, AZUL)])
         ini = len(linhas)
         for g in secoes["missao"]:
-            alunos = [_p(_aluno(l["titular"])) for l in g["pares"]]
-            linha([_p(g["funcao"].nome.upper(), 6.2), "", alunos[0], alunos[1] if len(alunos) > 1 else ""], spans=[(0, 1)])
-        item = secoes["missao"][0]["item"]
-        bloco_vertical(ini, len(linhas) - 1, item.horario_final if item else "")
+            linha([cel(info["nome_funcao"](g["funcao"]), 6.8), "", par(g["pares"], 0), par(g["pares"], 1)],
+                  [(0, 1)], [(0, 1, AZUL)])
+        vertical(ini, len(linhas) - 1, info["horario_missao"], 6.4)
 
-    if secoes.get("manutencao"):
-        linha([_p("MANUTENÇÃO DO CFAP", 7.6)], spans=[(0, 4)], fundo=VERMELHO)
-        linha([_p("LOCAL"), "", "", _p("PELOTÕES")], spans=[(0, 2), (3, 4)])
-        por_local = {}
-        for m in secoes["manutencao"]:
-            por_local.setdefault(m.local, []).append(m)
-        for local, ms in por_local.items():
-            pels = "/ ".join(f"{m.pelotao.numero}° PELOTÃO" if m.pelotao else "—" for m in ms)
-            linha([_p(local.nome.upper()), "", "", _p(pels)], spans=[(0, 2), (3, 4)])
+    # manutenção
+    manut = linhas_manutencao(secoes.get("manutencao") or [])
+    if manut:
+        linha([cel("MANUTENÇÃO DO CFAP", 10)], [(0, 4)], [(0, 4, VERMELHO)])
+        linha([cel("LOCAL", 8.4), "", "", cel("PELOTÕES", 8.4)], [(0, 2), (3, 4)], [(0, 4, CINZA)])
+        for local, pels in manut:
+            linha([cel(local, 8.2), "", "", cel(pels, 8.2)], [(0, 2), (3, 4)])
 
-    for t in escala.modelo.textos.all():
-        if t.destaque:
-            linha([_p(f"{t.titulo}: " + " ".join(t.itens()), 6)], spans=[(0, 4)], fundo=AMARELO)
+    # atribuições e observações
+    for tipo, ls in blocos_de_texto(info["textos"]):
+        if tipo == "obs":
+            linha([cel(ls[0], 6.4)], [(0, 4)], [(0, 4, AMARELO)])
         else:
-            linha([_p(f"{t.titulo}:", 6.2)], spans=[(0, 4)])
-            for item in t.itens():
-                linha([_p(item, 6, alinhar=TA_LEFT)], spans=[(0, 4)])
+            linha([cel(ls[0], 6.8)], [(0, 4)], [(0, 4, CINZA)])
+            for item in ls[1:]:
+                linha([cel(item, 6.8, esquerda=True)], [(0, 4)])
     if escala.observacao:
-        linha([_p(f"OBS.: {escala.observacao}", 6.2, alinhar=TA_LEFT)], spans=[(0, 4)])
-    r_fim = linha([_p(f"ESCALANTE: {cfg.escalante or '________________'}", 6.2, alinhar=TA_LEFT)], spans=[(0, 4)])
-    linha([""], spans=[(0, 4)])
-    linha([_p((cfg.assinante_nome or "________________________________") + "\n" + cfg.assinante_cargo, 7, negrito=False)],
-          spans=[(0, 4)])
+        linha([cel(f"OBS.: {escala.observacao}", 6, esquerda=True)], [(0, 4)])
+    linha([cel(f"ESCALANTE: {cfg.escalante or LINHA_EM_BRANCO}", 6.8, esquerda=True)], [(0, 4)])
 
     estilos += [
-        ("GRID", (0, r_ini), (4, r_fim), 0.6, colors.black),
+        ("GRID", (0, 0), (-1, -1), 0.18 * mm, colors.black),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 0.6),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 0.8),
-        ("LEFTPADDING", (0, 0), (-1, -1), 2),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
-        ("ALIGN", (4, r_cab), (4, r_cab), "RIGHT"),
-        ("BOTTOMPADDING", (0, r_cab), (-1, r_cab), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 0.22 * k * mm),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0.22 * k * mm),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0.6 * mm),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0.6 * mm),
     ]
-    tabela = Table(linhas, colWidths=COLUNAS, repeatRows=0)
-    tabela.setStyle(TableStyle(estilos))
+    # Altura de cada linha calculada aqui, pela largura real de cada célula
+    # (o reportlab sozinho mede a célula mesclada como se tivesse uma coluna só e deixa a linha alta demais).
+    pad_v, pad_h = 2 * 0.22 * k * mm, 2 * 0.6 * mm
 
-    saida = io.BytesIO()
-    doc = SimpleDocTemplate(
-        saida, pagesize=A4, leftMargin=10 * mm, rightMargin=10 * mm, topMargin=10 * mm, bottomMargin=10 * mm,
-        title=f"Escala de Serviço Interno CFP - {data:%d.%m.%y} ({dia_nome})", author=cfg.escalante or "CFAP",
-    )
-    # sempre numa página só, como o documento oficial (reduz se for preciso)
-    doc.build([KeepInFrame(LARGURA, 277 * mm, [tabela], mode="shrink")])
-    return saida.getvalue()
+    def altura(r, c):
+        x = linhas[r][c]
+        if not isinstance(x, Paragraph):
+            return 0
+        return x.wrap(largura_cel.get((r, c), COLUNAS[c]) - pad_h, PAGINA_A)[1] + pad_v
+
+    em_vertical = {(r, 4) for ini, fim in verticais for r in range(ini, fim + 1)}
+    alturas = [max([altura(r, c) for c in range(5) if (r, c) not in em_vertical] + [0]) for r in range(len(linhas))]
+    for r, alt in enumerate(alturas):
+        if alt == 0:   # linha só com a coluna HORÁRIO (ex.: título da turma)
+            alturas[r] = altura(r, 4) or 3 * k * mm
+    for ini, fim in verticais:  # a célula mesclada precisa caber nas linhas que ocupa
+        falta = altura(ini, 4) - sum(alturas[ini:fim + 1])
+        if falta > 0:
+            for r in range(ini, fim + 1):
+                alturas[r] += falta / (fim - ini + 1)
+
+    tabela = Table(linhas, colWidths=COLUNAS, rowHeights=alturas)
+    tabela.setStyle(TableStyle(estilos))
+    return tabela
+
+
+def _desenhar(c, data, escala, secoes, cfg, k):
+    """Desenha a página. Devolve onde a moldura terminou (medido do topo)."""
+    def topo(y):  # o reportlab mede de baixo para cima
+        return PAGINA_A - y
+
+    centro = X0 + LARGURA / 2
+
+    # cabeçalho institucional (última linha em negrito)
+    cab = [l.strip() for l in (cfg.cabecalho or "").splitlines() if l.strip()]
+    passo = 3.85 * k * mm
+    for i, texto in enumerate(cab):
+        c.setFont("Helvetica-Bold" if i == len(cab) - 1 else "Helvetica", 9.6 * k)
+        c.drawCentredString(centro, topo(Y0 + 1.2 * mm + 2.9 * k * mm + i * passo), texto)
+    alt_cab = max(len(cab) * passo + 1.2 * mm, 13.5 * k * mm)
+
+    for img, lado in ((_brasao(cfg.brasao_esquerdo, BRASAO_ESQ_PADRAO), "esq"),
+                      (_brasao(cfg.brasao_direito, BRASAO_DIR_PADRAO), "dir")):
+        if not img:
+            continue
+        iw, ih = img.getSize()
+        h = alt_cab - 0.8 * mm
+        w = h * iw / ih
+        x = X0 + 0.8 * mm if lado == "esq" else X0 + LARGURA - 0.8 * mm - w
+        c.drawImage(img, x, topo(Y0 + 0.4 * mm + h), w, h, mask="auto")
+
+    tabela = _montar(data, escala, secoes, cfg, k)
+    _, alt_tab = tabela.wrapOn(c, LARGURA, PAGINA_A)
+    fim_tab = Y0 + alt_cab + alt_tab
+    tabela.drawOn(c, X0, topo(fim_tab))
+
+    # assinatura dentro da moldura
+    y_ass = fim_tab + 13 * k * mm
+    c.setFont("Helvetica", 6.8 * k)
+    c.drawCentredString(centro, topo(y_ass), cfg.assinante_nome or "________________________________")
+    c.setFont("Helvetica", 6 * k)
+    c.drawCentredString(centro, topo(y_ass + 2.8 * k * mm), cfg.assinante_cargo or "")
+    y1 = y_ass + 4.2 * k * mm
+
+    c.setLineWidth(0.25 * mm)
+    c.rect(X0, topo(y1), LARGURA, y1 - Y0)  # moldura em volta de tudo
+    return y1
+
+
+def escala_pdf(data, escala, secoes, cfg, dia_nome):
+    """PDF de uma página. Se o conteúdo não couber, reduz tudo um pouco e tenta de novo."""
+    titulo = f"ESCALA DE SERVICO INTERNO CFP - {data:%d.%m.%y} ({dia_nome})"
+    k = 0.84  # escala que reproduz o tamanho do original
+    while True:
+        saida = io.BytesIO()
+        c = canvas.Canvas(saida, pagesize=A4)
+        c.setTitle(titulo)
+        c.setAuthor(cfg.escalante or "CFAP")
+        fim = _desenhar(c, data, escala, secoes, cfg, k)
+        if fim <= LIMITE or k <= 0.5:
+            c.showPage()
+            c.save()
+            return saida.getvalue()
+        k -= 0.05

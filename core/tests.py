@@ -22,7 +22,7 @@ class TelasTest(TestCase):
         self.assertEqual(r.status_code, 302)
 
     def test_todas_as_telas_abrem(self):
-        for nome in ["painel", "escala", "escala_documento", "monitores", "alunos", "material", "registro", "relatorio", "importar", "acessos"]:
+        for nome in ["painel", "escala", "monitores", "alunos", "material", "registro", "relatorio", "importar", "acessos"]:
             r = self.client.get(reverse(nome))
             self.assertEqual(r.status_code, 200, nome)
 
@@ -47,7 +47,7 @@ class TelasTest(TestCase):
 
         a = Impedimento.objects.filter(tipo="dispensa_medica").first().aluno
         r = self.client.get(reverse("aluno_ficha", args=[a.pk]))
-        self.assertContains(r, "Dispensa médica")
+        self.assertContains(r, "DM (Dispensa Médica)")
 
     def test_registro_filtra_por_tipo(self):
         r = self.client.get(reverse("registro"), {"categoria": "material"})

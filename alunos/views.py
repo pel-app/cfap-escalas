@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django import forms
 from django.contrib import messages
@@ -14,28 +14,66 @@ from core.utils import contexto_data, data_da_tela
 from escalas import regras
 from escalas.models import Servico
 
+from .alteracoes import ler_lista, periodo_por_dias
 from .models import Aluno, Impedimento, Pelotao
 
 
-class ImpedimentoForm(forms.ModelForm):
-    class Meta:
-        model = Impedimento
-        fields = ["aluno", "tipo", "inicio", "fim", "documento"]
-        widgets = {
-            "inicio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "fim": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "documento": forms.TextInput(attrs={"placeholder": "Atestado, BI, ordem de serviço"}),
-        }
+class ImpedimentoForm(forms.Form):
+    """Lançar uma alteração. O término pode ser dado pela data ou por “quantos dias”."""
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["aluno"].queryset = Aluno.objects.filter(ativo=True)
-        self.fields["aluno"].empty_label = "Selecione o aluno"
+    numero = forms.IntegerField(label="Número do aluno", min_value=1,
+                                widget=forms.NumberInput(attrs={"placeholder": "1018", "inputmode": "numeric"}))
+    tipo = forms.ChoiceField(label="Alteração", choices=Impedimento.TIPOS)
+    detalhe = forms.CharField(label="Detalhe (opcional)", required=False, max_length=80,
+                              widget=forms.TextInput(attrs={"placeholder": "Ex.: curso externo. Sem diagnóstico/CID"}))
+    inicio = forms.DateField(label="Início", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    dias = forms.IntegerField(label="Quantos dias", required=False, min_value=1, max_value=365,
+                              widget=forms.NumberInput(attrs={"placeholder": "ou o término →"}))
+    fim = forms.DateField(label="Término (último dia)", required=False,
+                          widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    documento = forms.CharField(label="Documento (opcional)", required=False, max_length=120,
+                                widget=forms.TextInput(attrs={"placeholder": "Atestado, BI, ordem de serviço"}))
+
+    def clean_numero(self):
+        n = self.cleaned_data["numero"]
+        self.aluno = Aluno.objects.filter(numero=n, ativo=True).first()
+        if not self.aluno:
+            raise forms.ValidationError(f"Não há aluno ativo com o número {n}.")
+        return n
+
+    def clean(self):
+        d = super().clean()
+        ini = d.get("inicio")
+        if ini:
+            if d.get("dias"):
+                d["fim"] = periodo_por_dias(ini, d["dias"])
+            elif not d.get("fim"):
+                d["fim"] = ini
+            if d["fim"] < ini:
+                self.add_error("fim", "O término precisa ser igual ou depois do início.")
+        return d
+
+    def criar(self, usuario):
+        d = self.cleaned_data
+        return Impedimento.objects.create(aluno=self.aluno, tipo=d["tipo"], detalhe=d.get("detalhe", "").upper(),
+                                          inicio=d["inicio"], fim=d["fim"], documento=d.get("documento", ""),
+                                          criado_por=usuario)
+
+
+def _avisar_escalas(request, imps):
+    """Depois de lançar alterações: avisa se o aluno já estava numa escala pronta do período."""
+    avisos = []
+    for imp in imps:
+        for s in Servico.objects.filter(aluno=imp.aluno, data__range=(imp.inicio, imp.fim)).select_related("funcao"):
+            avisos.append(f"{imp.aluno} em {s.data:%d/%m} ({s.funcao.nome}{' – sobreaviso' if s.tipo == 'sobreaviso' else ''})")
+    if avisos:
+        messages.warning(request, "Atenção: já estava(m) escalado(s): " + "; ".join(avisos)
+                         + ". Abra a escala do dia e use “Substituir” (o sobreaviso entra).")
 
 
 @login_required
 @exige_tela("alunos")
-def tela(request, form=None):
+def tela(request, form=None, previa=None, texto_lista=""):
     data = data_da_tela(request)
     ctx = contexto_data(data)
     p = regras.Planejador(data)
@@ -43,6 +81,7 @@ def tela(request, form=None):
     impedimentos = Impedimento.objects.filter(fim__gte=data).select_related("aluno").order_by("inicio")
     for i in impedimentos:
         i.em_curso = i.inicio <= data
+    indisponiveis = [i for i in impedimentos if i.em_curso]
 
     inicio_carga = data - timedelta(days=regras.JANELA_CARGA)
     alunos = Aluno.objects.filter(ativo=True).select_related("pelotao__companhia").annotate(
@@ -64,13 +103,21 @@ def tela(request, form=None):
         })
 
     ctx.update({
-        "form": form or ImpedimentoForm(initial={"inicio": data, "fim": data}),
+        "form": form or ImpedimentoForm(initial={"inicio": data}),
         "impedimentos": impedimentos,
+        "indisponiveis": indisponiveis,
+        "previa": previa,
+        "texto_lista": texto_lista,
+        "tipos": Impedimento.TIPOS,
         "efetivo": efetivo,
         "janela": regras.JANELA_CARGA,
         "aba": "alunos",
     })
     return render(request, "alunos/tela.html", ctx)
+
+
+def _voltar_alunos(request):
+    return redirect(f"{reverse('alunos')}?data={data_da_tela(request).isoformat()}")
 
 
 @login_required
@@ -81,22 +128,72 @@ def registrar_impedimento(request):
     if not form.is_valid():
         messages.error(request, "Confira os campos destacados.")
         return tela(request, form=form)
-    imp = form.save(commit=False)
-    imp.criado_por = request.user
-    imp.save()
-    registrar(request.user, f"Impedimento: {imp.aluno} · {imp.get_tipo_display()} de {imp.inicio:%d/%m} a {imp.fim:%d/%m}", "impedimento")
+    imp = form.criar(request.user)
+    registrar(request.user, f"Alteração: {imp.aluno} · {imp.motivo}", "impedimento")
+    messages.success(request, f"Alteração registrada. {imp.aluno} fica fora da escala de {imp.inicio:%d/%m} a "
+                              f"{imp.fim:%d/%m} e pode ser escalado a partir de {imp.volta_em:%d/%m}.")
+    _avisar_escalas(request, [imp])
+    return _voltar_alunos(request)
 
-    afetados = Servico.objects.filter(aluno=imp.aluno, data__range=(imp.inicio, imp.fim)).select_related("funcao")
-    if afetados:
-        lista = ", ".join(f"{s.data:%d/%m} ({s.funcao.nome})" for s in afetados)
-        messages.warning(
-            request,
-            f"Impedimento registrado. Atenção: {imp.aluno} já estava escalado em {lista}. "
-            "Use “Substituir pelo sobreaviso” no Painel ou na Escala.",
-        )
+
+@login_required
+@require_POST
+@exige("impedimento")
+def alteracoes_lista(request):
+    """Colar uma lista: primeiro mostra a prévia para conferir; depois registra as linhas marcadas."""
+    data = data_da_tela(request)
+    if request.POST.get("acao") != "salvar":
+        texto = request.POST.get("texto", "")
+        ativos = {a.numero: a for a in Aluno.objects.filter(ativo=True)}
+        previa = ler_lista(texto, data, ativos)
+        if not previa:
+            messages.error(request, "Nenhuma alteração reconhecida. Use uma por linha, com o número do aluno.")
+        return tela(request, previa=previa, texto_lista=texto)
+
+    criadas = []
+    tipos_validos = dict(Impedimento.TIPOS)
+    for i in range(int(request.POST.get("total", 0) or 0)):
+        if not request.POST.get(f"marcar_{i}"):
+            continue
+        aluno = Aluno.objects.filter(numero=request.POST.get(f"numero_{i}") or 0, ativo=True).first()
+        tipo = request.POST.get(f"tipo_{i}")
+        try:
+            ini = date.fromisoformat(request.POST.get(f"inicio_{i}", ""))
+            fim = date.fromisoformat(request.POST.get(f"fim_{i}", ""))
+        except ValueError:
+            continue
+        if not aluno or tipo not in tipos_validos or fim < ini:
+            continue
+        criadas.append(Impedimento.objects.create(
+            aluno=aluno, tipo=tipo, detalhe=request.POST.get(f"detalhe_{i}", "")[:80].upper(),
+            inicio=ini, fim=fim, criado_por=request.user,
+        ))
+    for imp in criadas:
+        registrar(request.user, f"Alteração (lista): {imp.aluno} · {imp.motivo}", "impedimento")
+    if criadas:
+        messages.success(request, f"{len(criadas)} alteração(ões) registrada(s).")
+        _avisar_escalas(request, criadas)
     else:
-        messages.success(request, f"Impedimento registrado. {imp.aluno} fica fora da escala de {imp.inicio:%d/%m} a {imp.fim:%d/%m}.")
-    return redirect(f"{reverse('alunos')}?data={data_da_tela(request).isoformat()}")
+        messages.error(request, "Nenhuma linha marcada ou válida.")
+    return _voltar_alunos(request)
+
+
+@login_required
+@require_POST
+@exige("impedimento")
+def voltou_hoje(request, impedimento_id):
+    """O aluno voltou antes do previsto: a alteração termina ontem e ele já pode ser escalado hoje."""
+    imp = get_object_or_404(Impedimento, pk=impedimento_id)
+    hoje = data_da_tela(request)
+    if imp.inicio >= hoje:
+        registrar(request.user, f"Alteração cancelada (voltou antes de começar): {imp}", "impedimento")
+        imp.delete()
+    else:
+        imp.fim = hoje - timedelta(days=1)
+        imp.save(update_fields=["fim"])
+        registrar(request.user, f"Alteração encerrada (voltou em {hoje:%d/%m}): {imp}", "impedimento")
+    messages.success(request, f"{imp.aluno} pode ser escalado a partir de {hoje:%d/%m}.")
+    return _voltar_alunos(request)
 
 
 @login_required
@@ -104,10 +201,10 @@ def registrar_impedimento(request):
 @exige("impedimento")
 def encerrar_impedimento(request, impedimento_id):
     imp = get_object_or_404(Impedimento, pk=impedimento_id)
-    registrar(request.user, f"Impedimento removido: {imp}", "impedimento")
+    registrar(request.user, f"Alteração removida (lançada por engano): {imp}", "impedimento")
     imp.delete()
-    messages.success(request, "Impedimento removido.")
-    return redirect(f"{reverse('alunos')}?data={data_da_tela(request).isoformat()}")
+    messages.success(request, "Alteração removida.")
+    return _voltar_alunos(request)
 
 
 @login_required

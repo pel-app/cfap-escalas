@@ -48,6 +48,8 @@ urlpatterns = [
     path("escala/vaga/<int:servico_id>/", escalas.definir_vaga, name="escala_vaga"),
     path("escala/manutencao/<int:manutencao_id>/", escalas.definir_manutencao, name="escala_manutencao"),
     path("escala/substituir/<int:servico_id>/", escalas.substituir, name="escala_substituir"),
+    path("escala/trocar/<int:servico_id>/", escalas.trocar, name="escala_trocar"),
+    path("escala/documento/editar/", escalas.editar_documento, name="escala_editar_documento"),
     path("escala/folga/", escalas.ajustar_folga, name="escala_folga"),
     path("escala/automatico/", escalas.ajustar_automatico, name="escala_automatico"),
 
@@ -67,6 +69,8 @@ urlpatterns = [
     path("alunos/<int:aluno_id>/editar/", alunos.editar, name="aluno_editar"),
     path("alunos/impedimento/", alunos.registrar_impedimento, name="impedimento_registrar"),
     path("alunos/impedimento/<int:impedimento_id>/encerrar/", alunos.encerrar_impedimento, name="impedimento_encerrar"),
+    path("alunos/impedimento/<int:impedimento_id>/voltou/", alunos.voltou_hoje, name="impedimento_voltou"),
+    path("alunos/alteracoes/lista/", alunos.alteracoes_lista, name="alteracoes_lista"),
 
     # Cautela de material
     path("material/", materiais.tela, name="material"),

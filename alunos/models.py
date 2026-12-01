@@ -85,18 +85,27 @@ class Impedimento(models.Model):
     Registre apenas tipo e período: não lance diagnóstico ou CID."""
 
     TIPOS = [
-        ("dispensa_medica", "Dispensa médica"),
+        ("dispensa_medica", "DM (Dispensa Médica)"),
+        ("fora_cfap", "Fora do CFAP"),
         ("licenca", "Licença"),
         ("ferias", "Férias"),
-        ("missao", "Missão externa"),
+        ("missao", "Missão / representação"),
         ("baixa", "Baixa hospitalar"),
-        ("outro", "Outro"),
+        ("luto", "Luto / núpcias"),
+        ("outro", "Outro motivo"),
     ]
+    # nome curto que aparece no motivo do bloqueio (ex.: "DM até 29/11")
+    CURTO = {"dispensa_medica": "DM", "fora_cfap": "Fora do CFAP", "licenca": "Licença", "ferias": "Férias",
+             "missao": "Missão", "baixa": "Baixa hospitalar", "luto": "Luto / núpcias", "outro": "Outro"}
 
     aluno = models.ForeignKey(Aluno, on_delete=models.CASCADE, related_name="impedimentos")
     tipo = models.CharField("tipo", max_length=20, choices=TIPOS)
     inicio = models.DateField("início")
     fim = models.DateField("término")
+    detalhe = models.CharField(
+        "detalhe", max_length=80, blank=True,
+        help_text="Ex.: curso externo, representação. Não lance diagnóstico ou CID.",
+    )
     documento = models.CharField(
         "documento", max_length=120, blank=True,
         help_text="Ex.: atestado nº, boletim interno, ordem de serviço.",
@@ -116,6 +125,22 @@ class Impedimento(models.Model):
 
     def __str__(self):
         return f"{self.aluno} · {self.get_tipo_display()} de {self.inicio:%d/%m} a {self.fim:%d/%m}"
+
+    @property
+    def tipo_curto(self):
+        return self.CURTO.get(self.tipo, self.get_tipo_display())
+
+    @property
+    def volta_em(self):
+        """Primeiro dia em que o aluno pode ser escalado de novo."""
+        from datetime import timedelta
+        return self.fim + timedelta(days=1)
+
+    @property
+    def motivo(self):
+        """Texto do bloqueio, como na tela: “DM — curso até 29/11 (pode a partir de 30/11)”."""
+        det = f" — {self.detalhe}" if self.detalhe else ""
+        return f"{self.tipo_curto}{det} até {self.fim:%d/%m} (pode a partir de {self.volta_em:%d/%m})"
 
     def clean(self):
         if self.inicio and self.fim and self.fim < self.inicio:

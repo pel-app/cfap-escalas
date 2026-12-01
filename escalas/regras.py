@@ -100,7 +100,7 @@ class Planejador:
     def situacao(self, aluno_id, data, tipo="titular", ignorar=None):
         imp = self.impedimento(aluno_id, data)
         if imp:
-            return Situacao(False, "bloqueio", f"{imp.get_tipo_display()} até {imp.fim:%d/%m}")
+            return Situacao(False, "bloqueio", imp.motivo)
         s = self.servico_em(aluno_id, data)
         mesmo = s is not None and ignorar is not None and (s is ignorar or (s.pk and s.pk == ignorar.pk))
         if s is not None and not mesmo:
@@ -489,7 +489,7 @@ def conflitos(data, planejador=None):
     for s in Servico.objects.filter(data=data, aluno__isnull=False).select_related("aluno", "funcao", "companhia"):
         imp = p.impedimento(s.aluno_id, data)
         if imp:
-            problemas.append({"servico": s, "nivel": "bloqueio", "motivo": f"{imp.get_tipo_display()} até {imp.fim:%d/%m}"})
+            problemas.append({"servico": s, "nivel": "bloqueio", "motivo": imp.motivo})
         elif s.tipo == "titular":
             dia = p.conflito_folga(s.aluno_id, data)
             if dia:
@@ -534,6 +534,79 @@ def motivo_repeticao(p, servico, aluno):
         faltam = sum(1 for a in disponiveis if cont.get(a.pk, 0) == minimo)
         return f"já cumpriu {nome} {n} vez(es) neste ciclo e ainda há {faltam} aluno(s) disponível(is) que não cumpriram"
     return ""
+
+
+def motivo_troca(p, servico, aluno):
+    """Por que o aluno pode, pode com atenção, ou não pode entrar nesta vaga.
+    Devolve Situacao com nivel "" (disponível), "aviso" (amarelo) ou "bloqueio" (vermelho)."""
+    data, f = servico.data, servico.funcao
+    if not aluno.ativo:
+        return Situacao(False, "bloqueio", "Desligado")
+    imp = p.impedimento(aluno.pk, data)
+    if imp:
+        return Situacao(False, "bloqueio", imp.motivo)
+    outro = p.servico_em(aluno.pk, data)
+    if outro is not None and outro.pk != servico.pk:
+        return Situacao(False, "bloqueio", f"Já escalado hoje: {descrever(outro)}")
+    if f.por_companhia and servico.companhia_id and (not aluno.companhia or aluno.companhia.pk != servico.companhia_id):
+        return Situacao(False, "bloqueio", f"É da {aluno.companhia or 'outra companhia'}")
+    if servico.tipo == "titular":
+        dia = p.conflito_folga(aluno.pk, data)
+        if dia:
+            return Situacao(True, "aviso", f"Tirou serviço em {dia:%d/%m} (sem folga)")
+    if servico.tipo == "sobreaviso" and f.tem_sobreaviso:
+        imp2 = p.impedimento(aluno.pk, data + timedelta(days=1))
+        if imp2:
+            return Situacao(True, "aviso", f"Impedido amanhã (seria titular): {imp2.motivo}")
+    if f.repeticao != "livre":
+        n = p.contagem(f, data).get(aluno.pk, 0)
+        if n:
+            return Situacao(True, "aviso", f"Já foi {(f.grupo_repeticao or f.nome).lower()} ({n}x) — fica como escolha manual")
+    return Situacao(True, "", "Disponível")
+
+
+def candidatos(servico, busca="", limite=20):
+    """Lista para o painel “Trocar”: os próximos da fila do rodízio (ou o resultado da busca),
+    cada um com o motivo (verde = disponível, amarelo = atenção, vermelho = não pode)."""
+    data, f = servico.data, servico.funcao
+    p = Planejador(data, data + timedelta(days=1))
+    busca = (busca or "").strip()
+    if busca:
+        qs = Aluno.objects.select_related("pelotao__companhia")
+        num = re.search(r"\d+", busca)
+        if num:
+            qs = qs.filter(numero__startswith=num.group())
+        else:
+            qs = qs.filter(nome_guerra__icontains=busca)
+        alunos = list(qs.order_by("numero")[:limite])
+    else:
+        pelotoes = p.pelotoes_da(servico.companhia if f.por_companhia else None)
+        fila = sorted((a for pel in pelotoes for a in p.por_pelotao[pel]), key=lambda a: a.numero)
+        _, _, ultimo_num = historico_rodizio(f, servico.companhia if f.por_companhia else None, data)
+        if f.repeticao == "livre" and ultimo_num is not None:
+            j = next((k for k, a in enumerate(fila) if a.numero > ultimo_num), 0)
+        else:
+            j = p.inicio_da_fila(f, len(fila))
+        fila = fila[j:] + fila[:j]
+        if f.repeticao != "livre":
+            # quem ainda não cumpriu a função vem primeiro, na ordem numérica
+            cont = p.contagem(f, data)
+            fila.sort(key=lambda a: cont.get(a.pk, 0))
+        alunos, vistos = [], 0
+        for a in fila:
+            if a.pk == servico.aluno_id:
+                continue
+            alunos.append(a)
+            vistos += 1
+            if vistos >= limite:
+                break
+    out = []
+    for a in alunos:
+        if a.pk == servico.aluno_id:
+            continue
+        sit = motivo_troca(p, servico, a)
+        out.append({"aluno": a, "nivel": sit.nivel or "ok", "texto": sit.motivo})
+    return out
 
 
 def definir_vaga(servico, aluno, usuario=None):

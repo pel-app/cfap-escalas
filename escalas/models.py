@@ -28,6 +28,10 @@ class Funcao(models.Model):
     ]
 
     nome = models.CharField("nome", max_length=80, unique=True)
+    nome_documento = models.CharField(
+        "nome no documento", max_length=80, blank=True,
+        help_text="Como sai impresso. Em branco = o nome em maiúsculas.",
+    )
     secao = models.CharField("seção do documento", max_length=20, choices=SECOES)
     por_companhia = models.BooleanField(
         "uma por companhia", default=False,
@@ -79,6 +83,10 @@ class Funcao(models.Model):
     def __str__(self):
         return self.nome
 
+    @property
+    def nome_impresso(self):
+        return self.nome_documento or self.nome.upper()
+
 
 class ModeloEscala(models.Model):
     nome = models.CharField("nome", max_length=60, unique=True, help_text="Ex.: Dia útil, Sábado, Domingo e feriado")
@@ -92,6 +100,10 @@ class ModeloEscala(models.Model):
         help_text="Uma por linha, no formato  TURMA | PELOTÕES | HORÁRIO.  Ex.: CFP 2026/2027 | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00 (CFAP)",
     )
     incluir_manutencao = models.BooleanField("incluir manutenção do CFAP", default=False)
+    sufixo_companhia = models.CharField(
+        "texto depois da companhia", max_length=20, blank=True,
+        help_text="Ex.: “ CFP” no domingo, para sair “ALUNO DE DIA DA 2ª CIA CFP”.",
+    )
     textos = models.ManyToManyField("TextoAtribuicao", blank=True, verbose_name="atribuições e observações impressas")
 
     class Meta:
@@ -176,6 +188,10 @@ class EscalaDia(models.Model):
     oficial_dia = models.CharField("Oficial de Dia", max_length=80, blank=True)
     adjunto = models.CharField("Adjunto ao Oficial de Dia", max_length=80, blank=True)
     observacao = models.CharField("observação", max_length=200, blank=True)
+    ajustes = models.JSONField(
+        "ajustes do documento", default=dict, blank=True,
+        help_text="Mudanças feitas à mão só nesta escala: título, linhas da turma, horários, nomes das funções, textos.",
+    )
     situacao = models.CharField("situação", max_length=10, choices=SITUACOES, default="rascunho")
     publicada_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -241,7 +257,8 @@ class LocalManutencao(models.Model):
 
 class Manutencao(models.Model):
     data = models.DateField("data", db_index=True)
-    local = models.ForeignKey(LocalManutencao, on_delete=models.PROTECT)
+    local = models.ForeignKey(LocalManutencao, on_delete=models.PROTECT, null=True, blank=True)
+    local_texto = models.CharField("local (escrito à mão)", max_length=80, blank=True)
     posicao = models.PositiveSmallIntegerField(default=1)
     pelotao = models.ForeignKey(Pelotao, on_delete=models.PROTECT, null=True, blank=True)
 
@@ -252,4 +269,8 @@ class Manutencao(models.Model):
         constraints = [models.UniqueConstraint(fields=["data", "local", "posicao"], name="manutencao_unica")]
 
     def __str__(self):
-        return f"{self.data:%d/%m} · {self.local}: {self.pelotao or '—'}"
+        return f"{self.data:%d/%m} · {self.nome_local}: {self.pelotao or '—'}"
+
+    @property
+    def nome_local(self):
+        return self.local_texto or (self.local.nome if self.local_id else "")

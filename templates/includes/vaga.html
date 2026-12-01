@@ -7,9 +7,10 @@
   </form>
   <div class="vaga-nome">
     {% if s.aluno %}<a href="{% url 'aluno_ficha' s.aluno.pk %}">{{ s.aluno.nome_guerra }}</a>{% else %}<span class="muted">vaga em aberto</span>{% endif %}
-    {% if s.impedimento %}<span class="pill crit">{{ s.impedimento.get_tipo_display }}</span>
+    {% if s.impedimento %}<span class="pill crit" title="{{ s.impedimento.motivo }}">{{ s.impedimento.tipo_curto }} até {{ s.impedimento.fim|date:"d/m" }}</span>
     {% elif s.folga %}<span class="pill warn">sem folga</span>{% endif %}
   </div>
+  {% if pode.escala_editar %}<a class="mini neutro" href="{% url 'escala_trocar' s.pk %}">Trocar</a>{% endif %}
   {% if s.impedimento and pode.escala_editar %}
   <form method="post" action="{% url 'escala_substituir' s.pk %}">{% csrf_token %}<button class="mini">{% if s.tipo == "titular" and s.funcao.tem_sobreaviso %}Usar sobreaviso{% else %}Substituir{% endif %}</button></form>
   {% endif %}

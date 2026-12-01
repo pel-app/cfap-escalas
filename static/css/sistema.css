@@ -106,6 +106,7 @@ main.wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:18px}
 .chip.bad .nm{text-decoration:line-through}
 .chip em{font-style:normal;color:var(--crit);font-size:.8rem;font-weight:600}
 .mini{border:1px solid var(--crit);background:var(--surface);color:var(--crit);border-radius:4px;font-size:.75rem;padding:1px 6px;cursor:pointer;font-weight:600}
+.mini.neutro{border-color:var(--line,#999);color:inherit;text-decoration:none;font-weight:500}
 
 /* tabelas */
 .tblwrap{overflow-x:auto;margin:0 -4px;padding:0 4px}

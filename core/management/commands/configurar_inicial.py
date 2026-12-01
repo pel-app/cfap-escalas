@@ -26,6 +26,12 @@ COMPANHIAS = [
 ]
 
 # nome, seção, por_companhia, vagas, sobreaviso, mesmo_pelotão, horário, ordem
+# como cada função sai escrita no documento oficial
+NOMES_DOCUMENTO = {
+    "Hasteamento / Arriamento do Pavilhão Nacional": "HASTEAMENTO/ ARRIAMENTO DO PAVILHÃO NACIONAL",
+    "Mestre de Cerimônia / Cerimonialista": "MESTRE DE CERIMONIA / CERIMONIALISTA",
+}
+
 FUNCOES = [
     ("Auxiliar ao Oficial de Dia", "cabecalho", False, 1, True, False, "", 5),
     ("Balizador", "balizamento", False, 8, False, True, "06H00/19H00", 10),
@@ -128,7 +134,11 @@ class Command(BaseCommand):
                 "mesmo_pelotao": mesmo, "horario": horario, "ordem": ordem,
                 "repeticao": "ciclo" if nome in NAO_REPETEM else "livre",
                 "grupo_repeticao": GRUPOS.get(nome, ""), "ordem_rodizio": "numerica",
+                "nome_documento": NOMES_DOCUMENTO.get(nome, ""),
             })
+            if nome in NOMES_DOCUMENTO and not funcoes[nome].nome_documento:
+                funcoes[nome].nome_documento = NOMES_DOCUMENTO[nome]
+                funcoes[nome].save(update_fields=["nome_documento"])
         for nome, pels, ordem in LOCAIS:
             LocalManutencao.objects.get_or_create(nome=nome, defaults={"pelotoes_por_dia": pels, "ordem": ordem})
         textos = {}
@@ -140,6 +150,9 @@ class Command(BaseCommand):
             modelo, criado = ModeloEscala.objects.get_or_create(nome=nome, defaults={
                 "dias_semana": dias, "usar_em_feriados": feriado, "incluir_manutencao": manut, "linhas_turma": linhas,
             })
+            if feriado and not modelo.sufixo_companhia:
+                modelo.sufixo_companhia = " CFP"   # domingo: "ALUNO DE DIA DA 2ª CIA CFP"
+                modelo.save(update_fields=["sufixo_companhia"])
             if criado:
                 for fnome, (horario, local) in itens.items():
                     ItemModelo.objects.create(modelo=modelo, funcao=funcoes[fnome], horario=horario, local=local)

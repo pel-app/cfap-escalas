@@ -24,6 +24,16 @@ def criar_alunos(por_pelotao):
                                for pel in Pelotao.objects.all() for i in range(1, por_pelotao + 1)])
 
 
+def texto_pdf(client, dia):
+    import io
+
+    from pypdf import PdfReader
+    r = client.get(reverse("escala_pdf"), {"data": dia.isoformat()})
+    leitor = PdfReader(io.BytesIO(r.content))
+    assert len(leitor.pages) == 1, "o documento precisa ter uma página só"
+    return leitor.pages[0].extract_text()
+
+
 class RegrasEscalaTest(TestCase):
     """Com 1.000 alunos (25 pelotões × 40), como no CFAP."""
 
@@ -141,11 +151,10 @@ class RegrasEscalaTest(TestCase):
         regras.gerar_dia(SEGUNDA)
         call_command("criar_perfis", stdout=silencio())
         self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
-        r = self.client.get(reverse("escala_documento"), {"data": SEGUNDA.isoformat()})
-        self.assertContains(r, "ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP")
-        self.assertContains(r, "ALUNO DE DIA DA 2ª CIA")
-        self.assertContains(r, "SEGUNDA-FEIRA")
-        self.assertContains(r, "MANUTENÇÃO DO CFAP")
+        texto = texto_pdf(self.client, SEGUNDA)
+        for trecho in ("ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", "ALUNO DE DIA DA 2ª CIA", "SEGUNDA-FEIRA",
+                       "MANUTENÇÃO DO CFAP", "HASTEAMENTO/ ARRIAMENTO DO PAVILHÃO NACIONAL", "06H45MIN ATÉ O NECESSÁRIO"):
+            self.assertIn(trecho, texto)
 
 
 class CicloEAutomaticoTest(TestCase):
@@ -256,3 +265,64 @@ class DocumentoPdfTest(TestCase):
         for nome in ("escala", "alunos"):
             self.assertNotContains(self.client.get(reverse(nome)), "Monitores: Grade")
         self.assertContains(self.client.get(reverse("monitores")), "Monitores: Grade")
+
+
+class EdicaoETrocaTest(TestCase):
+    """Painel “Trocar”, edição do documento só da escala do dia e “Gerar e baixar PDF”."""
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        criar_alunos(10)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+        self.adia = Funcao.objects.get(nome="Aluno de Dia")
+
+    def test_gerar_e_baixar_pdf_direto(self):
+        r = self.client.post(reverse("escala_gerar_documento"), {"data": SEGUNDA.isoformat(), "baixar": "1"})
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("baixar=1", r["Location"])
+        pdf = self.client.get(r["Location"])
+        self.assertIn("attachment", pdf["Content-Disposition"])
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+
+    def test_domingo_sai_com_cia_cfp(self):
+        domingo = SEGUNDA - timedelta(days=1)
+        regras.gerar_dia(domingo)
+        self.assertIn("ALUNO DE DIA DA 2ª CIA CFP", texto_pdf(self.client, domingo))
+
+    def test_editar_documento_vale_so_para_a_escala_do_dia(self):
+        regras.gerar_dia(SEGUNDA)
+        regras.gerar_dia(SEGUNDA + timedelta(days=1))
+        url = reverse("escala_editar_documento")
+        tela = self.client.get(url, {"data": SEGUNDA.isoformat()})
+        self.assertEqual(tela.status_code, 200)
+        dados = {k: v for k, v in tela.context["info"].items() if k.startswith("horario_")}
+        dados.update({"data": SEGUNDA.isoformat(), "acao": "salvar", "titulo": "ESCALA ESPECIAL",
+                      "turma": "CFP 2026/2027 | 6º AO 30º PELOTÕES | FORMATURA ÀS 08H00",
+                      "textos": "OBS: TEXTO NOVO\n\nTITULO NOVO:\na) item novo",
+                      "horario_aluno_de_dia": "07H00 ATÉ O NECESSÁRIO",
+                      f"nome_{self.adia.pk}": "ALUNO DE DIA", "nova_local": "ANEXO III"})
+        self.client.post(url, dados)
+        texto = texto_pdf(self.client, SEGUNDA)
+        for trecho in ("ESCALA ESPECIAL", "FORMATURA ÀS 08H00", "TEXTO NOVO", "a) item novo", "07H00 ATÉ O NECESSÁRIO", "ANEXO III"):
+            self.assertIn(trecho, texto)
+        self.assertNotIn("PRINCIPAIS ATRIBUIÇÕES DO CHEFE DE TURMA", texto)
+        # o dia seguinte continua no padrão
+        self.assertIn("ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", texto_pdf(self.client, SEGUNDA + timedelta(days=1)))
+        # voltar ao padrão
+        self.client.post(url, {"data": SEGUNDA.isoformat(), "acao": "padrao"})
+        self.assertEqual(EscalaDia.objects.get(data=SEGUNDA).ajustes, {})
+        self.assertIn("PRINCIPAIS ATRIBUIÇÕES DO CHEFE DE TURMA", texto_pdf(self.client, SEGUNDA))
+
+    def test_trocar_mostra_motivo_de_cada_aluno(self):
+        regras.gerar_dia(SEGUNDA)
+        vaga = Servico.objects.get(data=SEGUNDA, funcao=self.adia, companhia__nome="2ª CIA", tipo="titular")
+        livre = Aluno.objects.filter(pelotao__numero=7).exclude(servicos__data=SEGUNDA).first()
+        Impedimento.objects.create(aluno=livre, tipo="dispensa_medica", inicio=SEGUNDA, fim=SEGUNDA + timedelta(days=1))
+        outra_cia = Aluno.objects.filter(pelotao__numero=12).first()
+        r = self.client.get(reverse("escala_trocar", args=[vaga.pk]), {"busca": str(livre.numero)})
+        self.assertContains(r, f"DM até {(SEGUNDA + timedelta(days=1)):%d/%m} (pode a partir de {(SEGUNDA + timedelta(days=2)):%d/%m})")
+        r = self.client.get(reverse("escala_trocar", args=[vaga.pk]), {"busca": str(outra_cia.numero)})
+        self.assertContains(r, "É da 3ª CIA")
+        fila = regras.candidatos(vaga)
+        self.assertEqual(len(fila), 20)
+        self.assertTrue(all(c["aluno"].companhia.nome == "2ª CIA" for c in fila))

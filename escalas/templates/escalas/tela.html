@@ -12,7 +12,8 @@
   <form class="toolbar" method="post" action="{% url 'escala_gerar_documento' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}">
     <label class="inl" for="g-modelo">Modelo</label>
     <select id="g-modelo" name="modelo" class="dn-date">{% for m in modelos %}<option value="{{ m.pk }}"{% if m.pk == modelo_sugerido.pk %} selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select>
-    <button class="btn grande">Gerar escala</button>
+    <button class="btn grande" name="baixar" value="1">Gerar e baixar PDF</button>
+    <button class="btn ghost">Gerar e conferir antes</button>
   </form>
   <form method="post" action="{% url 'escala_gerar_semana' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Gerar os próximos 7 dias em aberto</button></form>
   <p class="hint">O modelo é escolhido pelo dia da semana (e pelos feriados cadastrados). A geração promove o sobreaviso de ontem a titular, segue o rodízio dos pelotões e deixa de fora quem está impedido.</p>
@@ -23,7 +24,7 @@
 <div class="toolbar">
   <span class="pill {% if escala.situacao == 'publicada' %}ok{% else %}warn{% endif %}">{{ escala.get_situacao_display }}{% if escala.publicada_em %} em {{ escala.publicada_em|date:"d/m H:i" }}{% endif %}</span>
   <span class="muted">Modelo: <b>{{ escala.modelo }}</b></span>
-  <a class="btn ghost" href="{% url 'escala_documento' %}?data={{ data_iso }}" target="_blank" rel="noopener">Ver documento</a>
+  <a class="btn ghost" href="{% url 'escala_editar_documento' %}?data={{ data_iso }}">Editar documento</a>
   <a class="btn ghost" href="{% url 'escala_xlsx' %}?data={{ data_iso }}">Excel</a>
   {% if pode.escala_gerar %}
     {% if escala.situacao != 'publicada' %}<form method="post" action="{% url 'escala_publicar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Publicar</button></form>{% endif %}
@@ -42,6 +43,7 @@
     <a class="btn grande" href="{% url 'escala_pdf' %}?data={{ data_iso }}&baixar=1">Baixar PDF</a>
     <button type="button" class="btn grande ghost" data-compartilhar="{% url 'escala_pdf' %}?data={{ data_iso }}" data-nome="{{ nome_pdf }}">Compartilhar no grupo</button>
     <a class="btn ghost" href="{% url 'escala_pdf' %}?data={{ data_iso }}" target="_blank" rel="noopener">Abrir PDF</a>
+    <a class="btn ghost" href="{% url 'escala_editar_documento' %}?data={{ data_iso }}">Mudar algo no documento</a>
   </div>
   <p class="hint">"Compartilhar no grupo" abre o menu do celular (WhatsApp, Telegram…) com o PDF anexado. No computador, baixe o PDF e envie pelo WhatsApp Web.{% if escala.situacao != 'publicada' %} A escala ainda está como rascunho: confira e publique.{% endif %}</p>
 </section>
@@ -72,7 +74,7 @@
 </section>
 
 <section class="panel">
-  <div class="ph"><h2>Alunos escalados</h2><span class="hint">Digite o número do aluno para trocar. Quem está impedido é recusado com o motivo.</span></div>
+  <div class="ph"><h2>Alunos escalados</h2><span class="hint">Digite o número do aluno ou use “Trocar” para ver os próximos da fila. Quem está impedido é recusado com o motivo.</span></div>
   <div class="tblwrap"><table class="tbl esc">
     <thead><tr><th>Função</th><th>Titular</th><th>Sobreaviso</th><th>Horário</th></tr></thead>
     <tbody>
