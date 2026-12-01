@@ -224,3 +224,21 @@ details.panel>summary{cursor:pointer;list-style:none}details.panel>summary::-web
 
 .btn.grande{padding:11px 20px;font-size:1rem}
 .doc-pronto.destaque{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+
+/* ---- editor visual da escala (como editar no Excel) ---- */
+.ed-barra{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.ed-grupo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ed-rot{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-right:2px}
+.ed-cor{width:26px;height:26px;border:1px solid #888;border-radius:4px;cursor:pointer;padding:0}
+.ed-letra{background:#fff;font-weight:800;font-size:15px;line-height:1}
+.ed-cor:focus-visible,.ed-tab td:focus-visible{outline:3px solid #2b6cb0;outline-offset:1px}
+.ed-papel{background:#fff;color:#000;max-width:980px;margin:0 auto 16px;border:1.5px solid #000;padding:0;overflow-x:auto}
+.ed-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;font:12px/1.35 Arial,Helvetica,sans-serif;text-align:center}
+.ed-cab img{height:58px;width:auto}
+.ed-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-family:Arial,Helvetica,sans-serif;font-weight:700;min-width:640px}
+.ed-tab td{border:1px solid #000;padding:1px 3px;line-height:1.2;vertical-align:middle;cursor:pointer;white-space:normal;word-wrap:break-word}
+.ed-tab td.ed-on{outline:2px solid #2b6cb0;outline-offset:-2px;box-shadow:inset 0 0 0 9999px rgba(43,108,176,.12)}
+.ed-tab td.ed-editando{outline:2px solid #c05621;cursor:text;box-shadow:none}
+.ed-tab tr.ed-oculta td{opacity:.35;text-decoration:line-through}
+.ed-ass{text-align:center;font:11px/1.3 Arial,Helvetica,sans-serif;padding:34px 0 8px}
+.ed-inativo{opacity:.45}

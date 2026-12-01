@@ -84,6 +84,11 @@ def _aluno(s):
 
 
 def escala_xlsx(data, escala, secoes, cfg, dia_nome):
+    """Excel no layout oficial, a partir da mesma grade do PDF e do editor (cores, mesclas, textos)."""
+    import math
+
+    from .grade import linhas_visiveis, montar_grade
+
     f = Folha()
     ws = f.ws
 
@@ -94,150 +99,35 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
         f.nova_linha(14)
     _brasoes(ws, cfg, linhas=len(cab))
 
-    from .documento import CORES, CORES_TEXTO, blocos_de_texto, info_documento, linhas_manutencao
+    grade = linhas_visiveis(montar_grade(data, escala, secoes, cfg))
+    ini = f.linha
+    alturas = [0.0] * len(grade)
+    for r, l in enumerate(grade):
+        for c in l["celulas"]:
+            c0, c1 = c["c0"] + 1, c["c1"] + 1
+            r0, r1 = ini + r, ini + min(r + c["rs"] - 1, len(grade) - 1)
+            if c1 > c0 or r1 > r0:
+                ws.merge_cells(start_row=r0, start_column=c0, end_row=r1, end_column=c1)
+            tam = round(c["tam"] * 1.05 * 2) / 2
+            cel = ws.cell(row=r0, column=c0, value=c["texto"])
+            cel.font = Font(name="Arial", size=tam, bold=True, color=c["cor"])
+            cel.alignment = ESQUERDA if c["esquerda"] else CENTRO
+            fundo = PatternFill("solid", fgColor=c["fundo"]) if c["fundo"] and c["fundo"].upper() != "FFFFFF" else None
+            for rr in range(r0, r1 + 1):
+                for cc in range(c0, c1 + 1):
+                    x = ws.cell(row=rr, column=cc)
+                    x.border = BORDA
+                    if fundo:
+                        x.fill = fundo
+            # altura estimada: quantas linhas o texto ocupa na largura da célula
+            if r1 == r0:
+                capacidade = max(8, sum(LARGURAS[c0 - 1:c1]) * 8.5 / tam)
+                n = sum(max(1, math.ceil(len(p) / capacidade)) for p in (c["texto"].split("\n") or [""]))
+                alturas[r] = max(alturas[r], n * tam * 1.35 + 2)
+    for r, alt in enumerate(alturas):
+        ws.row_dimensions[ini + r].height = max(alt, 11)
+    f.linha = ini + len(grade)
 
-    doc = info_documento(escala, secoes, cfg)
-
-    def preenchimento(chave):
-        return None if chave == "branco" else PatternFill("solid", fgColor=CORES[chave][1])
-
-    def extras(posicao):
-        """Seções acrescentadas à mão nesta escala, iguais às do PDF."""
-        for b in doc["blocos"].get(posicao, []):
-            if b["titulo"]:
-                c = f.celula(1, 5, b["titulo"], fill=preenchimento(b["cor_titulo"]), tamanho=10)
-                c.font = Font(name="Arial", size=10, bold=True, color=CORES_TEXTO[b["cor_texto_titulo"]][1])
-                f.nova_linha(15)
-            if len(b["colunas"]) > 1 or (b["colunas"] and b["linhas"]):
-                for (c0, c1), titulo in zip(b["faixas"], b["colunas"]):
-                    f.celula(c0 + 1, c1 + 1, titulo, fill=preenchimento(b["cor_colunas"]), tamanho=9)
-                f.nova_linha()
-            ini = f.linha
-            for _ in b["linhas"]:
-                f.nova_linha(13)
-            for j, ((c0, c1), grupos) in enumerate(zip(b["faixas"], b["mesclas"])):
-                for top, bottom in grupos:
-                    r0, r1 = ini + top, ini + bottom
-                    if c1 > c0 or r1 > r0:
-                        ws.merge_cells(start_row=r0, start_column=c0 + 1, end_row=r1, end_column=c1 + 1)
-                    c = ws.cell(row=r0, column=c0 + 1, value=b["linhas"][top][j])
-                    c.font = Font(name="Arial", size=7, bold=True, color="000000")
-                    c.alignment = CENTRO
-                    for r in range(r0, r1 + 1):
-                        for col in range(c0 + 1, c1 + 2):
-                            ws.cell(row=r, column=col).border = BORDA
-            for nota in b["notas"]:
-                f.celula(1, 5, nota, tamanho=7, alinhar=ESQUERDA)
-                f.nova_linha()
-    f.celula(1, 5, doc["titulo"], fill=VERMELHO, tamanho=11)
-    f.nova_linha(16)
-    info = [
-        f"DATA: {data:%d/%m/%Y} ({dia_nome})",
-        f"OFICIAL DE DIA: {escala.oficial_dia or '________________'}",
-        f"ADJUNTO AO OF. DE DIA: {escala.adjunto or '________________'}",
-    ]
-    for texto in info:
-        f.celula(1, 5, texto, fill=CINZA, tamanho=9)
-        f.nova_linha(13)
-    for aux in secoes.get("cabecalho") or []:
-        txt = f"{doc['nome_funcao'](aux['funcao'])}: {_aluno(aux['titular'])}"
-        if aux["funcao"].tem_sobreaviso:
-            txt += f"  / SOBREAVISO: {_aluno(aux['sobreaviso'])}"
-        f.celula(1, 5, txt, tamanho=9)
-        f.nova_linha(13)
-    extras("depois_cabecalho")
-
-    linhas_turma = [(list(x) + ["", "", ""])[:3] for x in doc["turma"]]
-    if linhas_turma or doc["destaque_turma"]:
-        if doc["destaque_turma"]:
-            c = f.celula(1, 4, doc["destaque_turma"], fill=AMARELO, tamanho=9)
-            c.font = Font(name="Arial", size=9, bold=True, color="FF0000")
-        else:
-            f.celula(1, 4, "", fill=CINZA_ESCURO)
-        f.celula(5, 5, "HORÁRIO", fill=CINZA_ESCURO)
-        f.nova_linha()
-        for turma, pelotoes, horario in linhas_turma:
-            f.celula(1, 2, turma)
-            f.celula(3, 4, pelotoes)
-            f.celula(5, 5, horario, tamanho=7)
-            f.nova_linha(22)
-    extras("depois_turma")
-
-    if secoes.get("balizamento"):
-        f.celula(1, 2, "FUNÇÃO", fill=CINZA_ESCURO)
-        f.celula(3, 4, "ALUNOS", fill=CINZA_ESCURO)
-        f.celula(5, 5, "HORÁRIO", fill=CINZA_ESCURO)
-        f.nova_linha()
-        ini = f.linha
-        for g in secoes["balizamento"]:
-            f.celula(1, 2, doc["nome_funcao"](g["funcao"]))
-            for k, l in enumerate(g["pares"]):
-                f.celula(3 + k, 3 + k, _aluno(l["titular"]))
-            if len(g["pares"]) == 1:
-                f.celula(4, 4, "")
-            f.nova_linha()
-        f.mesclar_vertical(5, ini, f.linha - 1, doc["horario_balizamento"], tamanho=7)
-    extras("depois_balizamento")
-
-    if secoes.get("aluno_de_dia"):
-        for col, txt in enumerate(["COMPANHIAS", "PELOTÕES", "ALUNO DE DIA", "SOBREAVISO", "HORÁRIO"], start=1):
-            f.celula(col, col, txt, fill=VERMELHO)
-        f.nova_linha()
-        ini = f.linha
-        for i, l in enumerate(secoes["aluno_de_dia"]):
-            fundo = CINZA if i % 2 == 0 else None  # intercalado, como no original
-            f.celula(1, 1, f"{doc['nome_funcao'](l['funcao'])} DA {str(l['companhia']).upper()}{doc['sufixo_companhia']}", fill=fundo, tamanho=9)
-            f.celula(2, 2, l["companhia"].faixa_pelotoes, fill=fundo, tamanho=9)
-            f.celula(3, 3, _aluno(l["titular"]))
-            f.celula(4, 4, _aluno(l["sobreaviso"]))
-            f.nova_linha()
-        f.mesclar_vertical(5, ini, f.linha - 1, doc["horario_aluno_de_dia"], tamanho=7)
-    extras("depois_aluno_de_dia")
-
-    if secoes.get("missao"):
-        f.celula(1, 2, "MISSÃO", fill=AZUL)
-        f.celula(3, 3, "ALUNO ESCALADO", fill=AZUL)
-        f.celula(4, 4, "ALUNO ESCALADO", fill=AZUL)
-        f.celula(5, 5, "HORÁRIO", fill=AZUL)
-        f.nova_linha()
-        ini = f.linha
-        for g in secoes["missao"]:
-            f.celula(1, 2, doc["nome_funcao"](g["funcao"]), fill=AZUL, tamanho=7)
-            for k, l in enumerate(g["pares"]):
-                f.celula(3 + k, 3 + k, _aluno(l["titular"]))
-            if len(g["pares"]) == 1:
-                f.celula(4, 4, "")
-            f.nova_linha()
-        f.mesclar_vertical(5, ini, f.linha - 1, doc["horario_missao"], tamanho=7)
-    extras("depois_missao")
-
-    if secoes.get("manutencao"):
-        f.celula(1, 5, "MANUTENÇÃO DO CFAP", fill=VERMELHO)
-        f.nova_linha()
-        f.celula(1, 3, "LOCAL", fill=CINZA)
-        f.celula(4, 5, "PELOTÕES", fill=CINZA)
-        f.nova_linha()
-        for local, pels in linhas_manutencao(secoes["manutencao"]):
-            f.celula(1, 3, local)
-            f.celula(4, 5, pels)
-            f.nova_linha()
-    extras("depois_manutencao")
-
-    for tipo, ls in blocos_de_texto(doc["textos"]):
-        if tipo == "obs":
-            f.celula(1, 5, ls[0], fill=AMARELO, tamanho=7)
-            f.nova_linha(22)
-        else:
-            f.celula(1, 5, ls[0], fill=CINZA, tamanho=7)
-            f.nova_linha()
-            for item in ls[1:]:
-                f.celula(1, 5, item, tamanho=7, alinhar=ESQUERDA)
-                f.nova_linha(11 if len(item) < 150 else 20)
-    extras("depois_textos")
-    if escala.observacao:
-        f.celula(1, 5, f"OBS.: {escala.observacao}", tamanho=7, alinhar=ESQUERDA)
-        f.nova_linha()
-    f.celula(1, 5, f"ESCALANTE: {cfg.escalante or '________________'}", tamanho=7, alinhar=ESQUERDA)
     f.nova_linha()
     f.nova_linha(30)
     f.celula(1, 5, cfg.assinante_nome or "________________________________", negrito=False, borda=False)

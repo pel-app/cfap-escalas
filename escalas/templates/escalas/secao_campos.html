@@ -1,5 +1,6 @@
 {# Campos de uma seção extra. Recebe: pfx (prefixo dos nomes), b (dados da seção ou nada) #}
 <div class="form secao-extra">
+  {% if b.id %}<input type="hidden" name="{{ pfx }}_id" value="{{ b.id }}">{% endif %}
   <div class="field"><label for="{{ pfx }}_titulo">Título da faixa</label>
     <input id="{{ pfx }}_titulo" name="{{ pfx }}_titulo" value="{{ b.titulo|default:'' }}" placeholder="Ex.: INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE" style="width:100%"></div>
   <div class="field"><label for="{{ pfx }}_posicao">Onde entra</label>

@@ -50,6 +50,7 @@ urlpatterns = [
     path("escala/substituir/<int:servico_id>/", escalas.substituir, name="escala_substituir"),
     path("escala/trocar/<int:servico_id>/", escalas.trocar, name="escala_trocar"),
     path("escala/documento/editar/", escalas.editar_documento, name="escala_editar_documento"),
+    path("escala/documento/editor/", escalas.editor_visual, name="escala_editor"),
     path("escala/folga/", escalas.ajustar_folga, name="escala_folga"),
     path("escala/automatico/", escalas.ajustar_automatico, name="escala_automatico"),
 

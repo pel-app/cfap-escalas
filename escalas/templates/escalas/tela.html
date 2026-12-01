@@ -24,7 +24,7 @@
 <div class="toolbar">
   <span class="pill {% if escala.situacao == 'publicada' %}ok{% else %}warn{% endif %}">{{ escala.get_situacao_display }}{% if escala.publicada_em %} em {{ escala.publicada_em|date:"d/m H:i" }}{% endif %}</span>
   <span class="muted">Modelo: <b>{{ escala.modelo }}</b></span>
-  <a class="btn ghost" href="{% url 'escala_editar_documento' %}?data={{ data_iso }}">Editar documento</a>
+  <a class="btn ghost" href="{% url 'escala_editor' %}?data={{ data_iso }}">Editar documento</a>
   <a class="btn ghost" href="{% url 'escala_xlsx' %}?data={{ data_iso }}">Excel</a>
   {% if pode.escala_gerar %}
     {% if escala.situacao != 'publicada' %}<form method="post" action="{% url 'escala_publicar' %}">{% csrf_token %}<input type="hidden" name="data" value="{{ data_iso }}"><button class="btn ghost">Publicar</button></form>{% endif %}
@@ -43,7 +43,7 @@
     <a class="btn grande" href="{% url 'escala_pdf' %}?data={{ data_iso }}&baixar=1">Baixar PDF</a>
     <button type="button" class="btn grande ghost" data-compartilhar="{% url 'escala_pdf' %}?data={{ data_iso }}" data-nome="{{ nome_pdf }}">Compartilhar no grupo</button>
     <a class="btn ghost" href="{% url 'escala_pdf' %}?data={{ data_iso }}" target="_blank" rel="noopener">Abrir PDF</a>
-    <a class="btn ghost" href="{% url 'escala_editar_documento' %}?data={{ data_iso }}">Mudar algo no documento</a>
+    <a class="btn ghost" href="{% url 'escala_editor' %}?data={{ data_iso }}">Editar como no Excel</a>
   </div>
   <p class="hint">"Compartilhar no grupo" abre o menu do celular (WhatsApp, Telegram…) com o PDF anexado. No computador, baixe o PDF e envie pelo WhatsApp Web.{% if escala.situacao != 'publicada' %} A escala ainda está como rascunho: confira e publique.{% endif %}</p>
 </section>

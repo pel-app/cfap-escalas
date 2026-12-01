@@ -36,6 +36,8 @@ não é programador.
 - **O formato do documento vale daqui para frente** (seções extras, destaque, turma, textos): cada escala nova copia o
   da última do mesmo modelo, até ser mudado; "só neste dia" não passa adiante. Os alunos nunca são copiados (rodízio).
   Regras em `escalas/regras.py` (`formato_herdado`, `aplicar_daqui_para_frente`).
+- PDF, Excel e editor visual saem todos de `escalas/grade.py` (uma grade de 5 colunas). Mudou o layout? Mude lá.
+  Edições à mão ficam em `EscalaDia.ajustes`: `estilos`, `textos_celula`, `ocultas`, `blocos`, `destaque_turma`...
 
 ## Como publicar uma mudança na página online
 

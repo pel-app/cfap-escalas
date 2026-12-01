@@ -170,7 +170,16 @@ Na escala gerada:
   vermelho = não pode, com o motivo (ex.: "DM até 29/11 (pode a partir de 30/11)", "já escalado hoje", "é da 3ª CIA").
 - **Editar documento:** muda à mão, **só naquele dia**, título, linhas da turma, horários, nomes das funções,
   manutenção (local/pelotão, incluir/apagar linhas) e atribuições/observações. **Voltar ao padrão** desfaz.
-- **Seções extras** (em Editar documento): acrescente, só naquele dia, o que não é padrão, como se fazia no Excel.
+- **Editar como no Excel** (botão "Editar documento"): a escala aparece como no papel.
+  Clique numa célula (Ctrl/Shift + clique para várias) e use a barra: **cor do fundo** e **cor da letra** (as cores
+  do Excel dos originais), **Editar texto** (ou dois cliques; Enter termina), **+ Seção abaixo**, **Tirar linha** /
+  **Voltar linha** (a linha tirada aparece riscada e não sai no PDF), **+ Seção guardada…**. Numa seção acrescentada:
+  **+ Linha**, **− Linha**, **+ Coluna**, **− Coluna**, **Juntar com a de cima**, **Separar**, **+ Linha livre**,
+  mudar de lugar, **Guardar para outros dias**, **Apagar seção**. Células de aluno não se escrevem (os alunos saem do
+  rodízio; dois cliques leva ao "Trocar"). Tudo sai igual no PDF e no Excel.
+  **Voltar ao padrão** tira tudo o que foi acrescentado e mudado, daqui para frente.
+  O código: `escalas/grade.py` (o desenho único da escala), `static/js/editor_escala.js`, `escalas/views.py:editor_visual`.
+- **Seções extras** (também no "Editar em formulário"): acrescente, só naquele dia, o que não é padrão, como se fazia no Excel.
   Exemplo real (02/12/2026): faixa azul "INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE" com as colunas
   PELOTÕES | LOCAL | OFICIAL DE SEGURANÇA | HORÁRIO, as linhas e as observações (UNIFORME, EQUIPAMENTO).
   Escolha onde entra, a cor da faixa (as mesmas do Excel), as colunas e as linhas (células separadas por `|`;

@@ -1,7 +1,9 @@
+import re
 from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -442,12 +444,16 @@ def editar_documento(request):
         textos = _ler_blocos(request.POST.get("textos"))
         if textos != padrao["textos"]:
             novos["textos"] = textos
+        for chave in ("estilos", "textos_celula", "ocultas"):   # feitos no editor visual
+            if (salvo or {}).get(chave):
+                novos[chave] = salvo[chave]
         blocos, guardadas, destaque_copiado = _ler_secoes_extras(request, salvo)
         destaque = request.POST.get("destaque_turma", "").strip().upper() or destaque_copiado
         if destaque:
             novos["destaque_turma"] = destaque
         if blocos:
             novos["blocos"] = blocos
+        novos.update(getattr(request, "copiados_extra", {}))
         mudou = regras.formato_sem_controle(salvo) != novos
         escala.ajustes = dict(novos, **controle)
         escala.save(update_fields=["ajustes"])
@@ -524,9 +530,15 @@ def _ler_secoes_extras(request, salvo):
 
     post = request.POST
     blocos, guardadas, destaque_copiado = [], [], ""
+    copiados_extra = {}
+    request.copiados_extra = copiados_extra
 
     def ler(prefixo):
-        return {c: post.get(f"{prefixo}_{c}", "").replace("\r", "").strip() for c in CAMPOS_SECAO}
+        import uuid
+
+        b = {c: post.get(f"{prefixo}_{c}", "").replace("\r", "").strip() for c in CAMPOS_SECAO}
+        b["id"] = post.get(f"{prefixo}_id", "").strip()[:20] or uuid.uuid4().hex[:8]
+        return b
 
     def guardar(b):
         nome = (post.get(f"{b['_prefixo']}_nome_guardar") or b["titulo"] or "Seção sem título").strip()[:120]
@@ -549,7 +561,10 @@ def _ler_secoes_extras(request, salvo):
             guardar(dict(novo, _prefixo="novo"))
     g = SecaoGuardada.objects.filter(pk=post.get("usar_guardada") or 0).first()
     if g:
+        import uuid
+
         b = {c: str(g.dados.get(c, "")) for c in CAMPOS_SECAO}
+        b["id"] = uuid.uuid4().hex[:8]
         if post.get("usar_guardada_posicao"):
             b["posicao"] = post["usar_guardada_posicao"]
         blocos.append(b)
@@ -561,7 +576,142 @@ def _ler_secoes_extras(request, salvo):
         outra = EscalaDia.objects.filter(data=origem).first()
         if outra:
             blocos += [dict(b) for b in (outra.ajustes or {}).get("blocos") or []]
+            for chave in ("estilos", "textos_celula", "ocultas"):
+                if (outra.ajustes or {}).get(chave):
+                    copiados_extra[chave] = outra.ajustes[chave]
             destaque_copiado = (outra.ajustes or {}).get("destaque_turma", "")
         else:
             messages.warning(request, f"Não há escala em {origem:%d/%m/%Y} para copiar.")
     return blocos, guardadas, destaque_copiado
+
+
+# ============================================================================
+# Editor visual: a escala na tela, editada como uma planilha
+# ============================================================================
+
+HEX = re.compile(r"^[0-9A-Fa-f]{6}$")
+
+
+@login_required
+@exige_tela("escala")
+def editor_visual(request):
+    """Mostra a escala como no papel. Clique numa célula para mudar texto e cor; insira seções,
+    linhas e colunas; oculte linhas. Salvar vale daqui para frente (ou só neste dia)."""
+    import json
+
+    from core.permissoes import pode
+
+    from .grade import SECAO_POSICAO, montar_grade
+
+    data = data_da_tela(request)
+    escala, secoes = montar_secoes(data)
+    if not escala:
+        messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
+        return voltar(data)
+    cfg = Configuracao.atual()
+
+    if request.method == "POST":
+        if not pode(request.user, "escala_editar"):
+            return JsonResponse({"ok": False, "erro": "Seu perfil não permite editar a escala."}, status=403)
+        try:
+            d = json.loads(request.body.decode("utf-8"))
+        except ValueError:
+            return JsonResponse({"ok": False, "erro": "Dados inválidos."}, status=400)
+        return JsonResponse(_salvar_editor(request, escala, d))
+
+    grade = montar_grade(data, escala, secoes, cfg)
+    larguras = [19.3, 15.3, 23.3, 23.1, 19.0]
+    for l in grade:
+        for c in l["celulas"]:
+            c["colspan"] = c["c1"] - c["c0"] + 1
+            c["estilo"] = (f"background:#{c['fundo'] or 'FFFFFF'};color:#{c['cor']};font-size:{c['tam'] * 1.22:.1f}px;"
+                           f"text-align:{'left' if c['esquerda'] else 'center'}")
+            c["dados"] = json.dumps({k: c.get(k) for k in ("chave", "tipo", "bloco", "parte", "r", "j", "servico_id", "rs")})
+    aj = escala.ajustes or {}
+    estado = {
+        "estilos": aj.get("estilos") or {}, "textos_celula": aj.get("textos_celula") or {},
+        "ocultas": aj.get("ocultas") or [], "blocos": aj.get("blocos") or [],
+        "destaque_turma": aj.get("destaque_turma") or "",
+    }
+    ctx = contexto_data(data)
+    ctx.update({
+        "escala": escala, "grade": grade, "larguras": larguras, "cfg": cfg,
+        "cabecalho": [l.strip() for l in cfg.cabecalho.splitlines() if l.strip()],
+        "estado_json": _json_seguro(estado), "secao_posicao_json": _json_seguro(SECAO_POSICAO),
+        "cores": [(k, v[0], v[1]) for k, v in CORES.items()],
+        "cores_texto": [(k, v[0], v[1]) for k, v in CORES_TEXTO.items()],
+        "posicoes": POSICOES,
+        "guardadas_json": _json_seguro([{"nome": g.nome, "dados": g.dados} for g in SecaoGuardada.objects.all()]),
+        "so_neste_dia": bool(aj.get("so_neste_dia")),
+        "herdado_de": _data_iso(aj.get("_herdado_de")),
+        "definido_em": _data_iso(aj.get("_definido_em")),
+        "tem_ajustes": bool(regras.formato_sem_controle(aj)),
+        "nome_pdf": nome_arquivo(data, "pdf"), "aba": "escala",
+    })
+    return render(request, "escalas/editor_visual.html", ctx)
+
+
+def _json_seguro(obj):
+    """JSON para ir dentro de <script> sem risco de fechar a tag."""
+    import json
+    return json.dumps(obj).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+
+def _texto(v, limite=400):
+    return str(v or "").replace("\r", "")[:limite]
+
+
+def _salvar_editor(request, escala, d):
+    """Grava o que foi feito no editor visual, mantendo o resto do formato (título, turma, textos...)."""
+    data = escala.data
+    salvo = escala.ajustes or {}
+    novos = regras.formato_sem_controle(salvo)
+
+    estilos = {}
+    for chave, e in (d.get("estilos") or {}).items():
+        if not isinstance(e, dict):
+            continue
+        item = {}
+        if "fundo" in e and (e["fundo"] == "" or HEX.match(str(e["fundo"]))):
+            item["fundo"] = str(e["fundo"]).upper()
+        if e.get("cor") and HEX.match(str(e["cor"])):
+            item["cor"] = str(e["cor"]).upper()
+        if item:
+            estilos[_texto(chave, 80)] = item
+    textos = {_texto(k, 80): _texto(v) for k, v in (d.get("textos_celula") or {}).items()}
+    ocultas = sorted({_texto(k, 80) for k in (d.get("ocultas") or [])})
+    blocos = []
+    for b in d.get("blocos") or []:
+        if not isinstance(b, dict):
+            continue
+        bloco = {c: _texto(b.get(c), 3000) for c in CAMPOS_SECAO}
+        bloco["id"] = _texto(b.get("id"), 20) or f"b{len(blocos)}"
+        blocos.append(bloco)
+    destaque = _texto(d.get("destaque_turma"), 120).strip().upper()
+
+    for chave, valor in (("estilos", estilos), ("textos_celula", textos), ("ocultas", ocultas),
+                         ("blocos", blocos), ("destaque_turma", destaque)):
+        if valor:
+            novos[chave] = valor
+        else:
+            novos.pop(chave, None)
+
+    daqui_para_frente = d.get("alcance", "frente") != "dia"
+    controle = {"_definido_em": data.isoformat()} if daqui_para_frente else {"so_neste_dia": True}
+    mudou = regras.formato_sem_controle(salvo) != novos
+    escala.ajustes = dict(novos, **controle)
+    escala.save(update_fields=["ajustes"])
+    outras = regras.aplicar_daqui_para_frente(escala, request.user) if daqui_para_frente else []
+    if mudou:
+        registrar(request.user, f"Escala {data:%d/%m}: documento editado no editor visual"
+                  + (" (daqui para frente)" if daqui_para_frente else " (só neste dia)"), "escala")
+    if d.get("guardar_secao"):
+        g = next((b for b in blocos if b["id"] == d["guardar_secao"]), None)
+        if g:
+            nome = (g["titulo"] or "Seção sem título")[:120]
+            SecaoGuardada.objects.update_or_create(nome=nome, defaults={"dados": {c: g[c] for c in CAMPOS_SECAO}})
+            registrar(request.user, f"Seção guardada para outros dias: {nome}", "escala")
+    msg = "Salvo" + (" — vale daqui para frente" if daqui_para_frente else " — só neste dia") + "."
+    if outras:
+        msg += " Aplicado também nas escalas já geradas de " + ", ".join(f"{x:%d/%m}" for x in outras) + "."
+    return {"ok": True, "mensagem": msg}

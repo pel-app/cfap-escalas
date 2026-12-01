@@ -137,7 +137,7 @@ CORES = {
     "azul": ("Azul, Ênfase 1 (instrução de tiro)", "5B9BD5"),
     "amarelo": ("Amarelo (observações)", "FFFF00"),
 }
-CORES_TEXTO = {"preto": ("Preto", "000000"), "vermelho": ("Vermelho", "FF0000")}
+CORES_TEXTO = {"preto": ("Preto", "000000"), "vermelho": ("Vermelho", "FF0000"), "branco": ("Branco", "FFFFFF")}
 
 POSICOES = [
     ("depois_cabecalho", "Logo depois do Auxiliar ao Oficial de Dia"),
@@ -176,7 +176,7 @@ def preparar_bloco(b):
     larg = LARGURAS_POR_QTD[n]
     inicio = [sum(larg[:i]) for i in range(n)]
     return {
-        "posicao": pos, "titulo": titulo,
+        "id": str(b.get("id") or ""), "posicao": pos, "titulo": titulo,
         "cor_titulo": b.get("cor_titulo") if b.get("cor_titulo") in CORES else "azul",
         "cor_texto_titulo": b.get("cor_texto_titulo") if b.get("cor_texto_titulo") in CORES_TEXTO else "preto",
         "cor_colunas": b.get("cor_colunas") if b.get("cor_colunas") in CORES else "cinza",
@@ -204,8 +204,9 @@ def mesclas_verticais(linhas, n):
 def blocos_extras(escala):
     """{posição: [blocos prontos]} das seções extras desta escala."""
     por_posicao = {}
-    for b in (escala.ajustes or {}).get("blocos") or []:
+    for i, b in enumerate((escala.ajustes or {}).get("blocos") or []):
         pb = preparar_bloco(b)
         if pb:
+            pb["id"] = pb["id"] or f"i{i}"
             por_posicao.setdefault(pb["posicao"], []).append(pb)
     return por_posicao

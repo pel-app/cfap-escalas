@@ -487,3 +487,78 @@ class FormatoDaquiParaFrenteTest(AjudaDocumento, TestCase):
         quarta = SEGUNDA + timedelta(days=2)
         regras.gerar_dia(quarta)
         self.assertNotIn("ESTANDE", self.conteudo_pdf(quarta)[0])
+
+
+class EditorVisualTest(TestCase):
+    """Editar a escala como no Excel: cores, textos, seções, linhas tiradas; vale daqui para frente."""
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        criar_alunos(10)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+        regras.gerar_dia(SEGUNDA)
+        self.url = reverse("escala_editor") + f"?data={SEGUNDA.isoformat()}"
+
+    def salvar(self, dados):
+        import json
+        return self.client.post(self.url, json.dumps(dados), content_type="application/json").json()
+
+    def test_tela_abre_com_a_grade(self):
+        r = self.client.get(self.url)
+        self.assertContains(r, "MANUTENÇÃO DO CFAP")
+        self.assertContains(r, 'id="ed-tab"')
+
+    def test_cores_textos_secao_e_linha_tirada(self):
+        import io
+
+        from openpyxl import load_workbook
+        r = self.salvar({
+            "alcance": "frente",
+            "estilos": {"manut_titulo:0": {"fundo": "5B9BD5", "cor": "FFFFFF"}, "x:0": {"fundo": "<script>"}},
+            "textos_celula": {"escalante:0": "ESCALANTE: SD PM TESTE"},
+            "ocultas": ["turma_2"],
+            "destaque_turma": "dispositivo 1 de organização da tropa",
+            "blocos": [{"id": "tiro", "posicao": "depois_balizamento", "titulo": "INSTRUÇÃO DE TIRO - ESTANDE",
+                        "cor_titulo": "azul", "colunas": "PELOTÕES | LOCAL | HORÁRIO",
+                        "linhas": "6° PEL | CTSB | 05H45MIN\n7° PEL | IESP |", "notas": "UNIFORME: 5º A"}],
+        })
+        self.assertTrue(r["ok"])
+        aj = EscalaDia.objects.get(data=SEGUNDA).ajustes
+        self.assertNotIn("x:0", aj["estilos"])                        # cor inválida é descartada
+        texto = texto_pdf(self.client, SEGUNDA)
+        for t in ("INSTRUÇÃO DE TIRO - ESTANDE", "CTSB", "UNIFORME: 5º A", "ESCALANTE: SD PM TESTE",
+                  "DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA"):
+            self.assertIn(t, texto)
+        self.assertNotIn("DISPOSITIVO 3", texto)                       # linha tirada
+        # Excel: azul com letra branca na manutenção
+        wb = load_workbook(io.BytesIO(self.client.get(reverse("escala_xlsx"), {"data": SEGUNDA.isoformat()}).content))
+        cel = next(c for l in wb.active.iter_rows() for c in l if c.value == "MANUTENÇÃO DO CFAP")
+        self.assertEqual(cel.fill.fgColor.rgb[-6:], "5B9BD5")
+        self.assertEqual(cel.font.color.rgb[-6:], "FFFFFF")
+        # o dia seguinte nasce igual, com outros alunos
+        terca = SEGUNDA + timedelta(days=1)
+        regras.gerar_dia(terca)
+        texto2 = texto_pdf(self.client, terca)
+        self.assertIn("INSTRUÇÃO DE TIRO - ESTANDE", texto2)
+        self.assertNotIn("DISPOSITIVO 3", texto2)
+        adia = Funcao.objects.get(nome="Aluno de Dia")
+        a1, a2 = (Servico.objects.get(data=d, funcao=adia, companhia__nome="2ª CIA", tipo="titular").aluno_id for d in (SEGUNDA, terca))
+        self.assertNotEqual(a1, a2)
+
+    def test_voltar_ao_padrao_tira_tudo(self):
+        self.salvar({"alcance": "frente", "ocultas": ["turma_2"], "blocos": [{"id": "a", "titulo": "X", "colunas": "A | B"}]})
+        self.client.post(reverse("escala_editar_documento"), {"data": SEGUNDA.isoformat(), "acao": "padrao", "alcance": "frente"})
+        texto = texto_pdf(self.client, SEGUNDA)
+        self.assertIn("DISPOSITIVO 3", texto)
+        regras.gerar_dia(SEGUNDA + timedelta(days=1))
+        self.assertEqual(regras.formato_sem_controle(EscalaDia.objects.get(data=SEGUNDA + timedelta(days=1)).ajustes), {})
+
+    def test_sem_permissao_nao_salva(self):
+        from django.contrib.auth.models import Group
+        call_command("criar_perfis", stdout=silencio())
+        u = User.objects.create_user("capitao_t", password="x-segura-123")
+        u.groups.set([Group.objects.get(name="Comando")])
+        self.client.force_login(u)
+        import json
+        r = self.client.post(self.url, json.dumps({"ocultas": ["turma_2"]}), content_type="application/json")
+        self.assertEqual(r.status_code, 403)
