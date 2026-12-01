@@ -145,9 +145,10 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
             f.celula(col, col, txt, fill=VERMELHO)
         f.nova_linha()
         ini = f.linha
-        for l in secoes["aluno_de_dia"]:
-            f.celula(1, 1, f"{doc['nome_funcao'](l['funcao'])} DA {str(l['companhia']).upper()}{doc['sufixo_companhia']}", fill=CINZA, tamanho=9)
-            f.celula(2, 2, l["companhia"].faixa_pelotoes, fill=CINZA, tamanho=9)
+        for i, l in enumerate(secoes["aluno_de_dia"]):
+            fundo = CINZA if i % 2 == 0 else None  # intercalado, como no original
+            f.celula(1, 1, f"{doc['nome_funcao'](l['funcao'])} DA {str(l['companhia']).upper()}{doc['sufixo_companhia']}", fill=fundo, tamanho=9)
+            f.celula(2, 2, l["companhia"].faixa_pelotoes, fill=fundo, tamanho=9)
             f.celula(3, 3, _aluno(l["titular"]))
             f.celula(4, 4, _aluno(l["sobreaviso"]))
             f.nova_linha()
@@ -155,9 +156,9 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
 
     if secoes.get("missao"):
         f.celula(1, 2, "MISSÃO", fill=AZUL)
-        f.celula(3, 3, "ALUNO ESCALADO")
-        f.celula(4, 4, "ALUNO ESCALADO")
-        f.celula(5, 5, "HORÁRIO")
+        f.celula(3, 3, "ALUNO ESCALADO", fill=AZUL)
+        f.celula(4, 4, "ALUNO ESCALADO", fill=AZUL)
+        f.celula(5, 5, "HORÁRIO", fill=AZUL)
         f.nova_linha()
         ini = f.linha
         for g in secoes["missao"]:

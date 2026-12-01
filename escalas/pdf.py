@@ -130,17 +130,18 @@ def _montar(data, escala, secoes, cfg, k):
         linha([cel(t, 7) for t in ("COMPANHIAS", "PELOTÕES", "ALUNO DE DIA", "SOBREAVISO", "HORÁRIO")],
               fundos=[(0, 4, VERMELHO)])
         ini = len(linhas)
-        for l in secoes["aluno_de_dia"]:
+        # como no original: companhias intercaladas (2ª, 4ª e 6ª CIA com cinza; 3ª e 5ª em branco)
+        for i, l in enumerate(secoes["aluno_de_dia"]):
             cia, nome = l["companhia"], info["nome_funcao"](l["funcao"])
             rotulo = f"{nome} DA {str(cia).upper()}{info['sufixo_companhia']}" if cia else nome
             linha([cel(rotulo, cabe(rotulo, 8.6, COLUNAS[0])), cel(cia.faixa_pelotoes if cia else "", 8.6),
-                   cel(nome_aluno(l["titular"])), cel(nome_aluno(l["sobreaviso"]))], fundos=[(0, 1, CINZA)])
+                   cel(nome_aluno(l["titular"])), cel(nome_aluno(l["sobreaviso"]))], fundos=[(0, 1, CINZA)] if i % 2 == 0 else [])
         vertical(ini, len(linhas) - 1, info["horario_aluno_de_dia"], 6.4)
 
     # missões
     if secoes.get("missao"):
         linha([cel("MISSÃO", 8.4), "", cel("ALUNO ESCALADO"), cel("ALUNO ESCALADO"), cel("HORÁRIO")],
-              [(0, 1)], [(0, 1, AZUL)])
+              [(0, 1)], [(0, 4, AZUL)])  # a linha de títulos das missões é toda azul
         ini = len(linhas)
         for g in secoes["missao"]:
             linha([cel(info["nome_funcao"](g["funcao"]), 6.8), "", par(g["pares"], 0), par(g["pares"], 1)],
