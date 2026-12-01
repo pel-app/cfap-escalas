@@ -77,6 +77,8 @@ def info_documento(escala, secoes, cfg):
         "horario_missao": horario("missao", HORARIO_MISSAO),
         "textos": aj["textos"] if aj.get("textos") is not None else textos_padrao(modelo),
         "sufixo_companhia": modelo.sufixo_companhia or "",
+        "destaque_turma": str(aj.get("destaque_turma") or "").strip(),
+        "blocos": blocos_extras(escala),
         "nome_funcao": nome_funcao,
     }
 
@@ -108,3 +110,102 @@ def linhas_manutencao(manutencoes):
 
 def cabecalho_dia(data: date):
     return f"DATA: {data:%d/%m/%Y} ({NOMES_DIA[data.weekday()]})"
+
+
+# ============================================================================
+# Seções extras e destaques (o que o escalante acrescenta num dia específico,
+# como fazia à mão no Excel: ex. “INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE”)
+#
+#   ajustes["destaque_turma"] = "DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA"   (vermelho sobre amarelo, na linha HORÁRIO)
+#   ajustes["blocos"] = [{
+#       "posicao": "depois_balizamento",
+#       "titulo": "INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE", "cor_titulo": "azul",
+#       "colunas": "PELOTÕES | LOCAL | OFICIAL DE SEGURANÇA | HORÁRIO",
+#       "linhas": "6°, 7° E 8° PEL | CTSB | 1° TEN VALDEIR | CONCENTRAÇÃO NO CFAP 05H45MIN\n9° E 12º PEL | IESP | 2° TEN DANILO |",
+#       "notas": "UNIFORME: 5º A MANGA ARRIADA\nEQUIPAMENTO: ...",
+#   }]
+# Célula vazia numa linha = junta com a célula de cima (como “mesclar” no Excel).
+# ============================================================================
+
+# cores das faixas: as mesmas do Excel usado nos originais (código hexadecimal RGB)
+CORES = {
+    "branco": ("Branco (sem cor)", "FFFFFF"),
+    "vermelho": ("Vermelho do título (R250 G95 B95)", "FA5F5F"),
+    "cinza": ("Cinza-claro, Plano de Fundo 2", "E7E6E6"),
+    "cinza_escuro": ("Branco, Plano de Fundo 1, Mais Escuro 15%", "D9D9D9"),
+    "azul_claro": ("Azul-acinzentado, Texto 2, Mais Claro 80% (missões)", "D6DCE4"),
+    "azul": ("Azul, Ênfase 1 (instrução de tiro)", "5B9BD5"),
+    "amarelo": ("Amarelo (observações)", "FFFF00"),
+}
+CORES_TEXTO = {"preto": ("Preto", "000000"), "vermelho": ("Vermelho", "FF0000")}
+
+POSICOES = [
+    ("depois_cabecalho", "Logo depois do Auxiliar ao Oficial de Dia"),
+    ("depois_turma", "Depois das linhas da turma (horário)"),
+    ("depois_balizamento", "Depois dos balizadores"),
+    ("depois_aluno_de_dia", "Depois do Aluno de Dia das companhias"),
+    ("depois_missao", "Depois das missões"),
+    ("depois_manutencao", "Depois da manutenção do CFAP"),
+    ("depois_textos", "No fim (antes do escalante)"),
+]
+
+# quantas das 5 colunas da escala cada coluna da seção ocupa
+LARGURAS_POR_QTD = {1: [5], 2: [3, 2], 3: [2, 2, 1], 4: [2, 1, 1, 1], 5: [1, 1, 1, 1, 1]}
+
+
+def _celulas(texto):
+    """Células separadas por “|”. Dentro da célula, “//” quebra a linha."""
+    return ["\n".join(p.strip() for p in c.split("//")).strip() for c in str(texto or "").split("|")]
+
+
+def preparar_bloco(b):
+    """Normaliza uma seção extra. Devolve None se estiver vazia."""
+    colunas = [c for c in _celulas(b.get("colunas")) if c][:5]
+    n = len(colunas) or 1
+    linhas = []
+    for l in str(b.get("linhas") or "").splitlines():
+        if not l.strip():
+            continue
+        cels = (_celulas(l) + [""] * n)[:n]
+        linhas.append(cels)
+    notas = [l.strip().replace("//", "\n") for l in str(b.get("notas") or "").splitlines() if l.strip()]
+    titulo = str(b.get("titulo") or "").strip()
+    if not (titulo or colunas or linhas or notas):
+        return None
+    pos = b.get("posicao") if b.get("posicao") in dict(POSICOES) else "depois_balizamento"
+    larg = LARGURAS_POR_QTD[n]
+    inicio = [sum(larg[:i]) for i in range(n)]
+    return {
+        "posicao": pos, "titulo": titulo,
+        "cor_titulo": b.get("cor_titulo") if b.get("cor_titulo") in CORES else "azul",
+        "cor_texto_titulo": b.get("cor_texto_titulo") if b.get("cor_texto_titulo") in CORES_TEXTO else "preto",
+        "cor_colunas": b.get("cor_colunas") if b.get("cor_colunas") in CORES else "cinza",
+        "colunas": colunas, "linhas": linhas, "notas": notas,
+        # (coluna inicial, coluna final) na grade de 5 colunas
+        "faixas": [(inicio[i], inicio[i] + larg[i] - 1) for i in range(n)],
+        "mesclas": mesclas_verticais(linhas, n),
+    }
+
+
+def mesclas_verticais(linhas, n):
+    """Para cada coluna: [(linha_inicial, linha_final)] — célula vazia junta com a de cima."""
+    out = []
+    for j in range(n):
+        grupos = []
+        for r, cels in enumerate(linhas):
+            if cels[j] == "" and grupos:
+                grupos[-1][1] = r
+            else:
+                grupos.append([r, r])
+        out.append([tuple(g) for g in grupos])
+    return out
+
+
+def blocos_extras(escala):
+    """{posição: [blocos prontos]} das seções extras desta escala."""
+    por_posicao = {}
+    for b in (escala.ajustes or {}).get("blocos") or []:
+        pb = preparar_bloco(b)
+        if pb:
+            por_posicao.setdefault(pb["posicao"], []).append(pb)
+    return por_posicao

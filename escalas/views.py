@@ -12,7 +12,8 @@ from core.permissoes import exige, exige_tela
 from core.utils import DIAS_SEMANA, contexto_data, data_da_tela
 
 from . import regras
-from .models import EscalaDia, Funcao, Manutencao, ModeloEscala, Servico
+from .documento import CORES, CORES_TEXTO, POSICOES
+from .models import EscalaDia, Funcao, Manutencao, ModeloEscala, SecaoGuardada, Servico
 
 NOMES_DIA = ["SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA", "QUINTA-FEIRA", "SEXTA-FEIRA", "SÁBADO", "DOMINGO"]
 
@@ -435,6 +436,12 @@ def editar_documento(request):
         textos = _ler_blocos(request.POST.get("textos"))
         if textos != padrao["textos"]:
             novos["textos"] = textos
+        blocos, guardadas, destaque_copiado = _ler_secoes_extras(request, salvo)
+        destaque = request.POST.get("destaque_turma", "").strip().upper() or destaque_copiado
+        if destaque:
+            novos["destaque_turma"] = destaque
+        if blocos:
+            novos["blocos"] = blocos
         escala.ajustes = novos
         escala.save(update_fields=["ajustes"])
 
@@ -456,7 +463,10 @@ def editar_documento(request):
             )
         if salvo != novos or novo_local:
             registrar(request.user, f"Escala {data:%d/%m}: documento ajustado à mão", "escala")
-        messages.success(request, "Documento salvo. Baixe o PDF para conferir.")
+        for nome in guardadas:
+            registrar(request.user, f"Seção guardada para outros dias: {nome}", "escala")
+        messages.success(request, "Documento salvo. Baixe o PDF para conferir."
+                         + (f" Seção guardada: {', '.join(guardadas)}." if guardadas else ""))
         if request.POST.get("acao") == "baixar":
             return redirect(f"{reverse('escala_pdf')}?data={data.isoformat()}&baixar=1")
         return redirect(f"{reverse('escala_editar_documento')}?data={data.isoformat()}")
@@ -470,5 +480,64 @@ def editar_documento(request):
         "manutencao": [(m, m.nome_local.upper()) for m in secoes.get("manutencao") or []],
         "pelotoes": Pelotao.objects.filter(ativo=True), "tem_ajustes": bool(escala.ajustes),
         "secoes": secoes, "nome_pdf": nome_arquivo(data, "pdf"), "aba": "escala",
+        "blocos": (escala.ajustes or {}).get("blocos") or [],
+        "posicoes": POSICOES, "cores": [(k, v[0], v[1]) for k, v in CORES.items()],
+        "cores_texto": [(k, v[0]) for k, v in CORES_TEXTO.items()],
+        "guardadas": SecaoGuardada.objects.all(),
     })
     return render(request, "escalas/editar_documento.html", ctx)
+
+
+CAMPOS_SECAO = ("posicao", "titulo", "cor_titulo", "cor_texto_titulo", "colunas", "cor_colunas", "linhas", "notas")
+
+
+def _ler_secoes_extras(request, salvo):
+    """Lê as seções extras do formulário: as que já existem (mudar/apagar/guardar),
+    a nova, uma seção guardada escolhida e as copiadas de outro dia."""
+    from datetime import date as _date
+
+    from .documento import preparar_bloco
+
+    post = request.POST
+    blocos, guardadas, destaque_copiado = [], [], ""
+
+    def ler(prefixo):
+        return {c: post.get(f"{prefixo}_{c}", "").replace("\r", "").strip() for c in CAMPOS_SECAO}
+
+    def guardar(b):
+        nome = (post.get(f"{b['_prefixo']}_nome_guardar") or b["titulo"] or "Seção sem título").strip()[:120]
+        dados = {c: b[c] for c in CAMPOS_SECAO}
+        SecaoGuardada.objects.update_or_create(nome=nome, defaults={"dados": dados})
+        guardadas.append(nome)
+
+    for i in range(int(post.get("bloco_total", 0) or 0)):
+        if post.get(f"bloco_{i}_apagar"):
+            continue
+        b = ler(f"bloco_{i}")
+        if preparar_bloco(b):
+            blocos.append(b)
+            if post.get(f"bloco_{i}_guardar"):
+                guardar(dict(b, _prefixo=f"bloco_{i}"))
+    novo = ler("novo")
+    if preparar_bloco(novo):
+        blocos.append(novo)
+        if post.get("novo_guardar"):
+            guardar(dict(novo, _prefixo="novo"))
+    g = SecaoGuardada.objects.filter(pk=post.get("usar_guardada") or 0).first()
+    if g:
+        b = {c: str(g.dados.get(c, "")) for c in CAMPOS_SECAO}
+        if post.get("usar_guardada_posicao"):
+            b["posicao"] = post["usar_guardada_posicao"]
+        blocos.append(b)
+    try:
+        origem = _date.fromisoformat(post.get("copiar_de", ""))
+    except ValueError:
+        origem = None
+    if origem:
+        outra = EscalaDia.objects.filter(data=origem).first()
+        if outra:
+            blocos += [dict(b) for b in (outra.ajustes or {}).get("blocos") or []]
+            destaque_copiado = (outra.ajustes or {}).get("destaque_turma", "")
+        else:
+            messages.warning(request, f"Não há escala em {origem:%d/%m/%Y} para copiar.")
+    return blocos, guardadas, destaque_copiado

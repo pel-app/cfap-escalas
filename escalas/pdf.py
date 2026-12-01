@@ -23,7 +23,7 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
 from .documento import (
-    LINHA_EM_BRANCO, blocos_de_texto, cabecalho_dia, info_documento, linhas_manutencao, nome_aluno,
+    CORES, CORES_TEXTO, LINHA_EM_BRANCO, blocos_de_texto, cabecalho_dia, info_documento, linhas_manutencao, nome_aluno,
 )
 
 # cores medidas no PDF oficial assinado
@@ -62,12 +62,12 @@ def _montar(data, escala, secoes, cfg, k):
     info = info_documento(escala, secoes, cfg)
     linhas, estilos = [], []
     largura_cel = {}     # (linha, coluna) -> largura real da célula (com as colunas mescladas)
-    verticais = []       # (linha inicial, linha final) das células HORÁRIO mescladas na vertical
+    verticais = []       # (linha inicial, linha final, coluna inicial, coluna final) das células mescladas na vertical
 
-    def cel(texto, tam=7.2, esquerda=False):
+    def cel(texto, tam=7.2, esquerda=False, cor_texto="000000"):
         estilo = ParagraphStyle(
             "c", fontName="Helvetica-Bold", fontSize=tam * k, leading=tam * k * 1.15,
-            alignment=TA_LEFT if esquerda else TA_CENTER, textColor=colors.black,
+            alignment=TA_LEFT if esquerda else TA_CENTER, textColor=colors.HexColor("#" + cor_texto),
         )
         return Paragraph(escape(str(texto or "")).replace("\n", "<br/>"), estilo)
 
@@ -87,7 +87,7 @@ def _montar(data, escala, secoes, cfg, k):
         linhas[ini][4] = cel(texto, tam)
         if fim > ini:
             estilos.append(("SPAN", (4, ini), (4, fim)))
-            verticais.append((ini, fim))
+            verticais.append((ini, fim, 4, 4))
 
     def cabe(texto, tam, largura):
         """Reduz a fonte só o necessário para o texto caber numa linha (ex.: “ALUNO DE DIA DA 2ª CIA CFP”)."""
@@ -95,6 +95,37 @@ def _montar(data, escala, secoes, cfg, k):
         while tam > 5 and stringWidth(texto, "Helvetica-Bold", tam * k) > disponivel:
             tam -= 0.2
         return tam
+
+    def cor(chave):
+        return colors.HexColor("#" + CORES[chave][1])
+
+    def extras(posicao):
+        """Seções acrescentadas à mão nesta escala (ex.: instrução de tiro), na posição escolhida."""
+        for b in info["blocos"].get(posicao, []):
+            if b["titulo"]:
+                linha([cel(b["titulo"], 10, cor_texto=CORES_TEXTO[b["cor_texto_titulo"]][1])], [(0, 4)],
+                      [(0, 4, cor(b["cor_titulo"]))] if b["cor_titulo"] != "branco" else [])
+            if len(b["colunas"]) > 1 or (b["colunas"] and b["linhas"]):
+                r = linha([""] * 5, fundos=[(0, 4, cor(b["cor_colunas"]))] if b["cor_colunas"] != "branco" else [])
+                for (c0, c1), titulo in zip(b["faixas"], b["colunas"]):
+                    linhas[r][c0] = cel(titulo, 8.4)
+                    if c1 > c0:
+                        estilos.append(("SPAN", (c0, r), (c1, r)))
+                        largura_cel[(r, c0)] = sum(COLUNAS[c0:c1 + 1])
+            ini = len(linhas)
+            for cels in b["linhas"]:
+                linhas.append([""] * 5)
+            for j, ((c0, c1), grupos) in enumerate(zip(b["faixas"], b["mesclas"])):
+                for top, bottom in grupos:
+                    texto = b["linhas"][top][j]
+                    linhas[ini + top][c0] = cel(texto, 6.6)
+                    if c1 > c0 or bottom > top:
+                        estilos.append(("SPAN", (c0, ini + top), (c1, ini + bottom)))
+                        largura_cel[(ini + top, c0)] = sum(COLUNAS[c0:c1 + 1])
+                    if bottom > top:
+                        verticais.append((ini + top, ini + bottom, c0, c1))
+            for nota in b["notas"]:
+                linha([cel(nota, 6.8, esquerda=True)], [(0, 4)])
 
     def par(pares, i):
         return cel(nome_aluno(pares[i]["titular"])) if len(pares) > i else ""
@@ -111,11 +142,17 @@ def _montar(data, escala, secoes, cfg, k):
         if aux["funcao"].tem_sobreaviso:
             txt += f"  / SOBREAVISO: {nome_aluno(aux['sobreaviso'])}"
         linha([cel(txt, 8.6)], [(0, 4)])
+    extras("depois_cabecalho")
 
-    # turma
-    linha(["", "", "", "", cel("HORÁRIO", 6.4)], [(0, 3)], [(0, 4, CINZA_ESCURO)])
+    # turma (com destaque opcional, ex.: “DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA” em vermelho sobre amarelo)
+    if info["destaque_turma"]:
+        linha([cel(info["destaque_turma"], 8.6, cor_texto="FF0000"), "", "", "", cel("HORÁRIO", 6.4)], [(0, 3)],
+              [(0, 3, AMARELO), (4, 4, CINZA_ESCURO)])
+    else:
+        linha(["", "", "", "", cel("HORÁRIO", 6.4)], [(0, 3)], [(0, 4, CINZA_ESCURO)])
     for t, p, h in [(list(x) + ["", "", ""])[:3] for x in info["turma"]]:
         linha([cel(t, 7), "", cel(p, 6.6), "", cel(h, 6)], [(0, 1), (2, 3)])
+    extras("depois_turma")
 
     # balizamento
     if secoes.get("balizamento"):
@@ -124,6 +161,7 @@ def _montar(data, escala, secoes, cfg, k):
         for g in secoes["balizamento"]:
             linha([cel(info["nome_funcao"](g["funcao"])), "", par(g["pares"], 0), par(g["pares"], 1)], [(0, 1)])
         vertical(ini, len(linhas) - 1, info["horario_balizamento"], 6)
+    extras("depois_balizamento")
 
     # Aluno de Dia das companhias
     if secoes.get("aluno_de_dia"):
@@ -137,6 +175,7 @@ def _montar(data, escala, secoes, cfg, k):
             linha([cel(rotulo, cabe(rotulo, 8.6, COLUNAS[0])), cel(cia.faixa_pelotoes if cia else "", 8.6),
                    cel(nome_aluno(l["titular"])), cel(nome_aluno(l["sobreaviso"]))], fundos=[(0, 1, CINZA)] if i % 2 == 0 else [])
         vertical(ini, len(linhas) - 1, info["horario_aluno_de_dia"], 6.4)
+    extras("depois_aluno_de_dia")
 
     # missões
     if secoes.get("missao"):
@@ -147,6 +186,7 @@ def _montar(data, escala, secoes, cfg, k):
             linha([cel(info["nome_funcao"](g["funcao"]), 6.8), "", par(g["pares"], 0), par(g["pares"], 1)],
                   [(0, 1)], [(0, 1, AZUL)])
         vertical(ini, len(linhas) - 1, info["horario_missao"], 6.4)
+    extras("depois_missao")
 
     # manutenção
     manut = linhas_manutencao(secoes.get("manutencao") or [])
@@ -155,6 +195,7 @@ def _montar(data, escala, secoes, cfg, k):
         linha([cel("LOCAL", 8.4), "", "", cel("PELOTÕES", 8.4)], [(0, 2), (3, 4)], [(0, 4, CINZA)])
         for local, pels in manut:
             linha([cel(local, 8.2), "", "", cel(pels, 8.2)], [(0, 2), (3, 4)])
+    extras("depois_manutencao")
 
     # atribuições e observações
     for tipo, ls in blocos_de_texto(info["textos"]):
@@ -164,6 +205,7 @@ def _montar(data, escala, secoes, cfg, k):
             linha([cel(ls[0], 6.8)], [(0, 4)], [(0, 4, CINZA)])
             for item in ls[1:]:
                 linha([cel(item, 6.8, esquerda=True)], [(0, 4)])
+    extras("depois_textos")
     if escala.observacao:
         linha([cel(f"OBS.: {escala.observacao}", 6, esquerda=True)], [(0, 4)])
     linha([cel(f"ESCALANTE: {cfg.escalante or LINHA_EM_BRANCO}", 6.8, esquerda=True)], [(0, 4)])
@@ -186,13 +228,13 @@ def _montar(data, escala, secoes, cfg, k):
             return 0
         return x.wrap(largura_cel.get((r, c), COLUNAS[c]) - pad_h, PAGINA_A)[1] + pad_v
 
-    em_vertical = {(r, 4) for ini, fim in verticais for r in range(ini, fim + 1)}
+    em_vertical = {(r, c0) for ini, fim, c0, _ in verticais for r in range(ini, fim + 1)}
     alturas = [max([altura(r, c) for c in range(5) if (r, c) not in em_vertical] + [0]) for r in range(len(linhas))]
     for r, alt in enumerate(alturas):
         if alt == 0:   # linha só com a coluna HORÁRIO (ex.: título da turma)
             alturas[r] = altura(r, 4) or 3 * k * mm
-    for ini, fim in verticais:  # a célula mesclada precisa caber nas linhas que ocupa
-        falta = altura(ini, 4) - sum(alturas[ini:fim + 1])
+    for ini, fim, c0, _ in verticais:  # a célula mesclada precisa caber nas linhas que ocupa
+        falta = altura(ini, c0) - sum(alturas[ini:fim + 1])
         if falta > 0:
             for r in range(ini, fim + 1):
                 alturas[r] += falta / (fim - ini + 1)

@@ -78,3 +78,12 @@ class ManutencaoAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+from .models import SecaoGuardada  # noqa: E402
+
+
+@admin.register(SecaoGuardada)
+class SecaoGuardadaAdmin(admin.ModelAdmin):
+    list_display = ["nome", "atualizada_em"]
+    search_fields = ["nome"]

@@ -326,3 +326,87 @@ class EdicaoETrocaTest(TestCase):
         fila = regras.candidatos(vaga)
         self.assertEqual(len(fila), 20)
         self.assertTrue(all(c["aluno"].companhia.nome == "2ª CIA" for c in fila))
+
+
+class SecoesExtrasTest(TestCase):
+    """Acrescentar ao documento o que não é padrão (ex.: instrução de tiro de 02/12/2026)."""
+
+    TIRO = {
+        "novo_titulo": "INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE", "novo_posicao": "depois_balizamento",
+        "novo_cor_titulo": "azul", "novo_cor_texto_titulo": "preto", "novo_cor_colunas": "cinza",
+        "novo_colunas": "PELOTÕES | LOCAL | OFICIAL DE SEGURANÇA | HORÁRIO",
+        "novo_linhas": "6°, 7° E 8° PEL | CTSB | 1° TEN VALDEIR | CONCENTRAÇÃO NO CFAP // 05H45MIN\n9° E 12º PEL | IESP | 2° TEN DANILO |",
+        "novo_notas": "UNIFORME: 5º A MANGA ARRIADA\nEQUIPAMENTO: COLETE BALÍSTICO",
+    }
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        criar_alunos(10)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+        regras.gerar_dia(SEGUNDA)
+        regras.gerar_dia(SEGUNDA + timedelta(days=1))
+        self.url = reverse("escala_editar_documento")
+
+    def postar(self, dia, extra):
+        tela = self.client.get(self.url, {"data": dia.isoformat()})
+        info = tela.context["info"]
+        dados = {k: v for k, v in info.items() if k.startswith("horario_")}
+        dados.update({"data": dia.isoformat(), "acao": "salvar", "titulo": info["titulo"],
+                      "turma": tela.context["turma_texto"], "textos": tela.context["textos_texto"],
+                      "bloco_total": str(len(tela.context["blocos"]))})
+        for i, b in enumerate(tela.context["blocos"]):
+            for c, v in b.items():
+                dados[f"bloco_{i}_{c}"] = v
+        dados.update(extra)
+        return self.client.post(self.url, dados)
+
+    def conteudo_pdf(self, dia):
+        import io
+
+        from pypdf import PdfReader
+        r = self.client.get(reverse("escala_pdf"), {"data": dia.isoformat()})
+        leitor = PdfReader(io.BytesIO(r.content))
+        self.assertEqual(len(leitor.pages), 1)
+        return leitor.pages[0].extract_text(), leitor.pages[0].get_contents().get_data().decode("latin1")
+
+    def test_adicionar_secao_e_destaque(self):
+        self.postar(SEGUNDA, dict(self.TIRO, destaque_turma="dispositivo 1 de organização da tropa"))
+        texto, conteudo = self.conteudo_pdf(SEGUNDA)
+        for t in ("INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE", "OFICIAL DE SEGURANÇA", "1° TEN VALDEIR",
+                  "05H45MIN", "UNIFORME: 5º A MANGA ARRIADA", "DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA"):
+            self.assertIn(t, texto)
+        self.assertIn(".356863 .607843 .835294 rg", conteudo)  # azul 5B9BD5 da faixa
+        self.assertIn("1 0 0 rg", conteudo)                        # destaque em vermelho
+        # a seção sai também no Excel
+        import io
+
+        from openpyxl import load_workbook
+        xlsx = self.client.get(reverse("escala_xlsx"), {"data": SEGUNDA.isoformat()})
+        valores = [c.value for linha in load_workbook(io.BytesIO(xlsx.content)).active.iter_rows() for c in linha]
+        self.assertIn("INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE", valores)
+        self.assertIn("CONCENTRAÇÃO NO CFAP\n05H45MIN", valores)
+        # o outro dia continua no padrão
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(SEGUNDA + timedelta(days=1))[0])
+
+    def test_tirar_secao(self):
+        self.postar(SEGUNDA, self.TIRO)
+        self.postar(SEGUNDA, {"bloco_0_apagar": "1"})
+        self.assertNotIn("ESTANDE", self.conteudo_pdf(SEGUNDA)[0])
+
+    def test_guardar_e_usar_em_outro_dia(self):
+        from .models import SecaoGuardada
+        self.postar(SEGUNDA, dict(self.TIRO, novo_guardar="1"))
+        g = SecaoGuardada.objects.get()
+        self.assertEqual(g.nome, "INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE")
+        terca = SEGUNDA + timedelta(days=1)
+        self.postar(terca, {"usar_guardada": str(g.pk), "usar_guardada_posicao": "depois_missao"})
+        self.assertIn("ESTANDE", self.conteudo_pdf(terca)[0])
+        self.assertEqual(EscalaDia.objects.get(data=terca).ajustes["blocos"][0]["posicao"], "depois_missao")
+
+    def test_copiar_de_outro_dia(self):
+        self.postar(SEGUNDA, dict(self.TIRO, destaque_turma="DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA"))
+        terca = SEGUNDA + timedelta(days=1)
+        self.postar(terca, {"copiar_de": SEGUNDA.isoformat()})
+        texto = self.conteudo_pdf(terca)[0]
+        self.assertIn("ESTANDE", texto)
+        self.assertIn("DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA", texto)

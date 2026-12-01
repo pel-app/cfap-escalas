@@ -170,6 +170,13 @@ Na escala gerada:
   vermelho = não pode, com o motivo (ex.: "DM até 29/11 (pode a partir de 30/11)", "já escalado hoje", "é da 3ª CIA").
 - **Editar documento:** muda à mão, **só naquele dia**, título, linhas da turma, horários, nomes das funções,
   manutenção (local/pelotão, incluir/apagar linhas) e atribuições/observações. **Voltar ao padrão** desfaz.
+- **Seções extras** (em Editar documento): acrescente, só naquele dia, o que não é padrão, como se fazia no Excel.
+  Exemplo real (02/12/2026): faixa azul "INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE" com as colunas
+  PELOTÕES | LOCAL | OFICIAL DE SEGURANÇA | HORÁRIO, as linhas e as observações (UNIFORME, EQUIPAMENTO).
+  Escolha onde entra, a cor da faixa (as mesmas do Excel), as colunas e as linhas (células separadas por `|`;
+  **célula vazia junta com a de cima**; `//` quebra a linha dentro da célula). Dá para **tirar** a seção,
+  **guardar** para usar em outros dias (Cadastros › Seções guardadas) e **copiar** as seções de outro dia.
+- **Destaque na linha HORÁRIO:** texto em vermelho sobre amarelo (ex.: "DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA").
 - **Baixar PDF** · **Compartilhar no grupo** (celular, exige HTTPS) · **Abrir PDF** · **Excel**.
 
 O arquivo sai como `ESCALA DE SERVICO INTERNO CFP - 09.12.26 (QUARTA-FEIRA).pdf`, **igual aos originais assinados**:

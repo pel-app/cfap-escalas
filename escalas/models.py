@@ -274,3 +274,20 @@ class Manutencao(models.Model):
     @property
     def nome_local(self):
         return self.local_texto or (self.local.nome if self.local_id else "")
+
+
+class SecaoGuardada(models.Model):
+    """Seção extra guardada para reaproveitar em outros dias (ex.: “Instrução de tiro - estande”).
+    Os dados têm o mesmo formato de EscalaDia.ajustes["blocos"][n]."""
+
+    nome = models.CharField("nome", max_length=120, unique=True)
+    dados = models.JSONField("conteúdo", default=dict)
+    atualizada_em = models.DateTimeField("atualizada em", auto_now=True)
+
+    class Meta:
+        verbose_name = "seção guardada"
+        verbose_name_plural = "seções guardadas"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome

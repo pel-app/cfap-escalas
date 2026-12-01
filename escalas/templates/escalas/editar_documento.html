@@ -12,6 +12,33 @@
   <div class="field"><label for="d-tit">Título</label><input id="d-tit" name="titulo" value="{{ info.titulo }}" style="width:100%"></div>
   <div class="field"><label for="d-turma">Linhas da turma — uma por linha: TURMA | PELOTÕES | HORÁRIO</label>
     <textarea id="d-turma" name="turma" rows="4" style="width:100%">{{ turma_texto }}</textarea></div>
+  <div class="field"><label for="d-dest">Destaque na linha “HORÁRIO” (vermelho sobre amarelo) — deixe em branco para não ter</label>
+    <input id="d-dest" name="destaque_turma" value="{{ info.destaque_turma }}" placeholder="Ex.: DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA" style="width:100%"></div>
+</section>
+
+<section class="panel"><h2>Seções extras deste dia</h2>
+  <p class="hint">Acrescente o que não faz parte do padrão, como no Excel: uma faixa com título, colunas, linhas e observações
+    (ex.: instrução de tiro, formatura, solenidade). <b>Célula vazia junta com a de cima</b> (mesclar). Para quebrar a linha
+    dentro de uma célula, use <code>//</code>. Sai igual no PDF e no Excel.</p>
+  <input type="hidden" name="bloco_total" value="{{ blocos|length }}">
+  {% for b in blocos %}
+    <details class="panel" open><summary><b>{{ b.titulo|default:"Seção sem título" }}</b></summary>
+      {% with idx=forloop.counter0|stringformat:"d" %}{% include "escalas/secao_campos.html" with pfx="bloco_"|add:idx b=b pode_apagar=True %}{% endwith %}
+    </details>
+  {% endfor %}
+  <details class="panel"{% if not blocos %} open{% endif %}><summary><b>Adicionar seção nova</b></summary>
+    {% include "escalas/secao_campos.html" with pfx="novo" b=None pode_apagar=False %}
+  </details>
+  <div class="form">
+    {% if guardadas %}
+    <div class="field"><label for="d-guard">Ou usar uma seção guardada</label>
+      <select id="d-guard" name="usar_guardada"><option value="">—</option>{% for g in guardadas %}<option value="{{ g.pk }}">{{ g.nome }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="d-guardpos">Onde entra</label>
+      <select id="d-guardpos" name="usar_guardada_posicao"><option value="">Onde foi guardada</option>{% for v, n in posicoes %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div class="field"><label for="d-copiar">Ou copiar as seções extras de outro dia</label>
+      <input type="date" id="d-copiar" name="copiar_de"></div>
+  </div>
 </section>
 
 <section class="panel"><h2>Nomes das funções e horários</h2>

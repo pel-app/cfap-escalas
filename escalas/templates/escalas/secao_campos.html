@@ -1,0 +1,21 @@
+{# Campos de uma seção extra. Recebe: pfx (prefixo dos nomes), b (dados da seção ou nada) #}
+<div class="form secao-extra">
+  <div class="field"><label for="{{ pfx }}_titulo">Título da faixa</label>
+    <input id="{{ pfx }}_titulo" name="{{ pfx }}_titulo" value="{{ b.titulo|default:'' }}" placeholder="Ex.: INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE" style="width:100%"></div>
+  <div class="field"><label for="{{ pfx }}_posicao">Onde entra</label>
+    <select id="{{ pfx }}_posicao" name="{{ pfx }}_posicao">{% for v, n in posicoes %}<option value="{{ v }}"{% if b.posicao == v or not b and v == "depois_balizamento" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="{{ pfx }}_cor_titulo">Cor da faixa</label>
+    <select id="{{ pfx }}_cor_titulo" name="{{ pfx }}_cor_titulo">{% for v, n, hexa in cores %}<option value="{{ v }}"{% if b.cor_titulo == v or not b.cor_titulo and v == "azul" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="{{ pfx }}_cor_texto_titulo">Cor das letras da faixa</label>
+    <select id="{{ pfx }}_cor_texto_titulo" name="{{ pfx }}_cor_texto_titulo">{% for v, n in cores_texto %}<option value="{{ v }}"{% if b.cor_texto_titulo == v %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="{{ pfx }}_colunas">Colunas (até 5, separadas por | )</label>
+    <input id="{{ pfx }}_colunas" name="{{ pfx }}_colunas" value="{{ b.colunas|default:'' }}" placeholder="PELOTÕES | LOCAL | OFICIAL DE SEGURANÇA | HORÁRIO" style="width:100%"></div>
+  <div class="field"><label for="{{ pfx }}_cor_colunas">Cor da linha das colunas</label>
+    <select id="{{ pfx }}_cor_colunas" name="{{ pfx }}_cor_colunas">{% for v, n, hexa in cores %}<option value="{{ v }}"{% if b.cor_colunas == v or not b.cor_colunas and v == "cinza" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="field" style="grid-column:1/-1"><label for="{{ pfx }}_linhas">Linhas — uma por linha, células separadas por | </label>
+    <textarea id="{{ pfx }}_linhas" name="{{ pfx }}_linhas" rows="3" style="width:100%" placeholder="6°, 7° E 8° PEL | CTSB | 1° TEN FULANO | CONCENTRAÇÃO NO CFAP // 05H45MIN&#10;9° E 12º PEL | IESP | 2° TEN BELTRANO |">{{ b.linhas|default:'' }}</textarea></div>
+  <div class="field" style="grid-column:1/-1"><label for="{{ pfx }}_notas">Linhas livres embaixo (alinhadas à esquerda)</label>
+    <textarea id="{{ pfx }}_notas" name="{{ pfx }}_notas" rows="2" style="width:100%" placeholder="UNIFORME: 5º A MANGA ARRIADA&#10;EQUIPAMENTO: COLETE BALÍSTICO, ...">{{ b.notas|default:'' }}</textarea></div>
+  <label class="ck" style="font-family:inherit"><input type="checkbox" name="{{ pfx }}_guardar" value="1">Guardar esta seção para usar em outros dias</label>
+  {% if pode_apagar %}<label class="ck" style="font-family:inherit"><input type="checkbox" name="{{ pfx }}_apagar" value="1">Tirar esta seção da escala</label>{% endif %}
+</div>
