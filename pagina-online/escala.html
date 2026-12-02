@@ -104,6 +104,46 @@ main.wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:18px}
 .empty{color:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .empty p{margin:0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+/* botão “Escolher arquivo” único: o campo do navegador fica escondido (o rótulo inteiro abre o seletor) */
+.drop{position:relative;cursor:pointer}
+details.recolhe>summary{cursor:pointer;padding:4px 0;list-style:revert}
+details.recolhe[open]>summary{margin-bottom:8px}
+.drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.field select,select.dn-date{max-width:100%;text-overflow:ellipsis}
+/* ===== celular: tudo cabe na largura da tela, sem arrastar para o lado ===== */
+@media (max-width:640px){
+  .top .wrap{padding-block:8px;gap:6px 10px}
+  .crest{width:26px;height:30px}
+  .brand b{font-size:1.2rem}
+  .brand span{font-size:.68rem;letter-spacing:.04em}
+  .estado{font-size:.75rem;width:100%}
+  main.wrap{padding-block:14px 40px;gap:14px}
+  h1{font-size:1.45rem}
+  .panel{padding:14px 12px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tile{padding:8px 10px}
+  /* tabelas viram cartões: cada linha um cartão, cada coluna com o nome dela */
+  .tblwrap{overflow:visible}
+  .tbl,.tbl tbody,.tbl tr,.tbl th,.tbl td{display:block;width:auto}
+  .tbl thead{display:none}
+  .tbl tr{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0 0 8px;background:var(--surface)}
+  .tbl tbody th,.tbl td{border:0;padding:4px 0}
+  .tbl tbody th{font-size:.95rem;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:2px}
+  .tbl td[data-rot]:not(:empty)::before{content:attr(data-rot);display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+  .tbl td:empty{display:none}
+  /* listas longas (alunos): uma linha curta por aluno */
+  .tbl.compacta tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:6px 10px;margin-bottom:6px}
+  .tbl.compacta td{padding:0}
+  .tbl.compacta td::before{content:none!important}
+  .tbl.compacta td:nth-child(2){font-weight:600;flex:1 1 auto}
+  .tbl.compacta td:nth-child(3),.tbl.compacta td:nth-child(4){font-size:.8rem;color:var(--muted)}
+  .tiles .tile .val{font-size:1.3rem;line-height:1.1}
+  .tiles .tile .sub{font-size:.72rem}
+  .tiles .tile{border-top-width:3px;padding:6px 10px}
+  .tbl.compacta td:nth-child(2){flex:1 1 calc(100% - 5em)}
+  .tbl.compacta td:last-child{margin-left:auto}
+  .tbl.compacta .btn.sm{padding:3px 9px;font-size:.8rem}
+}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;border-top:4px solid var(--line)}
 .tile.ok{border-top-color:var(--ok)}.tile.warn{border-top-color:var(--warn)}.tile.crit{border-top-color:var(--crit)}.tile.info{border-top-color:var(--info)}
 .tile .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
@@ -838,7 +878,16 @@ function render(){
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
+  rotularTabelas();
   $("#estado").textContent = ui.publico ? "Versão pública · somente consulta" : db ? (podeEscrever ? `${S.ativos.length} alunos · dados compartilhados` : `${S.ativos.length} alunos · somente consulta`) : "Modo local (sem salvar)";
+}
+function rotularTabelas(){
+  document.querySelectorAll("main table.tbl").forEach(t=>{
+    const rot = [...t.querySelectorAll("thead th")].map(th=>th.textContent.trim());
+    if (!rot.length) return;
+    t.querySelectorAll("tbody tr").forEach(tr=>{ let i = 0;
+      [...tr.children].forEach(c=>{ const r = rot[i]; if (c.tagName==="TD" && r && !c.hasAttribute("data-rot")) c.setAttribute("data-rot", r); i += +(c.getAttribute("colspan")||1); }); });
+  });
 }
 function vazioAlunos(){
   return `<section class="panel"><h2>Primeiro, suba a lista de alunos</h2>
@@ -952,6 +1001,7 @@ function vAlunos(){
   let h = `<div class="pagehead"><h1>Alunos do CFAP</h1><span class="muted">${S.ativos.length} ativos${S.alunos.length>S.ativos.length?` · ${S.alunos.length-S.ativos.length} desligados`:""}</span></div>`;
   if (ui.previa) return h + vPrevia();
   h += `<datalist id="lista-al"></datalist>`;
+  if (podeEscrever && S.alunos.length) h += `<details class="panel recolhe"><summary><b>Subir nova lista ou cadastrar um aluno</b></summary>`;
   if (podeEscrever) h += `<section class="panel destaque"><h2>Subir lista de alunos</h2>
     <div class="cols2">
       <label class="drop" id="drop" for="arq"><b>Enviar documento</b><span class="hint">PDF, Word (.doc/.docx), LibreOffice (.odt), planilha (.xlsx/.csv) ou texto. O sistema encontra os alunos no formato <b>AL SD PM 1018 YONE</b> (ou “1018 YONE”) e mostra uma prévia antes de salvar.</span>
@@ -965,6 +1015,7 @@ function vAlunos(){
     <div class="field"><label for="m-g">Nome de guerra</label><input id="m-g" placeholder="YONE" autocomplete="off"></div>
     <button class="btn" data-act="manual">Cadastrar</button></div>
     <p class="hint">Para corrigir um aluno, cadastre de novo com o mesmo número. Para desligar, use o botão na lista abaixo.</p></section>`;
+  if (podeEscrever && S.alunos.length) h += `</details>`;
   const f = ui.filtro.trim().toUpperCase();
   const lista = S.alunos.filter(a=>!f || String(a.n).startsWith(f) || a.g.includes(f));
   h += `<section class="panel"><div class="ph"><h2>Lista</h2><div class="field" style="min-width:220px"><input id="busca" placeholder="Buscar por número ou nome" value="${esc(ui.filtro)}" data-chg="busca" aria-label="Buscar aluno"></div></div>`;
@@ -972,11 +1023,11 @@ function vAlunos(){
   else {
     const porCia = {}; lista.forEach(a=>{ const c = ciaDoAluno(a.n); const k = c ? c.nome : "Sem companhia"; (porCia[k]=porCia[k]||[]).push(a); });
     h += `<div class="tiles">${Object.entries(porCia).map(([k,v])=>`<div class="tile info"><span class="lbl">${esc(k)}</span><span class="val">${v.filter(a=>a.a!==0).length}</span><span class="sub">alunos ativos</span></div>`).join("")}</div>`;
-    const mostrar = lista.slice(0, 300);
-    h += `<div class="tblwrap"><table class="tbl"><thead><tr><th>Nº</th><th>Nome de guerra</th><th>Pelotão</th><th>Companhia</th><th>Situação</th><th></th></tr></thead><tbody>${mostrar.map(a=>{ const c=ciaDoAluno(a.n), imp=impedimento(a.n,hoje());
+    const mostrar = lista.slice(0, f ? 100 : 20);
+    h += `<div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Nº</th><th>Nome de guerra</th><th>Pelotão</th><th>Companhia</th><th>Situação</th><th></th></tr></thead><tbody>${mostrar.map(a=>{ const c=ciaDoAluno(a.n), imp=impedimento(a.n,hoje());
       return `<tr><td class="num">${a.n}</td><td>${esc(a.g)}</td><td class="num">${pelDe(a.n)}°</td><td>${esc(c?c.nome:"—")}</td><td>${a.a===0?'<span class="pill mute">Desligado</span>':imp?`<span class="pill crit">${esc(textoImp(imp))}</span>`:'<span class="pill ok">Ativo</span>'}</td>
       <td>${podeEscrever?`<button class="btn ghost sm" data-act="desligar" data-n="${a.n}">${a.a===0?"Reativar":"Desligar"}</button>`:""}</td></tr>`; }).join("")}</tbody></table></div>`;
-    if (lista.length > mostrar.length) h += `<p class="hint">Mostrando 300 de ${lista.length}. Use a busca para encontrar um aluno.</p>`;
+    if (lista.length > mostrar.length) h += `<p class="hint">Mostrando ${mostrar.length} de ${lista.length}. Digite o número ou o nome na busca para achar um aluno.</p>`;
   }
   return h + `</section>`;
 }
@@ -1037,7 +1088,7 @@ function vImp(){
     <div class="datenav"><button class="btn ghost" data-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
     <label class="dn-date"><input type="date" value="${d}" data-chg="data" aria-label="Escolher data"></label>
     <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button></div></div>
-    <p class="hint">Quem tem alteração (DM, fora do CFAP, licença, férias, missão…) <b>não pode ser escalado em nenhum dia do período, do início ao último dia</b>, e volta à escala no dia seguinte ao término. Cada aluno só pode ter <b>uma função por dia</b>. a geração pula esse aluno e, na troca manual, ele aparece bloqueado com o motivo. Se a alteração chegar depois da escala pronta, a escala mostra o alerta e o botão “Substituir”.</p>`;
+    <p class="hint">Quem tem alteração (DM, licença, férias, missão…) <b>não entra na escala do início ao último dia</b> e volta no dia seguinte. Se a escala já estava pronta, ela avisa e mostra o botão “Substituir”.</p>`;
   if (ui.altPrevia){
     const p = ui.altPrevia;
     return h + `<section class="panel destaque"><h2>Conferir alterações</h2><p class="hint">Confira tipo e período de cada linha. Linhas com aluno não cadastrado ficam desmarcadas.</p>
