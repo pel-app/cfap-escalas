@@ -461,7 +461,9 @@ class FormatoDaquiParaFrenteTest(AjudaDocumento, TestCase):
         for dia in (terca, quarta):
             texto = self.conteudo_pdf(dia)[0]
             self.assertIn("ESTANDE", texto, dia)
-            self.assertIn("DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA", texto, dia)
+            # o número do dispositivo não é copiado: cada dia segue o rodízio
+            d = EscalaDia.objects.get(data=dia).dispositivo
+            self.assertIn(f"DISPOSITIVO {d} DE ORGANIZAÇÃO DA TROPA", texto, dia)
         adia = Funcao.objects.get(nome="Aluno de Dia")
         alunos = {d: Servico.objects.get(data=d, funcao=adia, companhia__nome="2ª CIA", tipo="titular").aluno_id
                   for d in (SEGUNDA, terca, quarta)}
@@ -679,16 +681,31 @@ class DispositivoTest(TestCase):
             out.append(int(m.group(1)) if m else None)
         return out
 
-    def test_subindo_a_partir_de_02_12(self):
-        # 02/12/2026 (quarta) = 1; quinta 2; sexta 3; sábado e domingo sem; segunda 1; terça 2
-        self.assertEqual(self.dispositivos(date(2026, 12, 2), 7), [1, 2, 3, None, None, 1, 2])
+    def test_padrao_descendo_como_as_escalas_assinadas(self):
+        # 30/11/2026 = 3, 01/12 = 2, 02/12 = 1 (assinadas); quinta 3; sexta 2; fim de semana sem; segunda 1
+        self.assertEqual(self.dispositivos(date(2026, 11, 30), 8), [3, 2, 1, 3, 2, None, None, 1])
 
-    def test_descendo_e_fixo(self):
+    def test_vai_em_destaque_na_linha_do_horario(self):
+        import io
+        from openpyxl import load_workbook
+        regras.gerar_dia(date(2026, 12, 1))
+        e = EscalaDia.objects.get(data=date(2026, 12, 1))
+        texto = texto_pdf(self.client, e.data)
+        self.assertEqual(texto.count("DISPOSITIVO"), 1)
+        self.assertIn("DISPOSITIVO 2 DE ORGANIZAÇÃO DA TROPA", texto)
+        wb = load_workbook(io.BytesIO(self.client.get(reverse("escala_xlsx"), {"data": e.data.isoformat()}).content))
+        cel = next(c for l in wb.active.iter_rows() for c in l if c.value == "DISPOSITIVO 2 DE ORGANIZAÇÃO DA TROPA")
+        self.assertEqual((cel.fill.fgColor.rgb[-6:], cel.font.color.rgb[-6:]), ("FFFF00", "FF0000"))
+        # sábado não tem dispositivo
+        regras.gerar_dia(date(2026, 12, 5))
+        self.assertNotIn("DISPOSITIVO", texto_pdf(self.client, date(2026, 12, 5)))
+
+    def test_subindo_e_fixo(self):
         from core.models import Configuracao
         cfg = Configuracao.atual()
-        cfg.disp_modo = "descendo"
+        cfg.disp_modo = "subindo"
         cfg.save()
-        self.assertEqual(self.dispositivos(date(2026, 11, 30), 3), [3, 2, 1])   # bate com as escalas assinadas (30/11 = 3, 02/12 = 1)
+        self.assertEqual(self.dispositivos(date(2026, 12, 2), 3), [1, 2, 3])
         cfg.disp_modo, cfg.disp_fixo_seg = "fixo", 2
         cfg.save()
         self.assertEqual(self.dispositivos(date(2026, 12, 7), 1), [2])

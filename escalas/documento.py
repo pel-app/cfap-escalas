@@ -63,6 +63,15 @@ def turma_padrao(modelo, escala=None, cfg=None):
     return out
 
 
+def destaque_do_dia(escala):
+    """Faixa vermelha sobre amarelo na linha do HORÁRIO. Sem texto próprio da escala,
+    é o dispositivo do dia (padrão das escalas assinadas: “DISPOSITIVO 2 DE ORGANIZAÇÃO DA TROPA”)."""
+    proprio = str((escala.ajustes or {}).get("destaque_turma") or "").strip()
+    if proprio:
+        return proprio
+    return f"DISPOSITIVO {escala.dispositivo} DE ORGANIZAÇÃO DA TROPA" if escala.dispositivo else ""
+
+
 def info_documento(escala, secoes, cfg):
     """Tudo o que vai impresso, já com os ajustes feitos à mão nesta escala."""
     aj = escala.ajustes or {}
@@ -87,7 +96,7 @@ def info_documento(escala, secoes, cfg):
         "horario_missao": horario("missao", HORARIO_MISSAO),
         "textos": aj["textos"] if aj.get("textos") is not None else textos_padrao(modelo),
         "sufixo_companhia": modelo.sufixo_companhia or "",
-        "destaque_turma": str(aj.get("destaque_turma") or "").strip(),
+        "destaque_turma": destaque_do_dia(escala),
         "blocos": blocos_extras(escala),
         "nome_funcao": nome_funcao,
     }

@@ -393,7 +393,10 @@ CHAVES_DIA = ("textos_dia",)
 
 
 def formato_sem_controle(ajustes):
-    return {k: v for k, v in (ajustes or {}).items() if k not in CHAVES_CONTROLE + CHAVES_DIA}
+    f = {k: v for k, v in (ajustes or {}).items() if k not in CHAVES_CONTROLE + CHAVES_DIA}
+    if re.match(r"\s*DISPOSITIVO\s+\d", str(f.get("destaque_turma") or ""), re.I):
+        del f["destaque_turma"]   # o número do dispositivo segue o rodízio, não é copiado
+    return f
 
 
 def so_do_dia(ajustes):

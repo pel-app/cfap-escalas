@@ -210,8 +210,8 @@ const TXT = {
 };
 const MODELOS = {
   util: {nome:"Dia útil · Parque da Cidade (dispositivo em rodízio)",
-    // {D} = dispositivo do dia (rodízio em Ajustes); {LD} = local desse dispositivo. Sem dispositivo, a linha sai do documento.
-    turma:[["{T}","6º AO 30º PELOTÕES","06H45MIN ÀS 19H00 (PARQUE DA CIDADE)"],["{T}","6º AO 30º PELOTÕES","APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00."],["{T}","DISPOSITIVO {D} DE ORGANIZAÇÃO DA TROPA","{LD}"]],
+    // o dispositivo do dia (rodízio em Ajustes) sai em destaque, vermelho sobre amarelo, na linha HORÁRIO (como em 01/12 e 02/12)
+    turma:[["{T}","6º AO 30º PELOTÕES","06H45MIN ÀS 19H00 (PARQUE DA CIDADE)"],["{T}","6º AO 30º PELOTÕES","APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00."]],
     funcoes:["aux","baliz","adia","hast","dobra","mestre"], balizHorario:"06H00/19H00\n(ESTACIONAMENTO DO PARQUE DA CIDADE)", manut:true,
     textos:["obs1","obs2","palanque","adia","aux","chefe"]},
   sabado: {nome:"Sábado",
@@ -227,9 +227,9 @@ const CONFIG_PADRAO = {
   titulo:"ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", turma:"CFP 2026/2027", escalante:"", assinante:"",
   cargo:"Chefe do Corpo de Alunos - CFAP", companhias:"2ª CIA: 6-10\n3ª CIA: 11-15\n4ª CIA: 16-20\n5ª CIA: 21-25\n6ª CIA: 26-30",
   diasAntecedencia:3, auto:true,
-  // rodízio dos dispositivos de organização da tropa (dias úteis): subindo 1→2→3 (padrão), descendo 3→2→1,
-  // fixo por dia da semana ou não usar. Ponto de partida: na escala assinada de 02/12/2026 foi o Dispositivo 1.
-  dispModo:"subindo", dispRefData:"2026-12-02", dispRefN:1,
+  // rodízio dos dispositivos de organização da tropa (dias úteis): descendo 3→2→1 (padrão, como nas escalas
+  // assinadas: 30/11 = 3, 01/12 = 2, 02/12 = 1), subindo 1→2→3, fixo por dia da semana ou não usar.
+  dispModo:"descendo", dispRefData:"2026-12-02", dispRefN:1,
   dispFixo1:1, dispFixo2:2, dispFixo3:3, dispFixo4:1, dispFixo5:2,
   dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)"
 };
@@ -247,6 +247,9 @@ function dispositivoDo(data){
   const ref = /^\d{4}-\d{2}-\d{2}$/.test(c.dispRefData||"") ? c.dispRefData : "2026-12-02", n0 = (+c.dispRefN || 1) - 1;
   const k = diasUteisEntre(ref, data) * (c.dispModo==="descendo" ? -1 : 1);
   return ((n0 + k) % 3 + 3) % 3 + 1;
+}
+function dispositivoDaEscala(e){   // gravado na escala ao ser gerada; escalas antigas (de antes do rodízio) eram 3
+  return "disp" in e ? e.disp : (e.modelo==="util" ? 3 : null);
 }
 function turmaPadrao(e){
   // o dispositivo fica gravado na escala quando ela é gerada; escalas antigas (de antes do rodízio) eram Dispositivo 3
@@ -524,7 +527,21 @@ async function salvarCfg(){ reindex(); if (db) await db.doc("cfap/config").set(S
 
 // geração automática: hoje e os próximos dias sempre prontos (nunca altera dia já gerado)
 let gerandoAuto = false;
+let acertoDisp = false;
+async function acertarDispositivos(){
+  if (acertoDisp || !podeEscrever || !S.pronto.escalas || +S.cfg.dispVersao >= 2) return;
+  acertoDisp = true;
+  try {
+    S.cfg.dispModo = "descendo"; S.cfg.dispRefData = "2026-12-02"; S.cfg.dispRefN = 1; S.cfg.dispVersao = 2;
+    await salvarCfg();
+    for (const d of Object.keys(S.escalas).filter(x=>x>=hoje()).sort()){
+      const e = S.escalas[d];
+      if (e.modelo==="util" && "disp" in e && e.situacao!=="publicada" && e.disp!==dispositivoDo(d)){ e.disp = dispositivoDo(d); await salvarEscala(e); }
+    }
+  } catch(_){ acertoDisp = false; }
+}
 async function geracaoAutomatica(){
+  await acertarDispositivos();
   if (gerandoAuto || !podeEscrever || !S.cfg.auto || !S.ativos.length || !S.pronto.escalas) return;
   gerandoAuto = true;
   try {
@@ -1058,14 +1075,13 @@ function vAjustes(){
   <section class="panel"><h2>Companhias</h2><div class="field"><label for="c-cias">Uma por linha: nome: pelotão inicial-final</label><textarea id="c-cias" rows="5" data-cfg="companhias"${dis}>${esc(c.companhias)}</textarea></div>
     <p class="hint">O Aluno de Dia de cada companhia sai dos pelotões dela, um pelotão por dia (do menor número para o maior dentro do pelotão).</p></section>
   <section class="panel"><h2>Dispositivo de organização da tropa</h2>
-    <p class="hint">Nos dias úteis a escala traz a linha “DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA”, em rodízio. Sábado e domingo não têm dispositivo.</p>
+    <p class="hint">Nos dias úteis a escala traz “DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA” em destaque (vermelho sobre amarelo, na linha do HORÁRIO), em rodízio. Sábado e domingo não têm dispositivo. Num dia específico, dá para mudar o texto direto no <b>Documento</b>.</p>
     <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
       <div class="field"><label for="d-modo">Rodízio</label><select id="d-modo" data-cfg="dispModo"${dis}>
-        ${[["subindo","Subindo: 1 → 2 → 3 → 1… (padrão)"],["descendo","Descendo: 3 → 2 → 1 → 3…"],["fixo","Fixo por dia da semana"],["nenhum","Não usar dispositivo"]].map(([v,t])=>`<option value="${v}"${(c.dispModo||"subindo")===v?" selected":""}>${t}</option>`).join("")}</select></div>
+        ${[["descendo","Descendo: 3 → 2 → 1 → 3… (padrão)"],["subindo","Subindo: 1 → 2 → 3 → 1…"],["fixo","Fixo por dia da semana"],["nenhum","Não usar dispositivo"]].map(([v,t])=>`<option value="${v}"${(c.dispModo||"descendo")===v?" selected":""}>${t}</option>`).join("")}</select></div>
       ${c.dispModo==="fixo" ? ["segunda","terça","quarta","quinta","sexta"].map((n,i)=>`<div class="field"><label for="d-f${i+1}">Dispositivo na ${n}</label><select id="d-f${i+1}" data-cfg="dispFixo${i+1}"${dis}>${[1,2,3].map(k=>`<option value="${k}"${+c["dispFixo"+(i+1)]===k?" selected":""}>Dispositivo ${k}</option>`).join("")}</select></div>`).join("")
       : c.dispModo==="nenhum" ? "" : `<div class="field"><label for="d-ref">Em que dia útil…</label><input type="date" id="d-ref" value="${esc(c.dispRefData||"2026-12-02")}" data-cfg="dispRefData"${dis}></div>
       <div class="field"><label for="d-refn">…foi o dispositivo</label><select id="d-refn" data-cfg="dispRefN"${dis}>${[1,2,3].map(k=>`<option value="${k}"${(+c.dispRefN||1)===k?" selected":""}>Dispositivo ${k}</option>`).join("")}</select></div>`}
-      ${[1,2,3].map(k=>`<div class="field"><label for="d-l${k}">Local do Dispositivo ${k} (coluna HORÁRIO)</label><input id="d-l${k}" value="${esc(c["dispLocal"+k]||"")}" data-cfg="dispLocal${k}"${dis}></div>`).join("")}
     </div>
     <p class="hint">Próximos dias úteis: ${(()=>{ const out = []; let d = hoje(); while (out.length < 8){ const w = parse(d).getDay(); if (w!==0 && w!==6) out.push(`${DIAS_C[w]} ${fmt(d)}: ${dispositivoDo(d) ? "Disp. "+dispositivoDo(d) : "—"}`); d = addDias(d,1); } return out.join(" · "); })()}.
       Vale para as escalas geradas a partir de agora; uma escala já gerada muda ao clicar em <b>Refazer</b> ou é corrigida direto no <b>Documento</b>.</p>
@@ -1302,7 +1318,9 @@ const SECAO_POS_ED = {cabecalho:"depois_cabecalho", turma:"depois_turma", baliza
   missao:"depois_missao", manutencao:"depois_manutencao", textos:"depois_textos", fim:"depois_textos"};
 const LARG_QTD = {1:[5], 2:[3,2], 3:[2,2,1], 4:[2,1,1,1], 5:[1,1,1,1,1]};
 // e.doc guarda o formato. Só do dia (não passa adiante): textosDia. Controle: soDia, definidoEm, herdadoDe.
-function formatoDoc(doc){ const f = copia(doc||{}); ["textosDia","soDia","definidoEm","herdadoDe"].forEach(k=>delete f[k]); return f; }
+function formatoDoc(doc){ const f = copia(doc||{}); ["textosDia","soDia","definidoEm","herdadoDe"].forEach(k=>delete f[k]);
+  if (/^\s*DISPOSITIVO\s+\d/i.test(f.destaque||"")) delete f.destaque;   // o dispositivo muda todo dia (rodízio): não passa adiante
+  return f; }
 function docHerdado(data, modelo){
   const datas = Object.keys(S.escalas).filter(x=>x<data && S.escalas[x].modelo===modelo).sort().reverse();
   for (const dt of datas){
@@ -1382,7 +1400,8 @@ function montarGrade(e){
       vagas: [a1 && ref(a1, I.nomes.aux), a2 && ref(a2, I.nomes.aux+" (sobreaviso)")].filter(Boolean)})], true);
   }
   extras("depois_cabecalho");
-  if (d.destaque) L("turma_hdr", "turma", [C(d.destaque,0,3,{tam:8.6, fundo:COR.amarelo, cor:"FF0000"}), C("HORÁRIO",4,4,{tam:6.4, fundo:CIN2})]);
+  const dispD = dispositivoDaEscala(e), destaque = d.destaque != null ? d.destaque : (dispD ? `DISPOSITIVO ${dispD} DE ORGANIZAÇÃO DA TROPA` : "");
+  if (destaque) L("turma_hdr", "turma", [C(destaque,0,3,{tam:8.6, fundo:COR.amarelo, cor:"FF0000"}), C("HORÁRIO",4,4,{tam:6.4, fundo:CIN2})]);
   else L("turma_hdr", "turma", [C("",0,3,{fundo:CIN2}), C("HORÁRIO",4,4,{tam:6.4, fundo:CIN2})]);
   I.turma.forEach((r,i)=>{ const [t,p,h] = (r.concat(["","",""])).slice(0,3); L(`turma_${i}`, "turma", [C(t,0,1,{tam:7}), C(p,2,3,{tam:6.6}), C(h,4,4,{tam:6})], true); });
   extras("depois_turma");

@@ -110,9 +110,10 @@ com sobreaviso, Missões (pavilhão e cerimonial), Manutenção do CFAP, atribui
    dentro do pelotão"). Balizadores e missões seguem a ordem numérica.
    Quem está impedido ou tirou serviço na véspera é pulado e entra no dia seguinte. Cada função geral (Auxiliar, Balizadores, Missões) começa a fila num ponto diferente do efetivo, para não disputar os mesmos alunos.
    Por função dá para trocar para "um pelotão por dia" (Cadastros › Funções).
-4. **Dispositivo de organização da tropa** (dias úteis): rodízio subindo 1 → 2 → 3 (padrão; 02/12/2026 = Dispositivo 1),
-   descendo, fixo por dia da semana ou não usar (Cadastros › Configuração). Nas linhas da turma do modelo, `{D}` é o
-   número do dispositivo e `{LD}` o local dele; o número fica gravado na escala quando ela é gerada.
+4. **Dispositivo de organização da tropa** (dias úteis): rodízio descendo 3 → 2 → 1 (padrão, igual às escalas
+   assinadas: 30/11/2026 = 3, 01/12 = 2, 02/12 = 1); também subindo, fixo por dia da semana ou não usar
+   (Configuração). Sai em destaque vermelho sobre amarelo na linha do HORÁRIO; o número fica gravado na escala
+   quando ela é gerada e não é copiado para os dias seguintes.
 5. **Balizadores e duplas das missões** saem de um mesmo pelotão, em números seguidos.
 6. **Manutenção:** os pelotões se revezam pelos locais.
 6. Quem tem **alteração** (DM, fora do CFAP, licença, férias, missão, baixa, luto/núpcias) **não é escalado do início ao último dia, inclusive**; volta no dia seguinte ao término. Se a alteração chegar depois da escala pronta, o sistema avisa e o botão **Substituir** resolve (entra o sobreaviso).

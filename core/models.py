@@ -78,15 +78,17 @@ class Configuracao(models.Model):
         default=2,
     )
 
-    # Dispositivo de organização da tropa (linha “DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA” nos dias úteis)
+    # Dispositivo de organização da tropa: destaque “DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA”
+    # (vermelho sobre amarelo, na linha do HORÁRIO) nos dias úteis.
+    # Escalas assinadas: 30/11/2026 = 3, 01/12 = 2, 02/12 = 1 → desce 3 → 2 → 1 → 3…
     DISP_MODOS = [
-        ("subindo", "Subindo: 1 → 2 → 3 → 1… (padrão)"),
-        ("descendo", "Descendo: 3 → 2 → 1 → 3…"),
+        ("descendo", "Descendo: 3 → 2 → 1 → 3… (padrão)"),
+        ("subindo", "Subindo: 1 → 2 → 3 → 1…"),
         ("fixo", "Fixo por dia da semana"),
         ("nenhum", "Não usar dispositivo"),
     ]
     DISP_NUMEROS = [(1, "Dispositivo 1"), (2, "Dispositivo 2"), (3, "Dispositivo 3")]
-    disp_modo = models.CharField("rodízio dos dispositivos", max_length=10, choices=DISP_MODOS, default="subindo",
+    disp_modo = models.CharField("rodízio dos dispositivos", max_length=10, choices=DISP_MODOS, default="descendo",
                                  help_text="Só dias úteis; sábado e domingo não têm dispositivo.")
     disp_ref_data = models.DateField("em que dia útil…", default=referencia_dispositivo,
                                      help_text="Ponto de partida do rodízio (na escala assinada de 02/12/2026 foi o Dispositivo 1).")
