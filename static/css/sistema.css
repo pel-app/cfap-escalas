@@ -1,4 +1,5 @@
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.ed-folha,.ed-folha *{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0}
 [hidden]{display:none!important}
 /* Layout: faixa institucional verde-oliva no topo, abas fixas, conteúdo em painéis de até 1180px; números em mono tabular */

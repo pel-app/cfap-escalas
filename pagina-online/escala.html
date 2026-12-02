@@ -127,6 +127,9 @@ code{font-family:var(--font-m);font-size:.85em}
 .ed-radio{display:inline-flex;gap:4px;align-items:center;font-size:.85rem;cursor:pointer}
 .ed-selinfo{min-width:15em;display:inline-block}
 .ed-dica{text-align:center;max-width:none}
+/* iPhone/Android: não deixar o navegador aumentar letras sozinho (a folha é reduzida para caber na tela) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.ed-folha,.ed-folha *{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-zoom{overflow:hidden;padding:4px 0 var(--ed-folga,4px)}
 .ed-folha{width:794px;min-height:1123px;margin:0 auto;background:#fff;color:#000;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:72px 28px 40px;box-sizing:border-box}
 .ed-moldura{border:1px solid #000}
@@ -2042,11 +2045,27 @@ function edDepoisRender(){
   ed.sel = []; { const m = document.getElementById("ed-menu"); if (m) m.remove(); }
   if (ui.view!=="documento" || !ui.edGrade) return;
   const z = $("#ed-zoom"), f = $("#ed-folha");
-  if (z && f){ const k = Math.min(1, (z.clientWidth-2)/794); f.style.zoom = k<1 ? k : ""; }
+  edAjustarFolha();
   (ui.edSelChaves||[]).forEach(k=>{ const td = [...document.querySelectorAll("#ed-tab td")].find(x=>edCel(x).k===k); if (td){ td.classList.add("ed-on"); ed.sel.push(td); } });
   edAlcas(); edBarra();
 }
-window.addEventListener("resize", ()=>{ if (ui.view==="documento"){ const z = $("#ed-zoom"), f = $("#ed-folha"); if (z && f){ const k = Math.min(1, (z.clientWidth-2)/794); f.style.zoom = k<1 ? k : ""; } edAlcas(); edMenu(); } });
+// reduz a folha (794px, tamanho A4) para caber na tela, igual em qualquer celular (Android, iPhone) e computador
+let edObs = null;
+function edAjustarFolha(){
+  const z = $("#ed-zoom"), f = $("#ed-folha"); if (!z || !f) return;
+  const k = Math.min(1, (z.clientWidth-2)/794);
+  f.style.zoom = "";
+  f.style.transformOrigin = "top left";
+  f.style.transform = k<1 ? `scale(${k})` : "";
+  f.style.marginLeft = k<1 ? "0" : "";
+  z.style.height = k<1 ? Math.ceil(f.offsetHeight*k + 8) + "px" : "";
+  if (window.ResizeObserver && (!edObs || edObs.alvo!==f)){   // a folha cresce ao digitar: acompanha a altura
+    if (edObs) edObs.disconnect();
+    edObs = new ResizeObserver(()=>{ const zz = $("#ed-zoom"), ff = $("#ed-folha"); if (zz && ff && ff.style.transform) zz.style.height = Math.ceil(ff.offsetHeight*Math.min(1,(zz.clientWidth-2)/794) + 8) + "px"; });
+    edObs.alvo = f; edObs.observe(f);
+  }
+}
+window.addEventListener("resize", ()=>{ if (ui.view==="documento"){ edAjustarFolha(); edAlcas(); edMenu(); } });
 document.addEventListener("keydown", ev=>{ if (ev.key==="Escape"){ const m = document.getElementById("ed-menu"); if (m && !document.querySelector("#ed-troca[open]")) m.remove(); } });
 document.addEventListener("click", ev=>{ if (ui.view!=="documento") { const m = document.getElementById("ed-menu"); if (m) m.remove(); } }, true);
 

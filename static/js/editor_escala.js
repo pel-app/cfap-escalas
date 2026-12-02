@@ -414,8 +414,17 @@
 
   // a folha A4 cabe na largura da tela (celular)
   const zoom = document.getElementById("ed-zoom"), folha = document.getElementById("ed-folha");
-  function ajustar() { if (!zoom || !folha) return; const k = Math.min(1, (zoom.clientWidth - 2) / 794); folha.style.zoom = k < 1 ? k : ""; }
+  // escala por transform (igual em Android, iPhone e computador; o "zoom" do iPhone aumenta letras sozinho)
+  function ajustar() {
+    if (!zoom || !folha) return;
+    const k = Math.min(1, (zoom.clientWidth - 2) / 794);
+    folha.style.transformOrigin = "top left";
+    folha.style.transform = k < 1 ? `scale(${k})` : "";
+    folha.style.marginLeft = k < 1 ? "0" : "";
+    zoom.style.height = k < 1 ? Math.ceil(folha.offsetHeight * k + 8) + "px" : "";
+  }
   window.addEventListener("resize", ajustar); ajustar();
+  if (window.ResizeObserver && folha) new ResizeObserver(ajustar).observe(folha);
 
   atualizarBarra();
   try { const m = sessionStorage.getItem("ed-msg"); if (m) { avisar(m); sessionStorage.removeItem("ed-msg"); } } catch (_) {}
