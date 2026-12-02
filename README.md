@@ -13,7 +13,19 @@ Feito em **Python 3.12+** com **Django 5.2 LTS**. Não há framework de JavaScri
 
 ---
 
-## Como rodar no seu computador
+## Instalar num computador (sem programação, grátis)
+
+1. Instale o **Python** (gratuito): https://www.python.org/downloads/ — no Windows, **marque "Add python.exe to PATH"**.
+2. No GitHub do projeto, clique em **Code → Download ZIP** e extraia a pasta (botão direito → Extrair tudo).
+3. Dentro da pasta, dê dois cliques em **INSTALAR-WINDOWS.bat** (no Mac: **INSTALAR-MAC.command**).
+   Responda **S** para ver com dados de exemplo (usuário `cabo`, senha `demo-cfap-2026`) ou **N** para criar seu usuário.
+4. Para usar, dê dois cliques em **ABRIR-SISTEMA-WINDOWS.bat** (Mac: **ABRIR-SISTEMA-MAC.command**). O navegador abre
+   sozinho. Deixe a janela preta aberta enquanto usa. Celulares no mesmo Wi-Fi abrem pelo endereço que aparece nela.
+
+Internet só é necessária na instalação. Depois funciona sem internet e sem o Claude.
+Se o Windows perguntar sobre o Firewall, permita em "redes privadas" (para os celulares acessarem).
+
+## Como rodar no seu computador (para quem programa)
 
 ```bash
 # 1. Criar o ambiente virtual e instalar o Django
