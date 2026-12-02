@@ -106,7 +106,8 @@ class ModeloEscala(models.Model):
     usar_em_feriados = models.BooleanField("usar em feriados", default=False)
     linhas_turma = models.TextField(
         "linhas da turma", blank=True,
-        help_text="Uma por linha, no formato  TURMA | PELOTÕES | HORÁRIO.  Ex.: CFP 2026/2027 | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00 (CFAP)",
+        help_text="Uma por linha, no formato  TURMA | PELOTÕES | HORÁRIO.  Ex.: CFP 2026/2027 | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00 (CFAP). "
+        "Use {D} para o número do dispositivo do dia e {LD} para o local dele (a linha some quando o dia não tem dispositivo).",
     )
     incluir_manutencao = models.BooleanField("incluir manutenção do CFAP", default=False)
     sufixo_companhia = models.CharField(
@@ -197,6 +198,10 @@ class EscalaDia(models.Model):
     oficial_dia = models.CharField("Oficial de Dia", max_length=80, blank=True)
     adjunto = models.CharField("Adjunto ao Oficial de Dia", max_length=80, blank=True)
     observacao = models.CharField("observação", max_length=200, blank=True)
+    dispositivo = models.PositiveSmallIntegerField(
+        "dispositivo de organização da tropa", null=True, blank=True,
+        help_text="Gravado quando a escala é gerada (rodízio em Configuração). Vai no lugar de {D} nas linhas da turma.",
+    )
     ajustes = models.JSONField(
         "ajustes do documento", default=dict, blank=True,
         help_text="Mudanças feitas à mão só nesta escala: título, linhas da turma, horários, nomes das funções, textos.",

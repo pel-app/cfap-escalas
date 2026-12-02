@@ -507,7 +507,7 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
         escala, _ = EscalaDia.objects.update_or_create(
             data=data,
             defaults={"modelo": modelo, "situacao": "rascunho", "publicada_por": None, "publicada_em": None,
-                      "ajustes": ajustes},
+                      "ajustes": ajustes, "dispositivo": Configuracao.atual().dispositivo_do(data)},
         )
         registrar(usuario, f"Escala de {data:%d/%m/%Y} gerada automaticamente (modelo {modelo})", "escala")
     for s in Servico.objects.filter(data=data, aluno__isnull=False).select_related("funcao"):

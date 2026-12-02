@@ -1,5 +1,11 @@
+import datetime
 from django.conf import settings
 from django.db import models
+
+
+def referencia_dispositivo():
+    """Ponto de partida do rodízio dos dispositivos: na escala assinada de 02/12/2026 foi o Dispositivo 1."""
+    return datetime.date(2026, 12, 2)
 
 
 class Configuracao(models.Model):
@@ -71,6 +77,48 @@ class Configuracao(models.Model):
         "Alertar material em cautela após (dias)",
         default=2,
     )
+
+    # Dispositivo de organização da tropa (linha “DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA” nos dias úteis)
+    DISP_MODOS = [
+        ("subindo", "Subindo: 1 → 2 → 3 → 1… (padrão)"),
+        ("descendo", "Descendo: 3 → 2 → 1 → 3…"),
+        ("fixo", "Fixo por dia da semana"),
+        ("nenhum", "Não usar dispositivo"),
+    ]
+    DISP_NUMEROS = [(1, "Dispositivo 1"), (2, "Dispositivo 2"), (3, "Dispositivo 3")]
+    disp_modo = models.CharField("rodízio dos dispositivos", max_length=10, choices=DISP_MODOS, default="subindo",
+                                 help_text="Só dias úteis; sábado e domingo não têm dispositivo.")
+    disp_ref_data = models.DateField("em que dia útil…", default=referencia_dispositivo,
+                                     help_text="Ponto de partida do rodízio (na escala assinada de 02/12/2026 foi o Dispositivo 1).")
+    disp_ref_n = models.PositiveSmallIntegerField("…foi o dispositivo", choices=DISP_NUMEROS, default=1)
+    disp_fixo_seg = models.PositiveSmallIntegerField("dispositivo na segunda (se fixo)", choices=DISP_NUMEROS, default=1)
+    disp_fixo_ter = models.PositiveSmallIntegerField("dispositivo na terça (se fixo)", choices=DISP_NUMEROS, default=2)
+    disp_fixo_qua = models.PositiveSmallIntegerField("dispositivo na quarta (se fixo)", choices=DISP_NUMEROS, default=3)
+    disp_fixo_qui = models.PositiveSmallIntegerField("dispositivo na quinta (se fixo)", choices=DISP_NUMEROS, default=1)
+    disp_fixo_sex = models.PositiveSmallIntegerField("dispositivo na sexta (se fixo)", choices=DISP_NUMEROS, default=2)
+    disp_local_1 = models.CharField("local do Dispositivo 1", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
+    disp_local_2 = models.CharField("local do Dispositivo 2", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
+    disp_local_3 = models.CharField("local do Dispositivo 3", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
+
+    def dispositivo_do(self, data):
+        """Dispositivo (1, 2 ou 3) do dia útil, ou None (fim de semana / não usar)."""
+        from datetime import timedelta
+        w = data.weekday()
+        if w >= 5 or self.disp_modo == "nenhum":
+            return None
+        if self.disp_modo == "fixo":
+            return [self.disp_fixo_seg, self.disp_fixo_ter, self.disp_fixo_qua, self.disp_fixo_qui, self.disp_fixo_sex][w]
+        ref, n, passo, d = self.disp_ref_data, 0, (1 if data >= self.disp_ref_data else -1), self.disp_ref_data
+        while d != data:
+            d += timedelta(days=passo)
+            if d.weekday() < 5:
+                n += passo
+        if self.disp_modo == "descendo":
+            n = -n
+        return (self.disp_ref_n - 1 + n) % 3 + 1
+
+    def local_do_dispositivo(self, n):
+        return {1: self.disp_local_1, 2: self.disp_local_2, 3: self.disp_local_3}.get(n, "")
 
     class Meta:
         verbose_name = "configuração"

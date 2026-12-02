@@ -20,7 +20,11 @@ não é programador.
 
 - Documento: "ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", no layout dos PDFs oficiais assinados
   (moldura, brasão do Estado à esquerda e da PMPA à direita, cores medidas nos originais, uma página).
-- Modelos: **dia útil = Parque da Cidade (Dispositivo 3)**, **sábado** (balizadores 06H00/14H00),
+- **Dispositivo de organização da tropa** (só dias úteis): rodízio configurável — subindo 1→2→3 (padrão, a partir de
+  02/12/2026 = Dispositivo 1), descendo 3→2→1, fixo por dia da semana ou não usar; local de cada dispositivo
+  configurável. Sai como linha da turma "CFP 2026/2027 | DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA | (PARQUE DA CIDADE)".
+  O número fica gravado na escala ao ser gerada (escalas antigas = 3). Página: Ajustes; Python: Cadastros › Configuração.
+- Modelos: **dia útil = Parque da Cidade (dispositivo em rodízio)**, **sábado** (balizadores 06H00/14H00),
   **domingo/feriado** (só Auxiliar e Aluno de Dia, com "CIA CFP").
 - **Aluno de Dia: um pelotão por dia em cada companhia** (5ª CIA: 21º, 22º, 23º, 24º, 25º e volta ao 21º);
   dentro do pelotão, do **menor número para o maior** (2101, depois 2102…), continuando de onde parou.

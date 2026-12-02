@@ -98,10 +98,10 @@ MODELOS = [
      ["OBS¹", "OBS²", "PRINCIPAIS ATRIBUIÇÕES DO PELOTÃO RESPONSÁVEL PELO MATERIAL DO PALANQUE",
       "PRINCIPAIS ATRIBUIÇÕES ALUNO DE DIA À CIA", "ATRIBUIÇÃO DO AUXILIAR AO OFICIAL DE DIA",
       "PRINCIPAIS ATRIBUIÇÕES DO CHEFE DE TURMA"]),
-    ("Dia útil · Parque da Cidade (Dispositivo 3)", "0,1,2,3,4", False, True,
+    ("Dia útil · Parque da Cidade", "0,1,2,3,4", False, True,
      f"{TURMA} | 6º AO 30º PELOTÕES | 06H45MIN ÀS 19H00 (PARQUE DA CIDADE)\n"
      f"{TURMA} | 6º AO 30º PELOTÕES | APRESENTAÇÃO AO OFICIAL DE DIA ÀS 07H00.\n"
-     f"{TURMA} | DISPOSITIVO 3 DE ORGANIZAÇÃO DA TROPA | (PARQUE DA CIDADE)",
+     f"{TURMA} | DISPOSITIVO {{D}} DE ORGANIZAÇÃO DA TROPA | {{LD}}",
      {"Auxiliar ao Oficial de Dia": ("", ""), "Balizador": ("06H00/19H00", "ESTACIONAMENTO DO PARQUE DA CIDADE"),
       "Aluno de Dia": ("", ""), "Hasteamento / Arriamento do Pavilhão Nacional": ("", ""),
       "Auxiliar na Dobra do Pavilhão Nacional": ("", ""), "Mestre de Cerimônia / Cerimonialista": ("", "")},

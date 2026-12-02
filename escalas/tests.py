@@ -1,5 +1,6 @@
 """Testes das regras da escala. Rode com:  python manage.py test"""
 
+import re
 from datetime import date, timedelta
 
 from django.contrib.auth.models import User
@@ -49,7 +50,7 @@ class RegrasEscalaTest(TestCase):
     def test_dia_util_tem_todas_as_secoes(self):
         regras.gerar_dia(SEGUNDA)
         e = EscalaDia.objects.get(data=SEGUNDA)
-        self.assertEqual(e.modelo.nome, "Dia útil · Parque da Cidade (Dispositivo 3)")
+        self.assertEqual(e.modelo.nome, "Dia útil · Parque da Cidade")
         self.assertEqual(len(self.titulares(SEGUNDA, self.adia)), 5)  # 2ª a 6ª CIA
         self.assertEqual(len(self.titulares(SEGUNDA, self.baliz)), 8)
         self.assertTrue(Manutencao.objects.filter(data=SEGUNDA).exists())
@@ -267,14 +268,14 @@ class DocumentoPdfTest(TestCase):
         from pypdf import PdfReader
         r = self.client.post(reverse("escala_gerar_documento"), {"data": SEGUNDA.isoformat()})
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(EscalaDia.objects.get(data=SEGUNDA).modelo.nome, "Dia útil · Parque da Cidade (Dispositivo 3)")
+        self.assertEqual(EscalaDia.objects.get(data=SEGUNDA).modelo.nome, "Dia útil · Parque da Cidade")
         pdf = self.client.get(reverse("escala_pdf"), {"data": SEGUNDA.isoformat(), "baixar": "1"})
         self.assertEqual(pdf["Content-Type"], "application/pdf")
         self.assertIn("attachment", pdf["Content-Disposition"])
         leitor = PdfReader(io.BytesIO(pdf.content))
         self.assertEqual(len(leitor.pages), 1)
         texto = leitor.pages[0].extract_text()
-        self.assertIn("DISPOSITIVO 3 DE ORGANIZAÇÃO DA TROPA", texto)
+        self.assertRegex(texto, r"DISPOSITIVO [123] DE ORGANIZAÇÃO DA TROPA")
         self.assertIn("AL SD PM 601", texto)
 
     def test_tela_de_alunos_e_escala_sem_grade_de_monitor(self):
@@ -545,7 +546,7 @@ class EditorVisualTest(TestCase):
         for t in ("INSTRUÇÃO DE TIRO - ESTANDE", "CTSB", "UNIFORME: 5º A", "ESCALANTE: SD PM TESTE",
                   "DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA"):
             self.assertIn(t, texto)
-        self.assertNotIn("DISPOSITIVO 3", texto)                       # linha tirada
+        self.assertEqual(texto.count("DISPOSITIVO"), 1)                  # só o destaque; a linha da turma foi tirada
         # Excel: azul com letra branca na manutenção
         wb = load_workbook(io.BytesIO(self.client.get(reverse("escala_xlsx"), {"data": SEGUNDA.isoformat()}).content))
         cel = next(c for l in wb.active.iter_rows() for c in l if c.value == "MANUTENÇÃO DO CFAP")
@@ -556,7 +557,7 @@ class EditorVisualTest(TestCase):
         regras.gerar_dia(terca)
         texto2 = texto_pdf(self.client, terca)
         self.assertIn("INSTRUÇÃO DE TIRO - ESTANDE", texto2)
-        self.assertNotIn("DISPOSITIVO 3", texto2)
+        self.assertEqual(texto2.count("DISPOSITIVO"), 1)
         adia = Funcao.objects.get(nome="Aluno de Dia")
         a1, a2 = (Servico.objects.get(data=d, funcao=adia, companhia__nome="2ª CIA", tipo="titular").aluno_id for d in (SEGUNDA, terca))
         self.assertNotEqual(a1, a2)
@@ -565,7 +566,7 @@ class EditorVisualTest(TestCase):
         self.salvar({"alcance": "frente", "ocultas": ["turma_2"], "blocos": [{"id": "a", "titulo": "X", "colunas": "A | B"}]})
         self.client.post(reverse("escala_editar_documento"), {"data": SEGUNDA.isoformat(), "acao": "padrao", "alcance": "frente"})
         texto = texto_pdf(self.client, SEGUNDA)
-        self.assertIn("DISPOSITIVO 3", texto)
+        self.assertRegex(texto, r"DISPOSITIVO \d")
         regras.gerar_dia(SEGUNDA + timedelta(days=1))
         self.assertEqual(regras.formato_sem_controle(EscalaDia.objects.get(data=SEGUNDA + timedelta(days=1)).ajustes), {})
 
@@ -659,3 +660,43 @@ class FormatacaoTextoTest(TestCase):
         self.assertEqual((cel.alignment.horizontal, cel.alignment.vertical, cel.font.bold, cel.font.italic), ("right", "top", False, True))
         r = self.client.get(self.url)
         self.assertContains(r, 'data-ed="alinhar" data-v="right"')
+
+
+class DispositivoTest(TestCase):
+    """Rodízio dos dispositivos de organização da tropa (dias úteis), configurável."""
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        criar_alunos(5)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+
+    def dispositivos(self, inicio, dias):
+        out = []
+        for k in range(dias):
+            d = inicio + timedelta(days=k)
+            regras.gerar_dia(d)
+            m = re.search(r"DISPOSITIVO (\d) DE ORGANIZA", texto_pdf(self.client, d))
+            out.append(int(m.group(1)) if m else None)
+        return out
+
+    def test_subindo_a_partir_de_02_12(self):
+        # 02/12/2026 (quarta) = 1; quinta 2; sexta 3; sábado e domingo sem; segunda 1; terça 2
+        self.assertEqual(self.dispositivos(date(2026, 12, 2), 7), [1, 2, 3, None, None, 1, 2])
+
+    def test_descendo_e_fixo(self):
+        from core.models import Configuracao
+        cfg = Configuracao.atual()
+        cfg.disp_modo = "descendo"
+        cfg.save()
+        self.assertEqual(self.dispositivos(date(2026, 11, 30), 3), [3, 2, 1])   # bate com as escalas assinadas (30/11 = 3, 02/12 = 1)
+        cfg.disp_modo, cfg.disp_fixo_seg = "fixo", 2
+        cfg.save()
+        self.assertEqual(self.dispositivos(date(2026, 12, 7), 1), [2])
+
+    def test_escala_ja_gerada_nao_muda(self):
+        from core.models import Configuracao
+        regras.gerar_dia(date(2026, 12, 2))
+        cfg = Configuracao.atual()
+        cfg.disp_ref_n = 3
+        cfg.save()
+        self.assertIn("DISPOSITIVO 1 DE ORGANIZA", texto_pdf(self.client, date(2026, 12, 2)))

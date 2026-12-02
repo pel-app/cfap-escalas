@@ -252,11 +252,11 @@ class DocumentosEManualTest(TestCase):
             for i in range(1, 5):
                 Aluno.objects.create(numero=pel.numero * 100 + i, nome_guerra=f"N{pel.numero}{i}", pelotao=pel)
         dia = date(2026, 3, 9)
-        regras.gerar_dia(dia, modelo=ModeloEscala.objects.get(nome__contains="Dispositivo 3"))
+        regras.gerar_dia(dia, modelo=ModeloEscala.objects.get(nome="Dia útil · Parque da Cidade"))
         r = self.client.get(reverse("escala_xlsx"), {"data": dia.isoformat()})
         self.assertEqual(r.status_code, 200)
         wb = load_workbook(io.BytesIO(r.content))
         textos = " ".join(str(c.value) for row in wb.active.iter_rows() for c in row if c.value)
-        self.assertIn("DISPOSITIVO 3 DE ORGANIZAÇÃO DA TROPA", textos)
+        self.assertRegex(textos, r"DISPOSITIVO [123] DE ORGANIZAÇÃO DA TROPA")
         self.assertIn("ALUNO DE DIA DA 2ª CIA", textos)
         self.assertIn("MANUTENÇÃO DO CFAP", textos)

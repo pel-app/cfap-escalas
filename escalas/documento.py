@@ -49,8 +49,18 @@ def textos_padrao(modelo):
     return [texto_do_modelo(t) for t in modelo.textos.all()]
 
 
-def turma_padrao(modelo):
-    return [list(l) for l in modelo.linhas()]
+def turma_padrao(modelo, escala=None, cfg=None):
+    """Linhas da turma do modelo. {D}/{LD} = dispositivo do dia e o local dele (rodízio em Configuração)."""
+    d = escala.dispositivo if escala is not None else None
+    out = []
+    for l in modelo.linhas():
+        if any("{D}" in x or "{LD}" in x for x in l):
+            if not d:
+                continue
+            local = cfg.local_do_dispositivo(d) if cfg else ""
+            l = [x.replace("{D}", str(d)).replace("{LD}", local) for x in l]
+        out.append(list(l))
+    return out
 
 
 def info_documento(escala, secoes, cfg):
@@ -71,7 +81,7 @@ def info_documento(escala, secoes, cfg):
 
     return {
         "titulo": aj["titulo"] if aj.get("titulo") is not None else cfg.titulo_documento,
-        "turma": aj["turma"] if aj.get("turma") is not None else turma_padrao(modelo),
+        "turma": aj["turma"] if aj.get("turma") is not None else turma_padrao(modelo, escala, cfg),
         "horario_balizamento": horario("balizamento", ""),
         "horario_aluno_de_dia": horario("aluno_de_dia", HORARIO_ALUNO_DE_DIA),
         "horario_missao": horario("missao", HORARIO_MISSAO),
