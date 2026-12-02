@@ -147,6 +147,10 @@ code{font-family:var(--font-m);font-size:.85em}
 .ed-troca-lista{list-style:none;margin:0;padding:0;overflow:auto;max-height:52vh}
 .ed-troca-lista li{display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)}
 .ed-troca-lista .ed-nome{flex:1;font-weight:600}
+.ed-ico{min-width:30px;padding:4px 7px}
+.ed-ico[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.ed-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.ed-tam{font-family:var(--font-m);font-size:.8rem;min-width:2.6em;text-align:center;color:var(--muted)}
 </style>
 <div id="raiz"></div>
 <script type="application/json" id="dados-publicos">null</script>
@@ -1317,7 +1321,10 @@ function montarGrade(e){
     l.oculta = l.ocultavel && ocultas.has(l.k);
     l.cel.forEach(c=>{
       const s = est[c.k];
-      if (s){ if ("fundo" in s) c.fundo = s.fundo || null; if (s.cor) c.cor = s.cor; }
+      c.alinhar = c.esq ? "left" : "center"; c.valign = "middle"; c.negrito = true; c.italico = false;
+      if (s){ if ("fundo" in s) c.fundo = s.fundo || null; if (s.cor) c.cor = s.cor;
+        if (ALINHA_ED.includes(s.alinhar)) c.alinhar = s.alinhar; if (VALIGN_ED.includes(s.valign)) c.valign = s.valign;
+        if (s.negrito === false) c.negrito = false; if (s.italico) c.italico = true; if (+s.tam >= 4 && +s.tam <= 16) c.tam = +s.tam; }
       if (c.tipo==="fixo" && c.k in txt) c.t = txt[c.k];
       if (c.tipo==="dados" && c.k in dia) c.t = dia[c.k];
     });
@@ -1327,7 +1334,8 @@ function montarGrade(e){
 const rgbHex = h => [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
 function corpoPDF(e, k){
   return montarGrade(e).filter(l=>!l.oculta).map(l=>l.cel.map(c=>({content:c.t, colSpan:c.c1-c.c0+1, rowSpan:c.rs,
-    styles: Object.assign({fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k}, c.esq ? {halign:"left"} : {})})));
+    styles: {fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k, halign: c.alinhar, valign: c.valign,
+      fontStyle: c.negrito ? (c.italico ? "bolditalic" : "bold") : (c.italico ? "italic" : "normal")}})));
 }
 // próximos da fila (ou busca) para uma vaga — mesma regra do painel “Trocar”
 function listaTroca(e, vObj, qBruto){
@@ -1372,6 +1380,23 @@ function vDocumento(){
         <button type="button" class="btn sm" data-ed="texto" title="Também: dois cliques, Enter ou F2, ou comece a digitar">Editar</button>
         <button type="button" class="btn sm ghost" data-ed="desfazer" title="Ctrl+Z">↶ Desfazer</button></div>
       <div class="ed-grupo"><span class="ed-rot">Fundo</span>${CORES_ED.map(c=>`<button type="button" class="ed-cor" data-ed="fundo" data-cor="${c[2]}" title="${esc(c[1])}" aria-label="Fundo: ${esc(c[1])}" style="background:#${c[2]}"></button>`).join("")}</div>
+      <div class="ed-grupo ed-texto"><span class="ed-rot">Texto</span>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="alinhar" data-v="left" title="Alinhar à esquerda" aria-label="Alinhar à esquerda">${ICO_ED.left}</button>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="alinhar" data-v="center" title="Centralizar" aria-label="Centralizar">${ICO_ED.center}</button>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="alinhar" data-v="right" title="Alinhar à direita" aria-label="Alinhar à direita">${ICO_ED.right}</button>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="alinhar" data-v="justify" title="Justificar" aria-label="Justificar">${ICO_ED.justify}</button>
+        <span class="ed-sep"></span>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="valign" data-v="top" title="Alinhar em cima" aria-label="Alinhar em cima">${ICO_ED.top}</button>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="valign" data-v="middle" title="Alinhar no meio" aria-label="Alinhar no meio">${ICO_ED.middle}</button>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="valign" data-v="bottom" title="Alinhar embaixo" aria-label="Alinhar embaixo">${ICO_ED.bottom}</button>
+        <span class="ed-sep"></span>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="negrito" title="Negrito (Ctrl+B)" aria-label="Negrito"><b>N</b></button>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="italico" title="Itálico (Ctrl+I)" aria-label="Itálico"><i style="font-family:Georgia,serif">I</i></button>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="menor" title="Diminuir a letra" aria-label="Diminuir a letra">A−</button>
+        <span class="ed-tam" id="ed-tam" title="Tamanho da letra">—</span>
+        <button type="button" class="btn sm ghost ed-ico" data-ed="maior" title="Aumentar a letra" aria-label="Aumentar a letra">A+</button>
+        <button type="button" class="btn sm ghost" data-ed="limpar" title="Volta a célula ao formato padrão (cores, alinhamento, letra)">Limpar formatação</button>
+      </div>
       <div class="ed-grupo"><span class="ed-rot">Letra</span>${CORES_TXT_ED.map(c=>`<button type="button" class="ed-cor ed-letra" data-ed="letra" data-cor="${c[2]}" title="${c[1]}" aria-label="Letra: ${c[1]}" style="color:#${c[2]}">A</button>`).join("")}</div>
       <div class="ed-grupo"><span class="ed-rot">Linhas</span>
         <button type="button" class="btn sm" data-ed="nova-secao">+ Seção abaixo</button>
@@ -1396,7 +1421,7 @@ function vDocumento(){
     </div>
     <p class="hint ed-dica">Como no Excel: clique e <b>comece a digitar</b> (ou dois cliques / Enter / F2 para corrigir). Setas e Tab andam, Delete apaga, Ctrl+Z desfaz. <b>Salva sozinho.</b> Dois cliques num aluno abrem a troca (pela regra do rodízio).</p>`;
   }
-  const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.12).toFixed(1)}px;text-align:${c.esq?"left":"center"}`;
+  const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.12).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
   h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-moldura">
     <div class="ed-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
@@ -1456,6 +1481,10 @@ function edBarra(){
   const ativar = on => { if (sec){ sec.classList.toggle("ed-inativo", !on); sec.querySelectorAll("button,select").forEach(x=>x.disabled = !on); } };
   if (!ed.sel.length){ rot.textContent = "clique numa célula"; ativar(false); return; }
   const c = edCel(ed.sel[0]);
+  document.querySelectorAll(".ed-texto [data-ed]").forEach(b=>{ const a = b.dataset.ed;
+    const on = a==="alinhar" ? c.alinhar===b.dataset.v : a==="valign" ? c.valign===b.dataset.v : a==="negrito" ? c.negrito : a==="italico" ? c.italico : null;
+    if (on !== null) b.setAttribute("aria-pressed", on ? "true" : "false"); });
+  const tm = $("#ed-tam"); if (tm) tm.textContent = String(Math.round(c.tam*0.84*10)/10).replace(".", ",");
   rot.textContent = (ed.sel.length>1 ? ed.sel.length+" células · " : "") + ({fixo:"texto (vale daqui para frente)", aluno:"aluno — dois cliques para trocar",
     oficial:"Oficial / Adjunto (só deste dia)", dados:"pelotões da manutenção (só deste dia)", observacao:"observação (só deste dia)", extra:"seção acrescentada"}[c.tipo]||"");
   const b = c.tipo==="extra" && edBloco(c.bloco);
@@ -1536,6 +1565,28 @@ function edCarregarTroca(ref, q){
   });
   if (!lista.children.length) lista.innerHTML = "<li class='muted'>Nenhum aluno encontrado.</li>";
 }
+const ALINHA_ED = ["left","center","right","justify"], VALIGN_ED = ["top","middle","bottom"];
+const ICO_ED = (()=>{ const l = (ys, xs) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${ys.map((y,i)=>`<rect x="${xs[i][0]}" y="${y}" width="${xs[i][1]}" height="1.6" fill="currentColor"/>`).join("")}<\/svg>`;
+  const v = y => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="4" y="${y}" width="8" height="3" fill="currentColor"/><\/svg>`;
+  return {left: l([3,6.5,10,13.5],[[1,14],[1,9],[1,14],[1,9]]), center: l([3,6.5,10,13.5],[[1,14],[3.5,9],[1,14],[3.5,9]]),
+    right: l([3,6.5,10,13.5],[[1,14],[6,9],[1,14],[6,9]]), justify: l([3,6.5,10,13.5],[[1,14],[1,14],[1,14],[1,14]]),
+    top: v(3), middle: v(6.5), bottom: v(10)}; })();
+function edFormatar(acao, valor){
+  if (!ed.sel.length){ edAviso("Selecione uma ou mais células primeiro.", true); return; }
+  edSnapshot();
+  const d = docDe(S.escalas[ui.data]); d.estilos = d.estilos || {};
+  const prim = edCel(ed.sel[0]);
+  if (acao==="limpar"){ ed.sel.forEach(td=>{ delete d.estilos[edCel(td).k]; }); ui.edAviso = "Formatação padrão de volta."; edSalvar(true); return; }
+  ed.sel.forEach(td=>{
+    const c = edCel(td), s = d.estilos[c.k] = d.estilos[c.k] || {};
+    if (acao==="alinhar"){ s.alinhar = valor; c.alinhar = valor; td.style.textAlign = valor; }
+    else if (acao==="valign"){ s.valign = valor; c.valign = valor; td.style.verticalAlign = valor; }
+    else if (acao==="negrito"){ const v = !prim.negrito; s.negrito = v; c.negrito = v; td.style.fontWeight = v ? 700 : 400; }
+    else if (acao==="italico"){ const v = !prim.italico; s.italico = v; c.italico = v; td.style.fontStyle = v ? "italic" : "normal"; }
+    else if (acao==="maior" || acao==="menor"){ const t = Math.min(16, Math.max(4, Math.round(((s.tam || c.tam) + (acao==="maior" ? 0.6 : -0.6))*10)/10)); s.tam = t; c.tam = t; td.style.fontSize = (t*1.12).toFixed(1)+"px"; }
+  });
+  edBarra(); edMudou();
+}
 function edPintar(campo, cor){
   if (!ed.sel.length){ edAviso("Selecione uma ou mais células primeiro.", true); return; }
   edSnapshot();
@@ -1615,7 +1666,9 @@ const acoesEd = {
 document.addEventListener("click", ev=>{
   if (ui.view!=="documento") return;
   const b = ev.target.closest && ev.target.closest("[data-ed]");
-  if (b){ const a = b.dataset.ed; if (a==="fundo" || a==="letra") edPintar(a, b.dataset.cor); else if (acoesEd[a]) acoesEd[a](); return; }
+  if (b){ const a = b.dataset.ed; if (a==="fundo" || a==="letra") edPintar(a, b.dataset.cor);
+    else if (["alinhar","valign","negrito","italico","maior","menor","limpar"].includes(a)) edFormatar(a, b.dataset.v);
+    else if (acoesEd[a]) acoesEd[a](); return; }
   const td = ev.target.closest && ev.target.closest("#ed-tab td");
   if (td && !td.isContentEditable) edSelecionar(td, ev.ctrlKey || ev.metaKey || ev.shiftKey);
 });
@@ -1627,6 +1680,8 @@ document.addEventListener("dblclick", ev=>{
 document.addEventListener("keydown", ev=>{
   if (ui.view!=="documento" || !podeEscrever || document.querySelector("#ed-troca[open]")) return;
   const td = document.activeElement && document.activeElement.closest && document.activeElement.closest("#ed-tab td");
+  const ativo = document.activeElement || {};
+  if ((ev.ctrlKey || ev.metaKey) && ed.sel.length && !ativo.isContentEditable && !/INPUT|TEXTAREA|SELECT/.test(ativo.tagName||"") && ["b","i"].includes(ev.key.toLowerCase())){ ev.preventDefault(); edFormatar(ev.key.toLowerCase()==="b" ? "negrito" : "italico"); return; }
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase()==="z" && !(td && td.isContentEditable) && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")){ ev.preventDefault(); acoesEd.desfazer(); return; }
   if (!td || td.isContentEditable) return;
   const mover = {ArrowRight:[1,0], ArrowLeft:[-1,0], ArrowDown:[0,1], ArrowUp:[0,-1]}[ev.key];

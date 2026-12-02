@@ -267,3 +267,8 @@ details.panel>summary{cursor:pointer;list-style:none}details.panel>summary::-web
 .ed-troca-lista li{display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)}
 .ed-troca-lista .ed-nome{flex:1;font-weight:600}
 @media (max-width:800px){.ed-barra{position:static}.ed-alcance{margin-left:0}.ed-selinfo{min-width:0}}
+
+.ed-ico{min-width:30px;padding:4px 7px}
+.ed-ico[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.ed-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.ed-tam{font-family:var(--font-m);font-size:.8rem;min-width:2.6em;text-align:center;color:var(--muted)}

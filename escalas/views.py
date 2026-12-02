@@ -627,8 +627,10 @@ def editor_visual(request):
         for c in l["celulas"]:
             c["colspan"] = c["c1"] - c["c0"] + 1
             c["estilo"] = (f"background:#{c['fundo'] or 'FFFFFF'};color:#{c['cor']};font-size:{c['tam'] * 1.12:.1f}px;"
-                           f"text-align:{'left' if c['esquerda'] else 'center'}")
-            c["dados"] = json.dumps({k: c.get(k) for k in ("chave", "tipo", "bloco", "parte", "r", "j", "vagas", "rs")})
+                           f"text-align:{c['alinhar']};vertical-align:{c['valign']};font-weight:{700 if c['negrito'] else 400};"
+                           f"font-style:{'italic' if c['italico'] else 'normal'}")
+            c["formato"] = {k: c[k] for k in ("alinhar", "valign", "negrito", "italico", "tam")}
+            c["dados"] = json.dumps({k: c.get(k) for k in ("chave", "tipo", "bloco", "parte", "r", "j", "vagas", "rs", "formato")})
     aj = escala.ajustes or {}
     estado = {
         "estilos": aj.get("estilos") or {}, "textos_celula": aj.get("textos_celula") or {},
@@ -680,6 +682,19 @@ def _salvar_editor(request, escala, d):
             item["fundo"] = str(e["fundo"]).upper()
         if e.get("cor") and HEX.match(str(e["cor"])):
             item["cor"] = str(e["cor"]).upper()
+        if e.get("alinhar") in ("left", "center", "right", "justify"):
+            item["alinhar"] = e["alinhar"]
+        if e.get("valign") in ("top", "middle", "bottom"):
+            item["valign"] = e["valign"]
+        if isinstance(e.get("negrito"), bool):
+            item["negrito"] = e["negrito"]
+        if isinstance(e.get("italico"), bool):
+            item["italico"] = e["italico"]
+        try:
+            if 4 <= float(e.get("tam", 0)) <= 16:
+                item["tam"] = round(float(e["tam"]), 1)
+        except (TypeError, ValueError):
+            pass
         if item:
             estilos[_texto(chave, 80)] = item
     textos = {_texto(k, 80): _texto(v) for k, v in (d.get("textos_celula") or {}).items()}

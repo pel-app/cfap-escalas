@@ -110,8 +110,9 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
                 ws.merge_cells(start_row=r0, start_column=c0, end_row=r1, end_column=c1)
             tam = round(c["tam"] * 1.05 * 2) / 2
             cel = ws.cell(row=r0, column=c0, value=c["texto"])
-            cel.font = Font(name="Arial", size=tam, bold=True, color=c["cor"])
-            cel.alignment = ESQUERDA if c["esquerda"] else CENTRO
+            cel.font = Font(name="Arial", size=tam, bold=c["negrito"], italic=c["italico"], color=c["cor"])
+            cel.alignment = Alignment(horizontal=c["alinhar"], vertical={"top": "top", "middle": "center", "bottom": "bottom"}[c["valign"]],
+                                      wrap_text=True)
             fundo = PatternFill("solid", fgColor=c["fundo"]) if c["fundo"] and c["fundo"].upper() != "FFFFFF" else None
             for rr in range(r0, r1 + 1):
                 for cc in range(c0, c1 + 1):

@@ -98,6 +98,13 @@
     const tipo = {fixo: "texto (vale daqui para frente)", aluno: "aluno — dois cliques para trocar", oficial: "data / Oficial / Adjunto (só deste dia)",
       dados: "pelotões da manutenção (só deste dia)", observacao: "observação (só deste dia)", extra: "seção acrescentada"}[d.tipo] || "";
     rot.textContent = (selecao.length > 1 ? selecao.length + " células · " : "") + tipo;
+    const f = d.formato || {};
+    document.querySelectorAll(".ed-texto [data-ed]").forEach(b => {
+      const a = b.dataset.ed;
+      const on = a === "alinhar" ? f.alinhar === b.dataset.v : a === "valign" ? f.valign === b.dataset.v : a === "negrito" ? !!f.negrito : a === "italico" ? !!f.italico : null;
+      if (on !== null) b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const tm = document.getElementById("ed-tam"); if (tm && f.tam) tm.textContent = String(Math.round(f.tam * 0.84 * 10) / 10).replace(".", ",");
     const ext = d.tipo === "extra" && bloco(d.bloco);
     ativarSecao(!!ext);
     if (ext) document.getElementById("ed-posicao").value = ext.posicao || "depois_balizamento";
@@ -220,6 +227,31 @@
   const campoBusca = document.getElementById("ed-troca-busca");
   if (campoBusca) campoBusca.addEventListener("input", () => { clearTimeout(buscaTimer); buscaTimer = setTimeout(() => carregar(vagaAtual, campoBusca.value), 300); });
 
+  /* ---------- formatação do texto (alinhamento, negrito, itálico, tamanho) ---------- */
+  function formatar(acao, valor) {
+    if (!selecao.length) { avisar("Selecione uma ou mais células primeiro.", true); return; }
+    guardarHistorico();
+    if (acao === "limpar") {
+      selecao.forEach(td => { delete S.estilos[dadosDe(td).chave]; });
+      salvarERecarregar("Formatação padrão de volta."); return;
+    }
+    const prim = dadosDe(selecao[0]).formato || {};
+    selecao.forEach(td => {
+      const d = dadosDe(td), f = d.formato = d.formato || {};
+      const e = S.estilos[d.chave] = S.estilos[d.chave] || {};
+      if (acao === "alinhar") { e.alinhar = f.alinhar = valor; td.style.textAlign = valor; }
+      else if (acao === "valign") { e.valign = f.valign = valor; td.style.verticalAlign = valor; }
+      else if (acao === "negrito") { e.negrito = f.negrito = !prim.negrito; td.style.fontWeight = f.negrito ? 700 : 400; }
+      else if (acao === "italico") { e.italico = f.italico = !prim.italico; td.style.fontStyle = f.italico ? "italic" : "normal"; }
+      else if (acao === "maior" || acao === "menor") {
+        const t = Math.min(16, Math.max(4, Math.round(((e.tam || f.tam || 7.2) + (acao === "maior" ? 0.6 : -0.6)) * 10) / 10));
+        e.tam = f.tam = t; td.style.fontSize = (t * 1.12).toFixed(1) + "px";
+      }
+      td.dataset.c = JSON.stringify(d);
+    });
+    atualizarBarra(); mudou();
+  }
+
   /* ---------- cores ---------- */
   function pintar(campo, cor) {
     if (!selecao.length) { avisar("Selecione uma ou mais células primeiro.", true); return; }
@@ -327,6 +359,9 @@
   document.addEventListener("keydown", ev => {
     const td = document.activeElement && document.activeElement.closest && document.activeElement.closest("#ed-tab td");
     if (!ED.pode) return;
+    const ativo = document.activeElement || {};
+    if ((ev.ctrlKey || ev.metaKey) && selecao.length && !ativo.isContentEditable && !/INPUT|TEXTAREA|SELECT/.test(ativo.tagName || "")
+        && ["b", "i"].includes(ev.key.toLowerCase())) { ev.preventDefault(); formatar(ev.key.toLowerCase() === "b" ? "negrito" : "italico"); return; }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z" && !(td && td.isContentEditable)
         && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { ev.preventDefault(); acoes.desfazer(); return; }
     if (!td || td.isContentEditable) return;
@@ -348,6 +383,7 @@
   document.querySelectorAll("[data-ed]").forEach(b => b.addEventListener("click", () => {
     const a = b.dataset.ed;
     if (a === "fundo" || a === "letra") return pintar(a, b.dataset.cor);
+    if (["alinhar", "valign", "negrito", "italico", "maior", "menor", "limpar"].includes(a)) return formatar(a, b.dataset.v);
     if (acoes[a]) acoes[a]();
   }));
   const pos = document.getElementById("ed-posicao");

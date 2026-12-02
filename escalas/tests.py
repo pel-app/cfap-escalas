@@ -611,3 +611,35 @@ class DocumentoEditavelTest(TestCase):
         r = self.client.post(reverse("escala_vaga_json", args=[vaga.pk]), json.dumps({"aluno": outra_cia.numero}),
                              content_type="application/json").json()
         self.assertFalse(r["ok"])                                           # regras continuam valendo
+
+
+class FormatacaoTextoTest(TestCase):
+    """Alinhamento, negrito, itálico e tamanho da letra (como no Excel), no PDF e no Excel."""
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        criar_alunos(10)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+        regras.gerar_dia(SEGUNDA)
+        self.url = reverse("escala_editor") + f"?data={SEGUNDA.isoformat()}"
+
+    def test_formatacao_no_pdf_e_no_excel(self):
+        import io
+        import json
+
+        from openpyxl import load_workbook
+        r = self.client.post(self.url, json.dumps({"alcance": "frente", "estilos": {
+            "escalante:0": {"alinhar": "right", "negrito": False, "italico": True, "tam": 9.0, "valign": "top"},
+            "titulo:0": {"alinhar": "invalido", "tam": 99},
+        }}), content_type="application/json").json()
+        self.assertTrue(r["ok"])
+        aj = EscalaDia.objects.get(data=SEGUNDA).ajustes["estilos"]
+        self.assertEqual(aj["escalante:0"], {"alinhar": "right", "negrito": False, "italico": True, "tam": 9.0, "valign": "top"})
+        self.assertNotIn("titulo:0", aj)                         # valores inválidos descartados
+        pdf = self.client.get(reverse("escala_pdf"), {"data": SEGUNDA.isoformat()}).content
+        self.assertIn(b"Helvetica-Oblique", pdf)                  # itálico sem negrito no PDF
+        wb = load_workbook(io.BytesIO(self.client.get(reverse("escala_xlsx"), {"data": SEGUNDA.isoformat()}).content))
+        cel = next(c for l in wb.active.iter_rows() for c in l if str(c.value or "").startswith("ESCALANTE"))
+        self.assertEqual((cel.alignment.horizontal, cel.alignment.vertical, cel.font.bold, cel.font.italic), ("right", "top", False, True))
+        r = self.client.get(self.url)
+        self.assertContains(r, 'data-ed="alinhar" data-v="right"')

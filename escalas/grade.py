@@ -185,6 +185,10 @@ def montar_grade(data, escala, secoes, cfg):
     return aplicar_edicoes(linhas, aj)
 
 
+ALINHAMENTOS = ("left", "center", "right", "justify")
+ALINHAMENTOS_V = ("top", "middle", "bottom")
+
+
 def aplicar_edicoes(linhas, aj):
     """Aplica as cores e textos mudados à mão e tira as linhas ocultadas."""
     estilos = aj.get("estilos") or {}
@@ -196,6 +200,16 @@ def aplicar_edicoes(linhas, aj):
         l["oculta"] = l["chave"] in ocultas and l["pode_ocultar"]
         for c in l["celulas"]:
             e = estilos.get(c["chave"]) or {}
+            # formatação do texto (como no Excel): alinhamento, negrito, itálico, tamanho
+            c["alinhar"] = e.get("alinhar") if e.get("alinhar") in ALINHAMENTOS else ("left" if c["esquerda"] else "center")
+            c["valign"] = e.get("valign") if e.get("valign") in ALINHAMENTOS_V else "middle"
+            c["negrito"] = e.get("negrito") is not False
+            c["italico"] = bool(e.get("italico"))
+            try:
+                if 4 <= float(e.get("tam", 0)) <= 16:
+                    c["tam"] = float(e["tam"])
+            except (TypeError, ValueError):
+                pass
             if "fundo" in e:
                 c["fundo"] = e["fundo"] or None
             if e.get("cor"):

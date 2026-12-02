@@ -184,7 +184,9 @@ Na escala gerada:
   manutenção (local/pelotão, incluir/apagar linhas) e atribuições/observações. **Voltar ao padrão** desfaz.
 - **Aba "Documento"** (no menu, ao lado de "Escala"): a escala do dia aparece como a folha A4 do PDF, editável ali
   mesmo, sem precisar do Excel. Clique e **comece a digitar**; dois cliques, Enter ou F2 corrigem; setas e Tab
-  andam entre as células; Delete apaga; Ctrl+Z desfaz; **salva sozinho**. Dois cliques num aluno abrem a troca
+  andam entre as células; Delete apaga; Ctrl+Z desfaz; **salva sozinho**. Barra **Texto**: alinhar à esquerda,
+  centro, direita ou justificado; em cima, no meio ou embaixo; negrito (Ctrl+B) e itálico (Ctrl+I); A−/A+ para o
+  tamanho da letra; "Limpar formatação". Sai igual no PDF e no Excel. Dois cliques num aluno abrem a troca
   (com o motivo de cada um, pelas regras do rodízio). Data/Oficial de Dia/Adjunto, observação e pelotões da
   manutenção escritos ali valem **só naquele dia**; o resto do formato vale daqui para frente (ou só no dia).
   Se o dia ainda não tem escala, a aba oferece "Gerar a escala deste dia". No celular a folha se ajusta à tela.

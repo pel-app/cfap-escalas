@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape
 
 from django.conf import settings
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
@@ -69,12 +69,15 @@ def _montar(data, escala, secoes, cfg, k):
 
     def paragrafo(c, largura):
         tam = c["tam"]
+        fonte = {(True, False): "Helvetica-Bold", (False, False): "Helvetica",
+                 (True, True): "Helvetica-BoldOblique", (False, True): "Helvetica-Oblique"}[(c["negrito"], c["italico"])]
         if c.get("uma_linha"):  # reduz só o necessário para caber numa linha (ex.: “ALUNO DE DIA DA 2ª CIA CFP”)
-            while tam > 5 and stringWidth(c["texto"], "Helvetica-Bold", tam * k) > largura - pad_h:
+            while tam > 5 and stringWidth(c["texto"], fonte, tam * k) > largura - pad_h:
                 tam -= 0.2
         estilo = ParagraphStyle(
-            "c", fontName="Helvetica-Bold", fontSize=tam * k, leading=tam * k * 1.15,
-            alignment=TA_LEFT if c["esquerda"] else TA_CENTER, textColor=colors.HexColor("#" + c["cor"]),
+            "c", fontName=fonte, fontSize=tam * k, leading=tam * k * 1.15,
+            alignment={"left": TA_LEFT, "center": TA_CENTER, "right": TA_RIGHT, "justify": TA_JUSTIFY}[c["alinhar"]],
+            textColor=colors.HexColor("#" + c["cor"]),
         )
         return Paragraph(escape(c["texto"]).replace("\n", "<br/>"), estilo)
 
@@ -88,12 +91,13 @@ def _montar(data, escala, secoes, cfg, k):
                 estilos.append(("SPAN", (c0, r), (c1, r1)))
             if r1 > r:
                 verticais.append((r, r1, c0))
+            if c["valign"] != "middle":
+                estilos.append(("VALIGN", (c0, r), (c1, r1), {"top": "TOP", "bottom": "BOTTOM"}[c["valign"]]))
             if c["fundo"] and c["fundo"].upper() != "FFFFFF":
                 estilos.append(("BACKGROUND", (c0, r), (c1, r1), colors.HexColor("#" + c["fundo"])))
 
-    estilos += [
+    estilos = [("VALIGN", (0, 0), (-1, -1), "MIDDLE")] + estilos + [
         ("GRID", (0, 0), (-1, -1), 0.18 * mm, colors.black),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("TOPPADDING", (0, 0), (-1, -1), 0.22 * k * mm),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0.22 * k * mm),
         ("LEFTPADDING", (0, 0), (-1, -1), 0.6 * mm),
