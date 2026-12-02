@@ -41,6 +41,14 @@ FUNCOES = [
     ("Mestre de Cerimônia / Cerimonialista", "missao", False, 2, False, True, "A CARGO DO OFICIAL DE DIA", 32),
 ]
 
+# um pelotão por dia (como nas escalas do CFAP):
+#  Aluno de Dia: em cada companhia 21º, 22º… 25º, 21º…; dentro do pelotão do menor número para o maior (2101, 2102…)
+#  Auxiliar ao Oficial de Dia: todos os pelotões das 5 companhias; o mais moderno de cada pelotão (2140, 2139…)
+RODIZIO_PELOTAO = {
+    "Aluno de Dia": {"ordem_rodizio": "pelotao", "sentido": "crescente"},
+    "Auxiliar ao Oficial de Dia": {"ordem_rodizio": "pelotao", "sentido": "decrescente"},
+}
+
 # funções em que quem já foi escalado não é escalado de novo até todos cumprirem
 # (a escolha manual pode liberar, e fica registrado)
 NAO_REPETEM = {"Aluno de Dia", "Auxiliar ao Oficial de Dia"}
@@ -135,6 +143,7 @@ class Command(BaseCommand):
                 "repeticao": "ciclo" if nome in NAO_REPETEM else "livre",
                 "grupo_repeticao": GRUPOS.get(nome, ""), "ordem_rodizio": "numerica",
                 "nome_documento": NOMES_DOCUMENTO.get(nome, ""),
+                **RODIZIO_PELOTAO.get(nome, {}),
             })
             if nome in NOMES_DOCUMENTO and not funcoes[nome].nome_documento:
                 funcoes[nome].nome_documento = NOMES_DOCUMENTO[nome]

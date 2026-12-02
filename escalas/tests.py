@@ -84,20 +84,36 @@ class RegrasEscalaTest(TestCase):
         self.assertNotEqual(tit.aluno_id, sob.aluno_id)
         self.assertEqual(tit.aluno.pelotao.companhia_id, sob.companhia_id)
 
-    def test_rodizio_em_ordem_numerica(self):
-        regras.gerar_periodo(SEGUNDA, 10)
-        for cia, base in (("2ª CIA", 600), ("4ª CIA", 1600), ("6ª CIA", 2600)):
+    def test_aluno_de_dia_um_pelotao_por_dia(self):
+        """Regra do CFAP: em cada companhia, um pelotão por dia (5ª CIA: 21º, 22º… 25º, 21º…);
+        dentro do pelotão, do menor número para o maior, continuando de onde parou."""
+        regras.gerar_periodo(SEGUNDA, 11)
+        for cia, pels in (("2ª CIA", range(6, 11)), ("5ª CIA", range(21, 26))):
             titulares = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=self.adia, companhia__nome=cia, tipo="titular").aluno.numero
-                         for k in range(10)]
-            self.assertEqual(titulares, [base + k for k in range(1, 11)], cia)
+                         for k in range(11)]
+            esperado = [p * 100 + 1 for p in pels] + [p * 100 + 2 for p in pels] + [pels[0] * 100 + 3]
+            self.assertEqual(titulares, esperado, cia)
 
-    def test_impedido_e_pulado_e_a_ordem_segue(self):
-        Impedimento.objects.create(aluno=Aluno.objects.get(numero=1603), tipo="dispensa_medica",
-                                   inicio=SEGUNDA, fim=SEGUNDA + timedelta(days=30))
-        regras.gerar_periodo(SEGUNDA, 4)
+    def test_auxiliar_um_pelotao_por_dia_do_mais_moderno(self):
+        """Auxiliar ao Oficial de Dia: todos os pelotões das 5 companhias, o mais moderno de cada um."""
+        regras.gerar_periodo(SEGUNDA, 6)
+        aux = Funcao.objects.get(nome="Auxiliar ao Oficial de Dia")
+        tit = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=aux, tipo="titular").aluno.numero for k in range(6)]
+        pels = [n // 100 for n in tit]
+        self.assertEqual(pels, list(range(pels[0], pels[0] + 6)))
+        self.assertTrue(all(n % 100 == 40 for n in tit), tit)          # 40 alunos por pelotão: o mais moderno é o 40
+        sob = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=aux, tipo="sobreaviso").aluno.numero for k in range(5)]
+        self.assertEqual(sob, tit[1:])                                  # sobreaviso de hoje = titular de amanhã
+
+    def test_impedido_e_pulado_e_entra_na_proxima_passagem(self):
+        # 1702 estaria de sobreaviso no dia 6 e titular no dia 7: está de DM nesses dias
+        Impedimento.objects.create(aluno=Aluno.objects.get(numero=1702), tipo="dispensa_medica",
+                                   inicio=SEGUNDA + timedelta(days=5), fim=SEGUNDA + timedelta(days=6))
+        regras.gerar_periodo(SEGUNDA, 12)
         titulares = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=self.adia, companhia__nome="4ª CIA", tipo="titular").aluno.numero
-                     for k in range(4)]
-        self.assertEqual(titulares, [1601, 1602, 1604, 1605])
+                     for k in range(12)]
+        do17 = [n for n in titulares if n // 100 == 17]
+        self.assertEqual(do17, [1701, 1703, 1702], titulares)          # pulado no dia dele, entra na volta seguinte
 
     def test_balizadores_do_mesmo_pelotao(self):
         regras.gerar_dia(SEGUNDA)
@@ -318,7 +334,7 @@ class EdicaoETrocaTest(TestCase):
         vaga = Servico.objects.get(data=SEGUNDA, funcao=self.adia, companhia__nome="2ª CIA", tipo="titular")
         livre = Aluno.objects.filter(pelotao__numero=7).exclude(servicos__data=SEGUNDA).first()
         Impedimento.objects.create(aluno=livre, tipo="dispensa_medica", inicio=SEGUNDA, fim=SEGUNDA + timedelta(days=1))
-        outra_cia = Aluno.objects.filter(pelotao__numero=12).first()
+        outra_cia = Aluno.objects.filter(pelotao__numero=12).exclude(servicos__data=SEGUNDA).first()
         r = self.client.get(reverse("escala_trocar", args=[vaga.pk]), {"busca": str(livre.numero)})
         self.assertContains(r, f"DM até {(SEGUNDA + timedelta(days=1)):%d/%m} (pode a partir de {(SEGUNDA + timedelta(days=2)):%d/%m})")
         r = self.client.get(reverse("escala_trocar", args=[vaga.pk]), {"busca": str(outra_cia.numero)})

@@ -144,12 +144,16 @@ class Planejador:
             nums = list(Pelotao.objects.filter(ativo=True).values_list("numero", flat=True))
         return sorted(n for n in nums if self.por_pelotao.get(n))
 
-    def rodizio(self, funcao, companhia, data, quantidade, tipo, excluir=()):
-        """Escolhe `quantidade` alunos seguindo o rodízio da função."""
+    def rodizio(self, funcao, companhia, data, quantidade, tipo, excluir=(), depois_de=None):
+        """Escolhe `quantidade` alunos seguindo o rodízio da função.
+        depois_de: no rodízio “um pelotão por dia”, o pelotão de referência (o próximo pelotão é o escolhido).
+        Para o sobreaviso, é o pelotão do titular de hoje (o sobreaviso de hoje é o titular de amanhã)."""
         pelotoes = self.pelotoes_da(companhia)
         if not pelotoes or quantidade <= 0:
             return []
         ultimo_pel, ponteiros, ultimo_num = historico_rodizio(funcao, companhia, data)
+        if funcao.ordem_rodizio == "pelotao":
+            ultimo_pel = depois_de if depois_de is not None else ultimo_pelotao_titular(funcao, companhia, data)
         niveis = self.niveis_permitidos(funcao, pelotoes, data, tipo, excluir)
         if funcao.ordem_rodizio == "numerica":
             fila = sorted((a for pel in pelotoes for a in self.por_pelotao[pel]), key=lambda a: a.numero)
@@ -250,12 +254,14 @@ class Planejador:
         return aptos[:quantidade]
 
     def _escolher(self, funcao, ordem, ponteiros, data, tipo, excluir, quantidade, permitido):
+        cont = self.contagem(funcao, data)
+        desc = funcao.sentido == "decrescente"
+
         def aptos_do(pel):
-            lista = self.por_pelotao[pel]
-            ref = ponteiros.get(pel)
-            j = next((k for k, a in enumerate(lista) if ref is not None and a.numero > ref), 0)
-            girada = lista[j:] + lista[:j]
-            return [a for a in girada if self.apto(a, funcao, data, tipo, excluir, permitido)]
+            # quem cumpriu menos vezes vem primeiro; empatados, na ordem dos números (crescente ou decrescente).
+            # Assim quem foi pulado por estar impedido entra na próxima vez que a escala passar pelo pelotão.
+            lista = sorted(self.por_pelotao[pel], key=lambda a: (cont.get(a.pk, 0), -a.numero if desc else a.numero))
+            return [a for a in lista if self.apto(a, funcao, data, tipo, excluir, permitido)]
 
         if funcao.mesmo_pelotao:
             for pel in ordem:
@@ -317,6 +323,14 @@ def andamento_ciclos(data):
                 "faltam": sum(1 for v in valores if v == nivel),
             })
     return linhas
+
+
+def ultimo_pelotao_titular(funcao, companhia, data):
+    """Pelotão do titular mais recente da função (na companhia), antes da data."""
+    s = (Servico.objects.filter(funcao=funcao, companhia=companhia, tipo="titular", aluno__pelotao__isnull=False,
+                                data__lt=data, data__gte=data - timedelta(days=JANELA_HISTORICO))
+         .select_related("aluno__pelotao").order_by("-data").first())
+    return s.aluno.pelotao.numero if s else None
 
 
 def historico_rodizio(funcao, companhia, data):
@@ -472,7 +486,8 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
             for v, a in enumerate(titulares, start=1):
                 criar(f, cia, v, "titular", a)
             if f.tem_sobreaviso:
-                reservas = p.rodizio(f, cia, data, f.vagas, "sobreaviso", excluir=usados)
+                ref = titulares[0].pelotao.numero if titulares and titulares[0] and titulares[0].pelotao_id else None
+                reservas = p.rodizio(f, cia, data, f.vagas, "sobreaviso", excluir=usados, depois_de=ref)
                 for v in range(1, f.vagas + 1):
                     criar(f, cia, v, "sobreaviso", reservas[v - 1] if v <= len(reservas) else None)
 

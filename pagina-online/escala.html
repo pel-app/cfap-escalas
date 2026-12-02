@@ -191,8 +191,9 @@ const DIAS = ["DOMINGO","SEGUNDA-FEIRA","TERÇA-FEIRA","QUARTA-FEIRA","QUINTA-FE
 const DIAS_C = ["dom","seg","ter","qua","qui","sex","sáb"];
 // funções da escala. ciclo = não repete até todos do grupo cumprirem; bloco = alunos seguidos do mesmo pelotão
 const FUNCOES = {
-  aux:    {nome:"AUXILIAR AO OFICIAL DE DIA", vagas:1, sob:true, ciclo:true, inicio:0.1},
-  adia:   {nome:"ALUNO DE DIA", vagas:1, sob:true, ciclo:true, porCia:true},
+  // pelotao: um pelotão por dia (6º, 7º, 8º…); dentro do pelotão, continua de onde parou
+  aux:    {nome:"AUXILIAR AO OFICIAL DE DIA", vagas:1, sob:true, ciclo:true, inicio:0.1, pelotao:"decrescente"},  // todos os pelotões; do mais moderno (maior nº)
+  adia:   {nome:"ALUNO DE DIA", vagas:1, sob:true, ciclo:true, porCia:true, pelotao:"crescente"},            // pelotões da CIA; do menor nº para o maior
   baliz:  {nome:"BALIZADOR", vagas:8, bloco:true, inicio:0.3},
   hast:   {nome:"HASTEAMENTO/ ARRIAMENTO DO PAVILHÃO NACIONAL", vagas:2, bloco:true, inicio:0.5},
   dobra:  {nome:"AUXILIAR NA DOBRA DO PAVILHÃO NACIONAL", vagas:2, bloco:true, inicio:0.7},
@@ -320,6 +321,59 @@ function escolherCiclo(f, cia, data, usados, tipo, qtd){
   const min = Math.min(...aptos.map(n=>cont.get(n)||0));
   return aptos.filter(n=>(cont.get(n)||0)===min).slice(0,qtd);
 }
+// Rodízio “um pelotão por dia” (Aluno de Dia em cada CIA; Auxiliar em todos os pelotões).
+// Ex.: 5ª CIA → 21º, 22º, 23º, 24º, 25º e volta ao 21º. Dentro do pelotão segue a ordem da função
+// (Aluno de Dia: 2101, 2102…; Auxiliar: do mais moderno, 2140, 2139…), continuando de onde parou.
+// Ninguém repete antes de todos do grupo cumprirem; impedido é pulado e entra assim que puder.
+function pelotoesDe(cia){
+  return [...new Set((cia ? S.ativos.filter(a=>{ const p = pelDe(a.n); return p>=cia.de && p<=cia.ate; }) : S.ativos).map(a=>pelDe(a.n)))].sort((a,b)=>a-b);
+}
+function ultimoPelotao(f, cia, data){
+  const ds = datasAntes(data), nome = cia ? cia.nome : null;
+  for (let i=ds.length-1;i>=0;i--){ const v = servicosDe(ds[i]).find(x=>x.f===f && x.t==="tit" && x.n && (x.cia||null)===nome); if (v) return pelDe(v.n); }
+  return null;
+}
+function ultimoNoPelotao(f, p, data){
+  const ds = datasAntes(data);
+  for (let i=ds.length-1;i>=0;i--){ const v = servicosDe(ds[i]).find(x=>x.f===f && x.t==="tit" && x.n && pelDe(x.n)===p); if (v) return v.n; }
+  return null;
+}
+// lista de cada pelotão já na ordem em que os alunos vão entrar (a partir de onde parou)
+// quem cumpriu menos vezes vem primeiro; empatados, na ordem dos números (quem foi pulado por estar
+// impedido entra na próxima vez que a escala passar pelo pelotão)
+function filaDoPelotao(f, p, data, cont){
+  const desc = FUNCOES[f].pelotao==="decrescente"; cont = cont || contagem(f, data);
+  return S.ativos.filter(a=>pelDe(a.n)===p).map(a=>a.n).sort((a,b)=>((cont.get(a)||0)-(cont.get(b)||0)) || (desc ? b-a : a-b));
+}
+function escolherPorPelotao(f, cia, data, usados, tipo, qtd, depoisDe){
+  const F = FUNCOES[f], ps = pelotoesDe(cia); if (!ps.length) return [];
+  const cont = contagem(f, data), out = [], usa = new Set(usados);
+  const ref = depoisDe!=null ? depoisDe : ultimoPelotao(f, cia, data);
+  let i = ref==null ? (cia ? 0 : Math.floor((F.inicio||0)*ps.length) % ps.length) : ps.findIndex(p=>p>ref);
+  if (i<0) i = 0;
+  // menor nº de vezes que alguém do grupo, apto hoje, já cumpriu (regra de não repetir)
+  const aptosGrupo = ps.flatMap(p=>S.ativos.filter(a=>pelDe(a.n)===p).map(a=>a.n)).filter(n=>elegivel(n, data, usa, tipo));
+  if (!aptosGrupo.length) return [];
+  let min = Math.min(...aptosGrupo.map(n=>cont.get(n)||0));
+  for (let volta=0; volta<2 && out.length<qtd; volta++){
+    for (let k=0; k<ps.length && out.length<qtd; k++){
+      const p = ps[(i+k) % ps.length];
+      const n = filaDoPelotao(f, p, data, cont).find(x=>!usa.has(x) && elegivel(x, data, usa, tipo) && (cont.get(x)||0)<=min);
+      if (n!=null){ out.push(n); usa.add(n); }
+    }
+    min++;
+  }
+  return out;
+}
+// ordem em que os alunos vão entrar nos próximos dias (para a lista do “Trocar”)
+function filaPorPelotao(f, cia, data, depoisDe){
+  const ps = pelotoesDe(cia); if (!ps.length) return [];
+  const ref = depoisDe!=null ? depoisDe : ultimoPelotao(f, cia, data);
+  let i = ref==null ? 0 : ps.findIndex(p=>p>ref); if (i<0) i = 0;
+  const cont = contagem(f, data), filas = girar(ps, i).map(p=>filaDoPelotao(f, p, data, cont)), out = [];
+  for (let r=0; out.length<200 && filas.some(fl=>fl.length>r); r++) filas.forEach(fl=>{ if (fl[r]!=null) out.push(fl[r]); });
+  return out;
+}
 // funções livres em bloco: continua depois do último escalado, números seguidos do mesmo pelotão
 function escolherBloco(f, data, usados, qtd){
   let fila = filaDe(f, null);
@@ -370,13 +424,14 @@ function gerarEscala(data, modelo){
       }
       const faltam = tit.filter(n=>!n).length;
       if (faltam){
-        const extra = F.ciclo ? escolherCiclo(f,cia,data,usados,"tit",faltam) : escolherBloco(f,data,usados,faltam);
+        const extra = F.pelotao ? escolherPorPelotao(f,cia,data,usados,"tit",faltam) : F.ciclo ? escolherCiclo(f,cia,data,usados,"tit",faltam) : escolherBloco(f,data,usados,faltam);
         let k = 0;
         for (let i=0;i<tit.length;i++) if (!tit[i] && extra[k]!=null){ tit[i]=extra[k++]; usados.add(tit[i]); }
       }
       tit.forEach((n,i)=>vagas.push({f, cia:ciaNome, v:i+1, t:"tit", n:n||null}));
       if (F.sob){
-        const sob = escolherCiclo(f,cia,data,usados,"sob",F.vagas);
+        // sobreaviso de hoje = titular de amanhã: o próximo pelotão depois do titular de hoje
+        const sob = F.pelotao ? escolherPorPelotao(f,cia,data,usados,"sob",F.vagas, tit[0] ? pelDe(tit[0]) : null) : escolherCiclo(f,cia,data,usados,"sob",F.vagas);
         for (let i=0;i<F.vagas;i++){ const n = sob[i]||null; if (n) usados.add(n); vagas.push({f, cia:ciaNome, v:i+1, t:"sob", n}); }
       }
     }
@@ -814,7 +869,9 @@ function painelTrocar(e){
     lista = S.alunos.filter(a=>String(a.n).startsWith(q.replace(/\D/g,"")||"x") || (q.replace(/\d/g,"").trim() && a.g.includes(q.replace(/\d/g,"").trim()))).slice(0,40).map(a=>a.n);
   } else {
     let fila = filaDe(vObj.f, F.porCia ? cia : null);
-    if (F.ciclo){ const ini = cia ? 0 : Math.floor((F.inicio||0)*fila.length) % Math.max(fila.length,1); fila = girar(fila, ini);
+    if (F.pelotao){ const tit = vObj.t==="sob" ? e.vagas.find(x=>x.f===vObj.f && x.cia===vObj.cia && x.v===vObj.v && x.t==="tit") : null;
+      fila = filaPorPelotao(vObj.f, F.porCia ? cia : null, e.data, tit && tit.n ? pelDe(tit.n) : null); lista = fila.slice(0,20); }
+    else if (F.ciclo){ const ini = cia ? 0 : Math.floor((F.inicio||0)*fila.length) % Math.max(fila.length,1); fila = girar(fila, ini);
       const cont = contagem(vObj.f, e.data); fila = fila.map((n,i)=>[n,i]).sort((x,y)=>(cont.get(x[0])||0)-(cont.get(y[0])||0) || x[1]-y[1]).map(x=>x[0]); }
     else { const ult = ultimoNumero(vObj.f, e.data); let i = ult==null ? 0 : fila.findIndex(n=>n>ult); if (i<0) i=0; fila = girar(fila,i); }
     lista = fila.slice(0, 20);
@@ -1013,11 +1070,13 @@ async function substituir(ds){
     const s = e.vagas.find(x=>x.f===v.f && x.cia===v.cia && x.v===v.v && x.t==="sob");
     if (s && s.n && !impedimento(s.n, e.data)){
       novo = s.n; origem = "sobreaviso"; usados.delete(s.n);
-      const rep = escolherCiclo(v.f, cia, e.data, new Set([...usados, novo, saindo]), "sob", 1)[0] || null;
+      const rep = (F.pelotao ? escolherPorPelotao(v.f, cia, e.data, new Set([...usados, novo, saindo]), "sob", 1, pelDe(novo)) : escolherCiclo(v.f, cia, e.data, new Set([...usados, novo, saindo]), "sob", 1))[0] || null;
       s.n = rep; s.manual = false;
     }
   }
-  if (!novo){ const fila = F.ciclo ? escolherCiclo(v.f, cia, e.data, new Set([...usados, saindo]), v.t, 1) : escolherBloco(v.f, e.data, new Set([...usados, saindo]), 1); novo = fila[0] || null; }
+  if (!novo){ const tit = v.t==="sob" ? e.vagas.find(x=>x.f===v.f && x.cia===v.cia && x.v===v.v && x.t==="tit") : null;
+    const fila = F.pelotao ? escolherPorPelotao(v.f, cia, e.data, new Set([...usados, saindo]), v.t, 1, tit && tit.n ? pelDe(tit.n) : null)
+      : F.ciclo ? escolherCiclo(v.f, cia, e.data, new Set([...usados, saindo]), v.t, 1) : escolherBloco(v.f, e.data, new Set([...usados, saindo]), 1); novo = fila[0] || null; }
   v.n = novo; v.manual = false; e.situacao = "rascunho";
   flash(novo ? `${nomeAl(novo)} assumiu ${rotuloVaga(v)} no lugar de ${nomeAl(saindo)} (${origem}).` : `Ninguém disponível para substituir ${nomeAl(saindo)}. A vaga ficou em aberto.`, novo ? "" : "warn");
   await salvarEscala(e); render();
@@ -1384,7 +1443,9 @@ function listaTroca(e, vObj, qBruto){
   const F = FUNCOES[vObj.f], cia = S.cias.find(c=>c.nome===vObj.cia) || null, q = String(qBruto||"").trim().toUpperCase();
   if (q) return S.alunos.filter(a=>String(a.n).startsWith(q.replace(/\D/g,"")||"x") || (q.replace(/\d/g,"").trim() && a.g.includes(q.replace(/\d/g,"").trim()))).slice(0,40).map(a=>a.n);
   let fila = filaDe(vObj.f, F.porCia ? cia : null);
-  if (F.ciclo){ const ini = cia ? 0 : Math.floor((F.inicio||0)*fila.length) % Math.max(fila.length,1); fila = girar(fila, ini);
+  if (F.pelotao){ const tit = vObj.t==="sob" ? e.vagas.find(x=>x.f===vObj.f && x.cia===vObj.cia && x.v===vObj.v && x.t==="tit") : null;
+    fila = filaPorPelotao(vObj.f, F.porCia ? cia : null, e.data, tit && tit.n ? pelDe(tit.n) : null); }
+  else if (F.ciclo){ const ini = cia ? 0 : Math.floor((F.inicio||0)*fila.length) % Math.max(fila.length,1); fila = girar(fila, ini);
     const cont = contagem(vObj.f, e.data); fila = fila.map((n,i)=>[n,i]).sort((x,y)=>(cont.get(x[0])||0)-(cont.get(y[0])||0) || x[1]-y[1]).map(x=>x[0]); }
   else { const ult = ultimoNumero(vObj.f, e.data); let i = ult==null ? 0 : fila.findIndex(n=>n>ult); if (i<0) i = 0; fila = girar(fila,i); }
   return fila.slice(0,20);

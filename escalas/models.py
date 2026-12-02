@@ -61,6 +61,15 @@ class Funcao(models.Model):
         "ordem do rodízio", max_length=10, choices=ORDENS, default="numerica",
         help_text="Numérica: a escala segue a ordem dos números dos alunos, continuando de onde parou.",
     )
+    SENTIDOS = [
+        ("crescente", "Do menor número para o maior (do mais antigo para o mais moderno)"),
+        ("decrescente", "Do maior número para o menor (do mais moderno para o mais antigo)"),
+    ]
+    sentido = models.CharField(
+        "ordem dentro do pelotão", max_length=12, choices=SENTIDOS, default="crescente",
+        help_text="No rodízio “um pelotão por dia”: por onde começa dentro de cada pelotão. "
+        "Ex.: Aluno de Dia do 21º = 2101, 2102…; Auxiliar = do mais moderno, 2140, 2139…",
+    )
     repeticao = models.CharField(
         "repetição", max_length=10, choices=REPETICAO, default="ciclo",
         help_text="Ciclo: quem já cumpriu esta função só volta a ela depois que todos os alunos "

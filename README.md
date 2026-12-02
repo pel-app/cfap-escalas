@@ -103,7 +103,11 @@ com sobreaviso, Missões (pavilhão e cerimonial), Manutenção do CFAP, atribui
 **Como a geração funciona** (regras em `escalas/regras.py`):
 1. O **modelo** do dia define o que entra: *Dia útil*, *Sábado* ou *Domingo e feriado* (reduzido).
 2. **O sobreaviso de hoje é o titular de amanhã** (Aluno de Dia e Auxiliar ao Oficial de Dia). Se ele ficar impedido, entra o próximo do rodízio.
-3. **Rodízio em ordem numérica:** hoje 601, amanhã 602, depois 603… No Aluno de Dia a ordem é dentro de cada companhia (2ª CIA: 601, 602…; 4ª CIA: 1601, 1602…).
+3. **Aluno de Dia — um pelotão por dia em cada companhia** (5ª CIA: 21º → 22º → 23º → 24º → 25º → 21º…), dentro do
+   pelotão do menor número para o maior, continuando de onde parou (2101, 2201, 2301, 2401, 2501, 2102…).
+   **Auxiliar ao Oficial de Dia — um pelotão por dia, todos os pelotões das 5 companhias**, pegando o mais moderno
+   (maior número) de cada pelotão. Configurável por função em Cadastros › Funções ("ordem do rodízio" e "ordem
+   dentro do pelotão"). Balizadores e missões seguem a ordem numérica.
    Quem está impedido ou tirou serviço na véspera é pulado e entra no dia seguinte. Cada função geral (Auxiliar, Balizadores, Missões) começa a fila num ponto diferente do efetivo, para não disputar os mesmos alunos.
    Por função dá para trocar para "um pelotão por dia" (Cadastros › Funções).
 4. **Balizadores e duplas das missões** saem de um mesmo pelotão, em números seguidos.

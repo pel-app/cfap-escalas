@@ -22,8 +22,12 @@ não é programador.
   (moldura, brasão do Estado à esquerda e da PMPA à direita, cores medidas nos originais, uma página).
 - Modelos: **dia útil = Parque da Cidade (Dispositivo 3)**, **sábado** (balizadores 06H00/14H00),
   **domingo/feriado** (só Auxiliar e Aluno de Dia, com "CIA CFP").
-- **Rodízio em ordem numérica**: 601, 602, 603… (Aluno de Dia dentro de cada companhia: 2ª CIA = 6º–10º pel, etc.).
-  O número do aluno indica o pelotão (1018 = 10º pelotão).
+- **Aluno de Dia: um pelotão por dia em cada companhia** (5ª CIA: 21º, 22º, 23º, 24º, 25º e volta ao 21º);
+  dentro do pelotão, do **menor número para o maior** (2101, depois 2102…), continuando de onde parou.
+- **Auxiliar ao Oficial de Dia: um pelotão por dia, passando por todos os pelotões das 5 companhias**, pegando o
+  **mais moderno** (maior número) de cada pelotão; na volta seguinte, o número abaixo.
+- Nas duas: impedido é pulado e entra na próxima passagem pelo pelotão. Demais funções: ordem numérica seguida.
+  O número do aluno indica o pelotão (1018 = 10º pelotão). 2ª CIA = 6º–10º pel, 3ª = 11º–15º… 6ª = 26º–30º.
 - **O sobreaviso de hoje é o titular de amanhã.**
 - **Aluno de Dia e Auxiliar ao Oficial de Dia não repetem** até todos do grupo cumprirem; a escolha
   **manual** pode repetir (fica marcada "escolha manual").

@@ -131,7 +131,7 @@ class Command(BaseCommand):
             ("monitor", "", MONITOR, False, de_servico[0], None),
             ("reserva", "Reserva de material (demonstração)", RESERVA, False, None, None),
             ("aluno", "", ALUNO, False, None, adia_hoje),
-            ("aluno2", "", ALUNO, False, None, alunos[1]),
+            ("aluno2", "", ALUNO, False, None, next(a for a in alunos[1:] if a.pk != adia_hoje.pk)),
         ]:
             u = User.objects.create_user(login, password=SENHA_DEMO, first_name=nome or str(monitor or aluno), is_staff=staff)
             u.groups.set([Group.objects.get(name=perfil)])
