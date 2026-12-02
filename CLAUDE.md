@@ -4,6 +4,18 @@ Projeto para o CFAP (Centro de Formação e Aperfeiçoamento de Praças "Cel Mor
 Chefe do Corpo de Alunos. Fale sempre em **português do Brasil**, de forma simples: quem pede as mudanças
 não é programador.
 
+## Regra principal: FACILITAR
+
+O objetivo do sistema é **facilitar o trabalho de quem faz a escala**. Toda criação ou melhoria deve
+deixar o uso mais simples, nunca mais complicado:
+- menos passos e menos toques; o que dá para ser automático, é automático (com opção de mudar);
+- funcionar bem no **celular** (Android e iPhone) e no computador — conferir sempre na largura de celular;
+- textos curtos e claros, em português simples; nada de termos técnicos na tela;
+- as opções aparecem **onde a pessoa está mexendo** (ex.: menu junto da célula tocada), sem precisar procurar;
+- nada se perde: salvar sozinho, poder desfazer, pedir confirmação antes de apagar;
+- não depender do Claude para usar (o Claude só cria e muda o sistema).
+Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa.
+
 ## As duas partes
 
 1. **Página online em uso** — `pagina-online/escala.html`, publicada no claude.ai em

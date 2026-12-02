@@ -7,6 +7,10 @@
 
 É um arquivo só, em HTML e JavaScript, sem etapa de compilação.
 
+## Regra principal
+O sistema existe para **facilitar**: toda mudança deve deixar o uso mais simples (menos passos, funciona bem
+no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra principal" no CLAUDE.md.
+
 ## Onde mexer
 
 | O que mudar | Onde, dentro de `escala.html` |
