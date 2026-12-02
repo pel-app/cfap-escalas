@@ -164,7 +164,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-tab tr.ed-arrastando td{opacity:.45}
 .ed-indicador{position:absolute;left:26px;right:26px;height:4px;background:#2b6cb0;border-radius:2px;z-index:3;pointer-events:none;box-shadow:0 0 0 2px rgba(43,108,176,.25)}
 .ed-menu{position:absolute;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.2);padding:4px;display:flex;flex-direction:column;width:200px}
-.ed-menu.ed-menu-baixo{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:46vh;overflow:auto;border-radius:12px 12px 0 0;padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px}
+/* celular: o menu abre colado na célula tocada (abaixo dela; sem espaço, acima), sempre onde se está editando */
+.ed-menu.ed-menu-baixo{position:absolute;width:auto;border-radius:10px;padding:6px 8px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:2px;border:2px solid #2b6cb0;box-shadow:0 8px 26px rgba(0,0,0,.28)}
+.ed-menu.ed-menu-baixo button{padding:10px 10px;font-size:.95rem}
 .ed-menu.ed-menu-baixo .ed-menu-tit{grid-column:1/-1}
 .ed-menu button{all:unset;box-sizing:border-box;width:100%;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:.88rem;color:var(--fg)}
 .ed-menu button:hover,.ed-menu button:focus-visible{background:var(--surface2);outline:none}
@@ -1588,7 +1590,7 @@ function vDocumento(){
         <label class="ed-radio"><input type="radio" name="ed-alcance" value="dia"${doc.soDia?" checked":""}> só em ${fmt(d)}</label>
         <span id="ed-aviso" class="muted" role="status" aria-live="polite">${esc(ui.edAviso||"")}</span></div>
     </div>
-    <p class="hint ed-dica">Clique numa célula: aparece um <b>menu ao lado</b> (apagar, inserir, juntar, mover…). Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
+    <p class="hint ed-dica">Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…). Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
   }
   const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.12).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
   h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-alcas" id="ed-alcas"></div><div class="ed-moldura">
@@ -1966,7 +1968,17 @@ function edMenu(){
   let x = null;
   if (innerWidth - f.right >= mw + 12) x = f.right + 6;
   else if (f.left >= mw + 12) x = f.left - mw - 6;
-  if (x === null){ m.classList.add("ed-menu-baixo"); return; }
+  if (x === null){
+    m.classList.add("ed-menu-baixo");
+    const larg = Math.min(document.documentElement.clientWidth - 12, 560);
+    m.style.width = larg + "px";
+    m.style.left = (Math.max(6, f.left + (f.width - larg)/2) + scrollX) + "px";
+    const h = m.offsetHeight, docAlt = document.documentElement.scrollHeight;
+    const abaixo = r.bottom + scrollY + 6, acima = r.top + scrollY - h - 6;
+    m.style.top = (abaixo + h <= docAlt - 4 || acima < 0 ? abaixo : acima) + "px";
+    try { m.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(_){}
+    return;
+  }
   let y = Math.min(Math.max(8, r.top), innerHeight - mh - 8);
   m.style.left = (x + scrollX) + "px"; m.style.top = (y + scrollY) + "px";
 }
