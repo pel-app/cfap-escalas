@@ -148,6 +148,8 @@ def gerar_documento(request):
             messages.error(request, str(e))
             return voltar(data)
     bloqueios = [c for c in regras.conflitos(data) if c["nivel"] == "bloqueio"]
+    if request.POST.get("voltar") == "documento":
+        return redirect(f"{reverse('escala_editor')}?data={data.isoformat()}")
     if request.POST.get("baixar"):
         # “Gerar e baixar PDF”: sem conferência, já entrega o arquivo
         registrar(request.user, f"Escala de {data:%d/%m/%Y} gerada e baixada em PDF", "escala")
@@ -228,12 +230,6 @@ def publicar(request):
     if not EscalaDia.objects.filter(data=data).exists():
         return voltar(data)
     bloqueios = [c for c in regras.conflitos(data) if c["nivel"] == "bloqueio"]
-    if request.POST.get("baixar"):
-        # “Gerar e baixar PDF”: sem conferência, já entrega o arquivo
-        registrar(request.user, f"Escala de {data:%d/%m/%Y} gerada e baixada em PDF", "escala")
-        if bloqueios:
-            messages.warning(request, f"Atenção: {len(bloqueios)} aluno(s) indisponível(is) na escala de {data:%d/%m}.")
-        return redirect(f"{reverse('escala_pdf')}?data={data.isoformat()}&baixar=1")
     if bloqueios:
         messages.error(request, f"Resolva {len(bloqueios)} aluno(s) indisponível(is) antes de publicar.")
         return voltar(data)
@@ -444,7 +440,7 @@ def editar_documento(request):
         textos = _ler_blocos(request.POST.get("textos"))
         if textos != padrao["textos"]:
             novos["textos"] = textos
-        for chave in ("estilos", "textos_celula", "ocultas"):   # feitos no editor visual
+        for chave in ("estilos", "textos_celula", "ocultas", "textos_dia"):   # feitos no editor visual
             if (salvo or {}).get(chave):
                 novos[chave] = salvo[chave]
         blocos, guardadas, destaque_copiado = _ler_secoes_extras(request, salvo)
@@ -455,7 +451,10 @@ def editar_documento(request):
             novos["blocos"] = blocos
         novos.update(getattr(request, "copiados_extra", {}))
         mudou = regras.formato_sem_controle(salvo) != novos
+        textos_dia = novos.pop("textos_dia", None)
         escala.ajustes = dict(novos, **controle)
+        if textos_dia:
+            escala.ajustes["textos_dia"] = textos_dia
         escala.save(update_fields=["ajustes"])
         outras = regras.aplicar_daqui_para_frente(escala, request.user) if daqui_para_frente else []
 
@@ -603,11 +602,14 @@ def editor_visual(request):
 
     from .grade import SECAO_POSICAO, montar_grade
 
+    regras.garantir_escalas()
     data = data_da_tela(request)
     escala, secoes = montar_secoes(data)
     if not escala:
-        messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
-        return voltar(data)
+        ctx = contexto_data(data)
+        ctx.update({"escala": None, "aba": "documento", "modelos": ModeloEscala.objects.all(),
+                    "modelo_sugerido": regras.modelo_para(data)})
+        return render(request, "escalas/editor_visual.html", ctx)
     cfg = Configuracao.atual()
 
     if request.method == "POST":
@@ -624,12 +626,14 @@ def editor_visual(request):
     for l in grade:
         for c in l["celulas"]:
             c["colspan"] = c["c1"] - c["c0"] + 1
-            c["estilo"] = (f"background:#{c['fundo'] or 'FFFFFF'};color:#{c['cor']};font-size:{c['tam'] * 1.22:.1f}px;"
+            c["estilo"] = (f"background:#{c['fundo'] or 'FFFFFF'};color:#{c['cor']};font-size:{c['tam'] * 1.12:.1f}px;"
                            f"text-align:{'left' if c['esquerda'] else 'center'}")
-            c["dados"] = json.dumps({k: c.get(k) for k in ("chave", "tipo", "bloco", "parte", "r", "j", "servico_id", "rs")})
+            c["dados"] = json.dumps({k: c.get(k) for k in ("chave", "tipo", "bloco", "parte", "r", "j", "vagas", "rs")})
     aj = escala.ajustes or {}
     estado = {
         "estilos": aj.get("estilos") or {}, "textos_celula": aj.get("textos_celula") or {},
+        "textos_dia": aj.get("textos_dia") or {},
+        "oficial_dia": escala.oficial_dia, "adjunto": escala.adjunto, "observacao": escala.observacao,
         "ocultas": aj.get("ocultas") or [], "blocos": aj.get("blocos") or [],
         "destaque_turma": aj.get("destaque_turma") or "",
     }
@@ -646,7 +650,7 @@ def editor_visual(request):
         "herdado_de": _data_iso(aj.get("_herdado_de")),
         "definido_em": _data_iso(aj.get("_definido_em")),
         "tem_ajustes": bool(regras.formato_sem_controle(aj)),
-        "nome_pdf": nome_arquivo(data, "pdf"), "aba": "escala",
+        "nome_pdf": nome_arquivo(data, "pdf"), "aba": "documento",
     })
     return render(request, "escalas/editor_visual.html", ctx)
 
@@ -688,6 +692,16 @@ def _salvar_editor(request, escala, d):
         bloco["id"] = _texto(b.get("id"), 20) or f"b{len(blocos)}"
         blocos.append(bloco)
     destaque = _texto(d.get("destaque_turma"), 120).strip().upper()
+    # só deste dia: pelotões da manutenção escritos à mão, Oficial de Dia, Adjunto e observação
+    textos_dia = {_texto(k, 80): _texto(v) for k, v in (d.get("textos_dia") or {}).items()}
+    antes_dia = (escala.oficial_dia, escala.adjunto, escala.observacao)
+    for campo, limite in (("oficial_dia", 80), ("adjunto", 80), ("observacao", 200)):
+        if campo in d:
+            valor = _texto(d.get(campo), limite).strip()
+            setattr(escala, campo, valor if campo == "observacao" else valor.upper())
+    if antes_dia != (escala.oficial_dia, escala.adjunto, escala.observacao):
+        escala.save(update_fields=["oficial_dia", "adjunto", "observacao"])
+        registrar(request.user, f"Escala {data:%d/%m}: Oficial de Dia “{escala.oficial_dia}”, Adjunto “{escala.adjunto}”", "escala")
 
     for chave, valor in (("estilos", estilos), ("textos_celula", textos), ("ocultas", ocultas),
                          ("blocos", blocos), ("destaque_turma", destaque)):
@@ -700,6 +714,8 @@ def _salvar_editor(request, escala, d):
     controle = {"_definido_em": data.isoformat()} if daqui_para_frente else {"so_neste_dia": True}
     mudou = regras.formato_sem_controle(salvo) != novos
     escala.ajustes = dict(novos, **controle)
+    if textos_dia:
+        escala.ajustes["textos_dia"] = textos_dia
     escala.save(update_fields=["ajustes"])
     outras = regras.aplicar_daqui_para_frente(escala, request.user) if daqui_para_frente else []
     if mudou:
@@ -715,3 +731,39 @@ def _salvar_editor(request, escala, d):
     if outras:
         msg += " Aplicado também nas escalas já geradas de " + ", ".join(f"{x:%d/%m}" for x in outras) + "."
     return {"ok": True, "mensagem": msg}
+
+
+# ---- troca de aluno direto na célula do editor ----
+
+@login_required
+@exige_tela("escala")
+def vaga_candidatos(request, servico_id):
+    """Para o editor: próximos da fila (ou busca) com o motivo de cada um, em JSON."""
+    servico = get_object_or_404(Servico.objects.select_related("funcao", "companhia", "aluno"), pk=servico_id)
+    lista = regras.candidatos(servico, request.GET.get("busca", ""), limite=15)
+    return JsonResponse({
+        "vaga": regras.descrever(servico), "atual": str(servico.aluno) if servico.aluno else "",
+        "candidatos": [{"numero": c["aluno"].numero, "nome": str(c["aluno"]), "nivel": c["nivel"], "texto": c["texto"]}
+                       for c in lista],
+    })
+
+
+@login_required
+@require_POST
+@exige("escala_editar")
+def vaga_definir_json(request, servico_id):
+    """Para o editor: coloca o aluno escolhido na vaga (mesmas regras do “Trocar”)."""
+    import json
+
+    servico = get_object_or_404(Servico.objects.select_related("funcao", "companhia", "aluno"), pk=servico_id)
+    try:
+        numero = str(json.loads(request.body.decode("utf-8")).get("aluno", "")).strip()
+    except ValueError:
+        return JsonResponse({"ok": False, "mensagem": "Dados inválidos."}, status=400)
+    aluno = None
+    if numero:
+        aluno = regras.aluno_pelo_texto(numero)
+        if aluno is None:
+            return JsonResponse({"ok": False, "mensagem": f"Nenhum aluno com o número {numero}."})
+    ok, msg = regras.definir_vaga(servico, aluno, request.user)
+    return JsonResponse({"ok": ok, "mensagem": msg or "Aluno trocado."})

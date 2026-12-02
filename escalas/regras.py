@@ -373,10 +373,17 @@ def companhias_ativas():
 # Os alunos nunca são copiados: seguem sempre o rodízio.
 # ---------------------------------------------------------------------------
 CHAVES_CONTROLE = ("_definido_em", "_herdado_de", "so_neste_dia")
+# mudanças que valem só no próprio dia e nunca passam adiante (ex.: pelotões da manutenção escritos à mão,
+# que mudam todo dia pelo rodízio)
+CHAVES_DIA = ("textos_dia",)
 
 
 def formato_sem_controle(ajustes):
-    return {k: v for k, v in (ajustes or {}).items() if k not in CHAVES_CONTROLE}
+    return {k: v for k, v in (ajustes or {}).items() if k not in CHAVES_CONTROLE + CHAVES_DIA}
+
+
+def so_do_dia(ajustes):
+    return {k: v for k, v in (ajustes or {}).items() if k in CHAVES_DIA}
 
 
 def formato_herdado(data, modelo):
@@ -406,8 +413,8 @@ def aplicar_daqui_para_frente(escala, usuario=None):
             break
         if aj.get("so_neste_dia"):
             continue
-        if aj != novo:
-            e.ajustes = dict(novo)
+        if formato_sem_controle(aj) != formato_sem_controle(novo) or aj.get("_herdado_de") != novo.get("_herdado_de"):
+            e.ajustes = dict(novo, **so_do_dia(aj))
             e.save(update_fields=["ajustes"])
             alteradas.append(e.data)
     if alteradas:

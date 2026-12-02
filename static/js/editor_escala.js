@@ -1,27 +1,32 @@
-/* Editor visual da escala: editar o documento como uma planilha do Excel.
-   - clique seleciona a célula (Ctrl/Shift + clique seleciona várias); dois cliques edita o texto;
-   - cores de fundo e da letra: as mesmas usadas no Excel dos originais;
-   - seções acrescentadas (ex.: instrução de tiro): + linha, + coluna, juntar com a de cima, apagar...;
+/* Documento da escala editável, como uma planilha do Excel.
+   - clique seleciona (Ctrl/Shift + clique: várias); começar a digitar substitui o texto;
+     dois cliques, Enter ou F2 corrigem o texto; setas e Tab andam; Delete apaga; Ctrl+Z desfaz;
+   - cores de fundo e da letra: as do Excel dos originais;
+   - seções acrescentadas (ex.: instrução de tiro): + linha, + coluna, juntar, separar, apagar...;
    - linhas do documento podem ser tiradas e voltar;
-   - Salvar grava tudo (daqui para frente ou só neste dia). Mudanças de estrutura salvam na hora. */
+   - alunos: dois cliques abrem a troca (com o motivo de cada um, pelas regras do rodízio);
+   - Oficial de Dia, Adjunto, observação e pelotões da manutenção escritos aqui valem só neste dia;
+   - salva sozinho. “Vale daqui para frente” (padrão) ou “só neste dia”. */
 (function () {
   "use strict";
   const ED = window.ED || {};
   const ler = id => JSON.parse(document.getElementById(id).textContent);
-  const S = ler("ed-estado");                 // estilos, textos_celula, ocultas, blocos, destaque_turma
+  const S = ler("ed-estado");
   const SECAO_POS = ler("ed-secao-pos");
   const GUARDADAS = ler("ed-guardadas");
   const tab = document.getElementById("ed-tab");
   const aviso = document.getElementById("ed-aviso");
-  let selecao = [];          // <td> selecionados
-  let alterado = false;
+  let selecao = [];
+  let alterado = false, timer = null, salvando = null;
+  const historico = [];                       // para o Ctrl+Z (estados anteriores)
 
   const dadosDe = td => JSON.parse(td.dataset.c);
   const linhaDe = td => td.closest("tr");
   const bloco = id => S.blocos.find(b => String(b.id) === String(id));
   const novoId = () => Math.random().toString(36).slice(2, 10);
   const avisar = (t, erro) => { if (aviso) { aviso.textContent = t; aviso.style.color = erro ? "var(--crit)" : ""; } };
-  const marcar = () => { alterado = true; avisar("Há mudanças não salvas."); };
+  const editavel = d => ["fixo", "extra", "oficial", "dados", "observacao"].includes(d.tipo);
+  const guardarHistorico = () => { historico.push(JSON.stringify(S)); if (historico.length > 50) historico.shift(); };
 
   /* ---------- seções acrescentadas: texto <-> estrutura ---------- */
   const celulas = t => String(t || "").split("|").map(c => c.split("//").map(p => p.trim()).join("\n").trim());
@@ -40,94 +45,192 @@
     b.notas = e.notas.map(juntarCel).join("\n");
   }
 
-  /* ---------- seleção ---------- */
+  /* ---------- salvar ---------- */
+  async function salvar(extra) {
+    clearTimeout(timer);
+    const alcance = (document.querySelector("input[name=alcance]:checked") || {}).value || "frente";
+    avisar("Salvando…");
+    salvando = (async () => {
+      try {
+        const r = await fetch(ED.url, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": ED.csrf},
+          body: JSON.stringify(Object.assign({}, S, {alcance}, extra || {}))});
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.erro || ("erro " + r.status));
+        alterado = false; avisar("✓ " + (j.mensagem || "Salvo."));
+        return true;
+      } catch (e) { avisar("Não foi possível salvar: " + e.message + ". Tente de novo.", true); return false; }
+      finally { salvando = null; }
+    })();
+    return salvando;
+  }
+  function mudou() {                         // salva sozinho, um instante depois da última mudança
+    alterado = true; avisar("Salvando em instantes…");
+    clearTimeout(timer); timer = setTimeout(() => salvar(), 1200);
+  }
+  async function salvarERecarregar(msg, extra) {
+    if (await salvar(extra)) { try { sessionStorage.setItem("ed-msg", msg); } catch (_) {} location.reload(); }
+  }
+
+  /* ---------- seleção e navegação ---------- */
   function selecionar(td, somar) {
+    if (!td) return;
     if (!somar) { selecao.forEach(x => x.classList.remove("ed-on")); selecao = []; }
-    if (selecao.includes(td)) { td.classList.remove("ed-on"); selecao = selecao.filter(x => x !== td); }
-    else { td.classList.add("ed-on"); selecao.push(td); }
+    if (selecao.includes(td) && somar) { td.classList.remove("ed-on"); selecao = selecao.filter(x => x !== td); }
+    else if (!selecao.includes(td)) { td.classList.add("ed-on"); selecao.push(td); }
+    td.focus();
     atualizarBarra();
+  }
+  function vizinha(td, dx, dy) {               // célula ao lado, pela posição na tela (funciona com mescladas)
+    const r = td.getBoundingClientRect();
+    const x = dx ? (dx > 0 ? r.right + 4 : r.left - 4) : r.left + Math.min(r.width / 2, 12);
+    const y = dy ? (dy > 0 ? r.bottom + 4 : r.top - 4) : r.top + r.height / 2;
+    const alvo = document.elementFromPoint(x, y);
+    const v = alvo && alvo.closest && alvo.closest("#ed-tab td");
+    return v && v !== td ? v : null;
   }
   function atualizarBarra() {
     const rot = document.getElementById("ed-sel");
     const sec = document.getElementById("ed-secao");
-    if (!rot) return;
     const ativarSecao = on => { if (sec) { sec.classList.toggle("ed-inativo", !on); sec.querySelectorAll("button,select").forEach(x => x.disabled = !on); } };
+    if (!rot) return;
     if (!selecao.length) { rot.textContent = "clique numa célula"; ativarSecao(false); return; }
     const d = dadosDe(selecao[0]);
-    const tipo = {fixo: "texto do documento", aluno: "aluno (troca pelo rodízio/Trocar)", dados: "dados do dia", extra: "seção acrescentada"}[d.tipo] || "";
+    const tipo = {fixo: "texto (vale daqui para frente)", aluno: "aluno — dois cliques para trocar", oficial: "data / Oficial / Adjunto (só deste dia)",
+      dados: "pelotões da manutenção (só deste dia)", observacao: "observação (só deste dia)", extra: "seção acrescentada"}[d.tipo] || "";
     rot.textContent = (selecao.length > 1 ? selecao.length + " células · " : "") + tipo;
     const ext = d.tipo === "extra" && bloco(d.bloco);
-    ativarSecao(!!ext);   // a barra não muda de tamanho: a página não “pula” entre os cliques
+    ativarSecao(!!ext);
     if (ext) document.getElementById("ed-posicao").value = ext.posicao || "depois_balizamento";
   }
 
   /* ---------- editar texto ---------- */
-  function editarTexto(td) {
+  function aplicarTexto(td, texto) {
     const d = dadosDe(td);
-    if (d.tipo === "aluno") {
-      if (d.servico_id && confirm("Os alunos saem do rodízio. Abrir “Trocar” para escolher outro aluno nesta vaga?"))
-        location.href = ED.trocar.replace("/0/", "/" + d.servico_id + "/");
-      return;
+    if (d.tipo === "fixo") {
+      if (d.chave === "turma_hdr:0") S.destaque_turma = texto;   // destaque vermelho sobre amarelo
+      else S.textos_celula[d.chave] = texto;
+    } else if (d.tipo === "dados") {
+      S.textos_dia[d.chave] = texto;
+    } else if (d.tipo === "observacao") {
+      S.observacao = texto.replace(/^OBS\.?:\s*/i, "");
+    } else if (d.tipo === "oficial") {
+      texto.split("\n").forEach(l => {
+        const m = l.match(/^\s*(OFICIAL DE DIA|ADJUNTO AO OF\. DE DIA)\s*:\s*(.*)$/i);
+        if (!m) return;
+        const v = m[2].replace(/^_+$/, "").trim();
+        if (/^OFICIAL/i.test(m[1])) S.oficial_dia = v; else S.adjunto = v;
+      });
+    } else if (d.tipo === "extra") {
+      const b = bloco(d.bloco); if (!b) return;
+      const e = estrutura(b);
+      if (d.parte === "titulo") { b.titulo = texto; return; }
+      if (d.parte === "coluna") e.cols[d.j] = texto || "—";
+      else if (d.parte === "celula") e.linhas[d.r][d.j] = texto || "—";
+      else if (d.parte === "nota") e.notas[d.r] = texto;
+      gravar(b, e);
     }
-    if (d.tipo === "dados") { alert("Data, Oficial de Dia, Adjunto, Auxiliar e manutenção vêm da escala do dia. Mude na tela da escala."); return; }
-    let tecla = null;
+  }
+  function editarTexto(td, inicial) {
+    const d = dadosDe(td);
+    if (d.tipo === "aluno") return abrirTroca(d);
+    if (!editavel(d)) return;
+    const original = td.innerText;
+    let tecla = null, cancelado = false;
     td.contentEditable = "true"; td.classList.add("ed-editando");
+    if (inicial != null) td.textContent = inicial;             // começou a digitar: substitui, como no Excel
+    td.focus();
+    const r = document.createRange(); r.selectNodeContents(td);
+    if (inicial != null) r.collapse(false);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
     const fim = () => {
       td.contentEditable = "false"; td.classList.remove("ed-editando");
       td.removeEventListener("blur", fim); td.removeEventListener("keydown", tecla);
+      if (cancelado) { td.innerText = original; return; }
       const texto = td.innerText.replace(/\r/g, "").replace(/\n+$/, "").trim();
-      if (d.tipo === "fixo") {
-        if (d.chave === "turma_hdr:0") S.destaque_turma = texto;   // destaque vermelho sobre amarelo
-        else S.textos_celula[d.chave] = texto;
-      } else if (d.tipo === "extra") {
-        const b = bloco(d.bloco); if (!b) return;
-        const e = estrutura(b);
-        if (d.parte === "titulo") b.titulo = texto;
-        else if (d.parte === "coluna") e.cols[d.j] = texto || "—";
-        else if (d.parte === "celula") e.linhas[d.r][d.j] = texto || "—";
-        else if (d.parte === "nota") e.notas[d.r] = texto;
-        if (d.parte !== "titulo") gravar(b, e);
-      }
-      marcar();
+      if (texto === original.trim()) return;
+      guardarHistorico();
+      aplicarTexto(td, texto);
+      mudou();
     };
     tecla = ev => {
-      ev.stopPropagation();   // não deixa o Enter que termina a edição reabrir a célula
-      if ((ev.key === "Enter" && !ev.shiftKey) || ev.key === "Escape") { ev.preventDefault(); td.removeEventListener("keydown", tecla); td.blur(); }
+      ev.stopPropagation();
+      if (ev.key === "Escape") { cancelado = true; ev.preventDefault(); td.blur(); return; }
+      if ((ev.key === "Enter" && !ev.shiftKey) || ev.key === "Tab") {
+        ev.preventDefault(); td.blur();
+        const prox = ev.key === "Tab" ? vizinha(td, ev.shiftKey ? -1 : 1, 0) : vizinha(td, 0, 1);
+        if (prox) selecionar(prox);
+      }
     };
-    td.focus();
-    const r = document.createRange(); r.selectNodeContents(td);
-    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
     td.addEventListener("blur", fim);
     td.addEventListener("keydown", tecla);
   }
 
+  /* ---------- trocar aluno direto na célula ---------- */
+  const dlg = document.getElementById("ed-troca");
+  let vagaAtual = null, buscaTimer = null;
+  function abrirTroca(d) {
+    if (!dlg || !d.vagas || !d.vagas.length) { avisar("Vaga em aberto: use a tela da escala para preencher.", true); return; }
+    const caixa = document.getElementById("ed-troca-vagas");
+    caixa.innerHTML = "";
+    d.vagas.forEach((v, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn sm" + (i ? " ghost" : "");
+      b.textContent = v.rotulo || "Esta vaga";
+      b.onclick = () => { caixa.querySelectorAll("button").forEach(x => x.classList.add("ghost")); b.classList.remove("ghost"); carregar(v.id); };
+      caixa.appendChild(b);
+    });
+    caixa.hidden = d.vagas.length < 2;
+    document.getElementById("ed-troca-busca").value = "";
+    dlg.showModal();
+    carregar(d.vagas[0].id);
+  }
+  async function carregar(id, busca) {
+    vagaAtual = id;
+    const lista = document.getElementById("ed-troca-lista");
+    lista.innerHTML = "<li class='muted'>Carregando…</li>";
+    try {
+      const r = await fetch(ED.candidatos.replace("/0/", "/" + id + "/") + "?busca=" + encodeURIComponent(busca || ""));
+      const j = await r.json();
+      document.getElementById("ed-troca-tit").textContent = "Trocar: " + j.vaga;
+      document.getElementById("ed-troca-atual").textContent = "Hoje: " + (j.atual || "vaga em aberto");
+      lista.innerHTML = "";
+      j.candidatos.forEach(c => {
+        const li = document.createElement("li");
+        const cls = c.nivel === "bloqueio" ? "crit" : c.nivel === "aviso" ? "warn" : "ok";
+        li.innerHTML = `<span class="ed-nome"></span><span class="pill ${cls}"></span>`;
+        li.querySelector(".ed-nome").textContent = c.nome;
+        li.querySelector(".pill").textContent = c.texto;
+        if (c.nivel !== "bloqueio") {
+          const b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = "Escolher";
+          b.onclick = () => escolher(c.numero); li.appendChild(b);
+        }
+        lista.appendChild(li);
+      });
+      if (!j.candidatos.length) lista.innerHTML = "<li class='muted'>Nenhum aluno encontrado.</li>";
+    } catch (e) { lista.innerHTML = "<li class='muted'>Não foi possível carregar. Tente de novo.</li>"; }
+  }
+  async function escolher(numero) {
+    if (alterado) await salvar();
+    const r = await fetch(ED.definir.replace("/0/", "/" + vagaAtual + "/"), {method: "POST",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": ED.csrf}, body: JSON.stringify({aluno: numero})});
+    const j = await r.json().catch(() => ({ok: false, mensagem: "erro"}));
+    if (!j.ok) { alert(j.mensagem); return; }
+    try { sessionStorage.setItem("ed-msg", j.mensagem); } catch (_) {}
+    location.reload();
+  }
+  const campoBusca = document.getElementById("ed-troca-busca");
+  if (campoBusca) campoBusca.addEventListener("input", () => { clearTimeout(buscaTimer); buscaTimer = setTimeout(() => carregar(vagaAtual, campoBusca.value), 300); });
+
   /* ---------- cores ---------- */
   function pintar(campo, cor) {
     if (!selecao.length) { avisar("Selecione uma ou mais células primeiro.", true); return; }
+    guardarHistorico();
     selecao.forEach(td => {
       const d = dadosDe(td);
       const e = S.estilos[d.chave] = S.estilos[d.chave] || {};
       if (campo === "fundo") { e.fundo = cor === "FFFFFF" ? "" : cor; td.style.background = "#" + cor; }
       else { e.cor = cor; td.style.color = "#" + cor; }
     });
-    marcar();
-  }
-
-  /* ---------- salvar ---------- */
-  async function salvar(extra) {
-    const alcance = (document.querySelector("input[name=alcance]:checked") || {}).value || "frente";
-    avisar("Salvando…");
-    try {
-      const r = await fetch(ED.url, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": ED.csrf},
-        body: JSON.stringify(Object.assign({}, S, {alcance}, extra || {}))});
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.ok) throw new Error(j.erro || ("erro " + r.status));
-      alterado = false; avisar(j.mensagem || "Salvo.");
-      return true;
-    } catch (e) { avisar("Não foi possível salvar: " + e.message, true); return false; }
-  }
-  async function salvarERecarregar(msg, extra) {
-    if (await salvar(extra)) { try { sessionStorage.setItem("ed-msg", msg); } catch (_) {} location.reload(); }
+    mudou();
   }
 
   /* ---------- estrutura ---------- */
@@ -142,30 +245,48 @@
     if (depoisDe) S.blocos.splice(S.blocos.indexOf(depoisDe) + 1, 0, novo);
     else S.blocos.push(novo);
   }
+  function estruturaSel(fn, msg) {
+    const d = selecao[0] && dadosDe(selecao[0]);
+    if (!d || d.tipo !== "extra") return avisar("Selecione uma célula de uma seção acrescentada.", true);
+    const b = bloco(d.bloco); const e = estrutura(b);
+    guardarHistorico();
+    const erro = fn(e, d);
+    if (erro) { historico.pop(); return avisar(erro, true); }
+    gravar(b, e);
+    salvarERecarregar(msg);
+  }
   const acoes = {
     texto() { if (selecao[0]) editarTexto(selecao[0]); else avisar("Selecione uma célula.", true); },
+    desfazer() {
+      if (!historico.length) return avisar("Nada para desfazer.");
+      const antes = JSON.parse(historico.pop());
+      Object.keys(S).forEach(k => delete S[k]); Object.assign(S, antes);
+      salvarERecarregar("Desfeito.");
+    },
     "nova-secao"() {
+      guardarHistorico();
       inserirBloco({id: novoId(), titulo: "NOVA SEÇÃO", cor_titulo: "azul", cor_texto_titulo: "preto",
         colunas: "COLUNA 1 | COLUNA 2 | COLUNA 3 | HORÁRIO", cor_colunas: "cinza", linhas: "— | — | — | —", notas: ""}, selecao[0]);
-      salvarERecarregar("Seção nova inserida. Dê dois cliques nas células para escrever.");
+      salvarERecarregar("Seção nova inserida. Clique nas células e digite.");
     },
     ocultar() {
       const trs = [...new Set(selecao.map(linhaDe))];
       if (!trs.length) return avisar("Selecione uma célula da linha.", true);
-      const nao = trs.filter(tr => tr.dataset.ocultavel !== "1");
-      if (nao.length) return avisar("Essa linha não pode ser tirada (faz parte de um grupo da escala). Em seções acrescentadas use “− Linha”.", true);
+      if (trs.some(tr => tr.dataset.ocultavel !== "1"))
+        return avisar("Essa linha não pode ser tirada (é vaga do rodízio). Em seções acrescentadas use “− Linha”.", true);
+      guardarHistorico();
       trs.forEach(tr => { if (!S.ocultas.includes(tr.dataset.linha)) S.ocultas.push(tr.dataset.linha); });
       salvarERecarregar("Linha tirada do documento.");
     },
     mostrar() {
       const trs = [...new Set(selecao.map(linhaDe))].filter(tr => tr.classList.contains("ed-oculta"));
-      if (!trs.length) return avisar("Selecione uma linha apagada (aparece riscada) para voltar com ela.", true);
+      if (!trs.length) return avisar("Selecione uma linha riscada para voltar com ela.", true);
+      guardarHistorico();
       S.ocultas = S.ocultas.filter(k => !trs.some(tr => tr.dataset.linha === k));
       salvarERecarregar("Linha de volta no documento.");
     },
     "mais-linha"() { estruturaSel((e, d) => {
-      const r = d.parte === "celula" ? d.r + 1 : e.linhas.length;
-      e.linhas.splice(r, 0, Array(e.n).fill("—")); }, "Linha incluída."); },
+      e.linhas.splice(d.parte === "celula" ? d.r + 1 : e.linhas.length, 0, Array(e.n).fill("—")); }, "Linha incluída."); },
     "menos-linha"() { estruturaSel((e, d) => {
       if (d.parte === "celula") e.linhas.splice(d.r, 1);
       else if (d.parte === "nota") e.notas.splice(d.r, 1);
@@ -190,34 +311,39 @@
     },
     "apagar-secao"() {
       const d = selecao[0] && dadosDe(selecao[0]);
-      if (!d || d.tipo !== "extra") return;
-      if (!confirm("Apagar esta seção da escala?")) return;
+      if (!d || d.tipo !== "extra" || !confirm("Apagar esta seção da escala?")) return;
+      guardarHistorico();
       S.blocos = S.blocos.filter(b => String(b.id) !== String(d.bloco));
       salvarERecarregar("Seção apagada.");
     },
-    salvar() { salvar(); },
-    async "salvar-baixar"() { if (await salvar()) location.href = ED.pdf; },
   };
-  function estruturaSel(fn, msg) {
-    const d = selecao[0] && dadosDe(selecao[0]);
-    if (!d || d.tipo !== "extra") return avisar("Selecione uma célula de uma seção acrescentada.", true);
-    const b = bloco(d.bloco); const e = estrutura(b);
-    const erro = fn(e, d);
-    if (erro) return avisar(erro, true);
-    gravar(b, e);
-    salvarERecarregar(msg);
-  }
 
   /* ---------- eventos ---------- */
   tab.addEventListener("click", ev => {
     const td = ev.target.closest("td"); if (!td || td.isContentEditable) return;
     selecionar(td, ev.ctrlKey || ev.metaKey || ev.shiftKey);
   });
-  tab.addEventListener("dblclick", ev => { const td = ev.target.closest("td"); if (td && ED.pode) { selecionar(td); editarTexto(td); } });
-  tab.addEventListener("keydown", ev => {
-    const td = ev.target.closest("td"); if (!td || td.isContentEditable) return;
-    if (ev.key === "Enter" || ev.key === "F2") { ev.preventDefault(); selecionar(td); if (ED.pode) editarTexto(td); }
-    if (ev.key === " ") { ev.preventDefault(); selecionar(td, ev.ctrlKey || ev.shiftKey); }
+  tab.addEventListener("dblclick", ev => { const td = ev.target.closest("td"); if (td && ED.pode && !td.isContentEditable) { selecionar(td); editarTexto(td); } });
+  document.addEventListener("keydown", ev => {
+    const td = document.activeElement && document.activeElement.closest && document.activeElement.closest("#ed-tab td");
+    if (!ED.pode) return;
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z" && !(td && td.isContentEditable)
+        && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { ev.preventDefault(); acoes.desfazer(); return; }
+    if (!td || td.isContentEditable) return;
+    const mover = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1]}[ev.key];
+    if (mover) { ev.preventDefault(); selecionar(vizinha(td, mover[0], mover[1]) || td); return; }
+    if (ev.key === "Tab") { ev.preventDefault(); selecionar(vizinha(td, ev.shiftKey ? -1 : 1, 0) || td); return; }
+    if (ev.key === "Enter" || ev.key === "F2") { ev.preventDefault(); editarTexto(td); return; }
+    const d = dadosDe(td);
+    if ((ev.key === "Delete" || ev.key === "Backspace") && editavel(d) && d.tipo !== "oficial") {
+      ev.preventDefault(); guardarHistorico();
+      const vazio = d.tipo === "extra" && d.parte !== "titulo" && d.parte !== "nota" ? "—" : "";
+      aplicarTexto(td, vazio); td.textContent = vazio; mudou(); return;
+    }
+    if (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      if (d.tipo === "aluno") { ev.preventDefault(); abrirTroca(d); return; }
+      if (editavel(d) && d.tipo !== "oficial") { ev.preventDefault(); editarTexto(td, ev.key); }
+    }
   });
   document.querySelectorAll("[data-ed]").forEach(b => b.addEventListener("click", () => {
     const a = b.dataset.ed;
@@ -227,22 +353,35 @@
   const pos = document.getElementById("ed-posicao");
   if (pos) pos.addEventListener("change", () => {
     const d = selecao[0] && dadosDe(selecao[0]); const b = d && bloco(d.bloco);
-    if (b) { b.posicao = pos.value; salvarERecarregar("Seção movida."); }
+    if (b) { guardarHistorico(); b.posicao = pos.value; salvarERecarregar("Seção movida."); }
   });
+  document.querySelectorAll("input[name=alcance]").forEach(r => r.addEventListener("change", () => salvar()));
   const sg = document.getElementById("ed-guardada");
   if (sg) {
     GUARDADAS.forEach((g, i) => { const o = document.createElement("option"); o.value = i; o.textContent = g.nome; sg.appendChild(o); });
     if (!GUARDADAS.length) sg.hidden = true;
     sg.addEventListener("change", () => {
       const g = GUARDADAS[+sg.value]; if (!g) return;
+      guardarHistorico();
       const novo = Object.assign({}, g.dados, {id: novoId()});
       if (selecao[0]) delete novo.posicao;
       inserirBloco(novo, selecao[0]);
       salvarERecarregar("Seção “" + g.nome + "” inserida.");
     });
   }
+  // baixar o PDF sempre com o que acabou de ser mudado
+  const baixar = document.getElementById("ed-baixar");
+  if (baixar) baixar.addEventListener("click", async ev => {
+    if (alterado || salvando) { ev.preventDefault(); if (alterado) await salvar(); else await salvando; location.href = baixar.href; }
+  });
   window.addEventListener("beforeunload", ev => { if (alterado) { ev.preventDefault(); ev.returnValue = ""; } });
+
+  // a folha A4 cabe na largura da tela (celular)
+  const zoom = document.getElementById("ed-zoom"), folha = document.getElementById("ed-folha");
+  function ajustar() { if (!zoom || !folha) return; const k = Math.min(1, (zoom.clientWidth - 2) / 794); folha.style.zoom = k < 1 ? k : ""; }
+  window.addEventListener("resize", ajustar); ajustar();
+
   atualizarBarra();
   try { const m = sessionStorage.getItem("ed-msg"); if (m) { avisar(m); sessionStorage.removeItem("ed-msg"); } } catch (_) {}
-  if (!ED.pode) document.querySelectorAll("#ed-tab td").forEach(td => td.removeAttribute("tabindex"));
+  if (!ED.pode) tab.querySelectorAll("td").forEach(td => td.removeAttribute("tabindex"));
 })();

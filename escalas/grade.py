@@ -44,9 +44,9 @@ def montar_grade(data, escala, secoes, cfg):
             c.setdefault("chave", f"{chave}:{c['c0']}")
         linhas.append({"chave": chave, "secao": secao, "celulas": celulas, "pode_ocultar": pode_ocultar})
 
-    def aluno(servico, chave, tam=7.2):
+    def aluno(servico, chave, tam=7.2, rotulo=""):
         return C(nome_aluno(servico), 0, tam=tam, tipo="aluno", chave=chave,
-                 servico_id=servico.pk if servico else None)
+                 vagas=[{"id": servico.pk, "rotulo": rotulo}] if servico else [])
 
     def extras(posicao):
         for b in info["blocos"].get(posicao, []):
@@ -79,12 +79,16 @@ def montar_grade(data, escala, secoes, cfg):
         cabecalho_dia(data),
         f"OFICIAL DE DIA: {escala.oficial_dia or LINHA_EM_BRANCO}",
         f"ADJUNTO AO OF. DE DIA: {escala.adjunto or LINHA_EM_BRANCO}",
-    ]), 0, 4, tam=8.6, fundo=CINZA, tipo="dados")])
+    ]), 0, 4, tam=8.6, fundo=CINZA, tipo="oficial")])
     for aux in secoes.get("cabecalho") or []:
-        txt = f"{info['nome_funcao'](aux['funcao'])}: {nome_aluno(aux['titular'])}"
+        nome_f = info["nome_funcao"](aux["funcao"])
+        txt = f"{nome_f}: {nome_aluno(aux['titular'])}"
+        vagas = [{"id": aux["titular"].pk, "rotulo": nome_f}] if aux["titular"] else []
         if aux["funcao"].tem_sobreaviso:
             txt += f"  / SOBREAVISO: {nome_aluno(aux['sobreaviso'])}"
-        L("aux", "cabecalho", [C(txt, 0, 4, tam=8.6, tipo="dados")], pode_ocultar=True)
+            if aux["sobreaviso"]:
+                vagas.append({"id": aux["sobreaviso"].pk, "rotulo": f"{nome_f} (sobreaviso)"})
+        L("aux", "cabecalho", [C(txt, 0, 4, tam=8.6, tipo="aluno", vagas=vagas)], pode_ocultar=True)
     extras("depois_cabecalho")
 
     # turma: a linha “HORÁRIO” pode ter o destaque (vermelho sobre amarelo)
@@ -175,7 +179,7 @@ def montar_grade(data, escala, secoes, cfg):
                 L(f"txt_{b}_{i}", "textos", [C(item, 0, 4, tam=6.8, esquerda=True)], pode_ocultar=True)
     extras("depois_textos")
     if escala.observacao:
-        L("obs", "fim", [C(f"OBS.: {escala.observacao}", 0, 4, tam=6, esquerda=True, tipo="dados")])
+        L("obs", "fim", [C(f"OBS.: {escala.observacao}", 0, 4, tam=6, esquerda=True, tipo="observacao")])
     L("escalante", "fim", [C(f"ESCALANTE: {cfg.escalante or LINHA_EM_BRANCO}", 0, 4, tam=6.8, esquerda=True)])
 
     return aplicar_edicoes(linhas, aj)
@@ -185,6 +189,7 @@ def aplicar_edicoes(linhas, aj):
     """Aplica as cores e textos mudados à mão e tira as linhas ocultadas."""
     estilos = aj.get("estilos") or {}
     textos = aj.get("textos_celula") or {}
+    textos_dia = aj.get("textos_dia") or {}
     ocultas = set(aj.get("ocultas") or [])
     out = []
     for l in linhas:
@@ -197,6 +202,8 @@ def aplicar_edicoes(linhas, aj):
                 c["cor"] = e["cor"]
             if c["tipo"] == "fixo" and c["chave"] in textos:
                 c["texto"] = textos[c["chave"]]
+            if c["tipo"] == "dados" and c["chave"] in textos_dia:   # só deste dia (ex.: pelotões da manutenção)
+                c["texto"] = textos_dia[c["chave"]]
         out.append(l)
     return out
 

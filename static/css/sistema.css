@@ -242,3 +242,28 @@ details.panel>summary{cursor:pointer;list-style:none}details.panel>summary::-web
 .ed-tab tr.ed-oculta td{opacity:.35;text-decoration:line-through}
 .ed-ass{text-align:center;font:11px/1.3 Arial,Helvetica,sans-serif;padding:34px 0 8px}
 .ed-inativo{opacity:.45}
+
+/* folha A4 do documento editável (mesmas medidas do PDF: moldura a 7,5 mm da margem, começa a 19 mm do topo) */
+.ed-zoom{overflow:hidden;padding:8px 0 4px}
+.ed-folha{width:794px;min-height:1123px;margin:0 auto;background:#fff;color:#000;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:72px 28px 40px;box-sizing:border-box}
+.ed-moldura{border:1px solid #000}
+.ed-folha .ed-cab{font:10.7px/1.38 Arial,Helvetica,sans-serif;padding:2px 3px}
+.ed-folha .ed-cab img{height:53px}
+.ed-folha .ed-tab{min-width:0}
+.ed-folha .ed-tab td{padding:0 2px;line-height:1.15}
+.ed-folha .ed-ass{padding:44px 0 6px;font-size:10.2px}
+.ed-folha .ed-ass small{font-size:9px}
+.ed-topo .spacer{flex:1}
+.ed-alcance{margin-left:auto}
+.ed-radio{display:inline-flex;gap:4px;align-items:center;font-size:.85rem;cursor:pointer}
+.ed-selinfo{min-width:16em;display:inline-block}
+.ed-dica{margin:-4px 0 6px;text-align:center}
+.ed-dialogo{border:1px solid var(--line);border-radius:10px;padding:16px;width:min(640px,94vw);max-height:86vh;background:var(--surface);color:var(--fg)}
+.ed-dialogo::backdrop{background:rgba(0,0,0,.35)}
+.ed-troca-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px}
+.ed-troca-cab h2{font-size:1.1rem}
+#ed-troca-busca{width:100%;padding:8px;margin:4px 0}
+.ed-troca-lista{list-style:none;margin:0;padding:0;overflow:auto;max-height:52vh}
+.ed-troca-lista li{display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)}
+.ed-troca-lista .ed-nome{flex:1;font-weight:600}
+@media (max-width:800px){.ed-barra{position:static}.ed-alcance{margin-left:0}.ed-selinfo{min-width:0}}

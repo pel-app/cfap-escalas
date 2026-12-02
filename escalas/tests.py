@@ -562,3 +562,52 @@ class EditorVisualTest(TestCase):
         import json
         r = self.client.post(self.url, json.dumps({"ocultas": ["turma_2"]}), content_type="application/json")
         self.assertEqual(r.status_code, 403)
+
+
+class DocumentoEditavelTest(TestCase):
+    """Aba Documento: tudo editável na própria folha (Oficial de Dia, manutenção, alunos)."""
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=silencio())
+        criar_alunos(10)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+        regras.gerar_dia(SEGUNDA)
+        self.url = reverse("escala_editor") + f"?data={SEGUNDA.isoformat()}"
+
+    def salvar(self, dados):
+        import json
+        return self.client.post(self.url, json.dumps(dados), content_type="application/json").json()
+
+    def test_aba_no_menu_e_dia_sem_escala(self):
+        r = self.client.get(reverse("escala_editor"), {"data": (SEGUNDA + timedelta(days=30)).isoformat()})
+        self.assertContains(r, ">Documento</a>")
+        self.assertContains(r, "Gerar a escala deste dia")
+
+    def test_oficial_e_manutencao_valem_so_no_dia(self):
+        r = self.salvar({"alcance": "frente", "oficial_dia": "2° ten pm valnise", "adjunto": "SUB TEN PM CORDOVIL",
+                         "textos_dia": {"manut_0:3": "24° PELOTÃO"}, "textos_celula": {"escalante:0": "ESCALANTE: SD PM X"}})
+        self.assertTrue(r["ok"])
+        texto = texto_pdf(self.client, SEGUNDA)
+        for t in ("OFICIAL DE DIA: 2° TEN PM VALNISE", "ADJUNTO AO OF. DE DIA: SUB TEN PM CORDOVIL", "24° PELOTÃO", "ESCALANTE: SD PM X"):
+            self.assertIn(t, texto)
+        terca = SEGUNDA + timedelta(days=1)
+        regras.gerar_dia(terca)
+        aj = EscalaDia.objects.get(data=terca).ajustes
+        self.assertNotIn("textos_dia", aj)                                  # manutenção à mão não passa adiante
+        self.assertEqual(aj["textos_celula"]["escalante:0"], "ESCALANTE: SD PM X")   # formato passa
+        self.assertEqual(EscalaDia.objects.get(data=terca).oficial_dia, "")
+
+    def test_trocar_aluno_pela_celula(self):
+        import json
+        vaga = Servico.objects.get(data=SEGUNDA, funcao__nome="Aluno de Dia", companhia__nome="2ª CIA", tipo="titular")
+        lista = self.client.get(reverse("escala_vaga_candidatos", args=[vaga.pk])).json()
+        livre = next(c for c in lista["candidatos"] if c["nivel"] == "ok")
+        r = self.client.post(reverse("escala_vaga_json", args=[vaga.pk]), json.dumps({"aluno": livre["numero"]}),
+                             content_type="application/json").json()
+        self.assertTrue(r["ok"])
+        vaga.refresh_from_db()
+        self.assertEqual(vaga.aluno.numero, livre["numero"])
+        outra_cia = Aluno.objects.filter(pelotao__numero=12).first()
+        r = self.client.post(reverse("escala_vaga_json", args=[vaga.pk]), json.dumps({"aluno": outra_cia.numero}),
+                             content_type="application/json").json()
+        self.assertFalse(r["ok"])                                           # regras continuam valendo

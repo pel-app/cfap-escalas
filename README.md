@@ -170,7 +170,13 @@ Na escala gerada:
   vermelho = não pode, com o motivo (ex.: "DM até 29/11 (pode a partir de 30/11)", "já escalado hoje", "é da 3ª CIA").
 - **Editar documento:** muda à mão, **só naquele dia**, título, linhas da turma, horários, nomes das funções,
   manutenção (local/pelotão, incluir/apagar linhas) e atribuições/observações. **Voltar ao padrão** desfaz.
-- **Editar como no Excel** (botão "Editar documento"): a escala aparece como no papel.
+- **Aba "Documento"** (no menu, ao lado de "Escala"): a escala do dia aparece como a folha A4 do PDF, editável ali
+  mesmo, sem precisar do Excel. Clique e **comece a digitar**; dois cliques, Enter ou F2 corrigem; setas e Tab
+  andam entre as células; Delete apaga; Ctrl+Z desfaz; **salva sozinho**. Dois cliques num aluno abrem a troca
+  (com o motivo de cada um, pelas regras do rodízio). Data/Oficial de Dia/Adjunto, observação e pelotões da
+  manutenção escritos ali valem **só naquele dia**; o resto do formato vale daqui para frente (ou só no dia).
+  Se o dia ainda não tem escala, a aba oferece "Gerar a escala deste dia". No celular a folha se ajusta à tela.
+- **Editar como no Excel** (o mesmo editor, também pelo botão "Editar documento"): a escala aparece como no papel.
   Clique numa célula (Ctrl/Shift + clique para várias) e use a barra: **cor do fundo** e **cor da letra** (as cores
   do Excel dos originais), **Editar texto** (ou dois cliques; Enter termina), **+ Seção abaixo**, **Tirar linha** /
   **Voltar linha** (a linha tirada aparece riscada e não sai no PDF), **+ Seção guardada…**. Numa seção acrescentada:

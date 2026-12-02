@@ -28,7 +28,8 @@
     <a href="{% url 'minha_ficha' %}" {% if aba == 'minha' %}aria-current="page"{% endif %}>Minha ficha</a>
     {% endif %}
     {% if telas.painel %}<a href="{% url 'painel' %}" {% if aba == 'painel' %}aria-current="page"{% endif %}>Painel</a>{% endif %}
-    {% if telas.escala %}<a href="{% url 'escala' %}" {% if aba == 'escala' %}aria-current="page"{% endif %}>Escala</a>{% endif %}
+    {% if telas.escala %}<a href="{% url 'escala' %}" {% if aba == 'escala' %}aria-current="page"{% endif %}>Escala</a>
+    <a href="{% url 'escala_editor' %}" {% if aba == 'documento' %}aria-current="page"{% endif %}>Documento</a>{% endif %}
     {% if telas.monitores %}<a href="{% url 'monitores' %}" {% if aba == 'monitores' %}aria-current="page"{% endif %}>Monitores</a>{% endif %}
     {% if telas.alunos %}<a href="{% url 'alunos' %}" {% if aba == 'alunos' %}aria-current="page"{% endif %}>Alunos</a>{% endif %}
     {% if telas.material %}<a href="{% url 'material' %}" {% if aba == 'material' %}aria-current="page"{% endif %}>Material</a>{% endif %}

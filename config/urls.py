@@ -51,6 +51,8 @@ urlpatterns = [
     path("escala/trocar/<int:servico_id>/", escalas.trocar, name="escala_trocar"),
     path("escala/documento/editar/", escalas.editar_documento, name="escala_editar_documento"),
     path("escala/documento/editor/", escalas.editor_visual, name="escala_editor"),
+    path("escala/vaga/<int:servico_id>/candidatos/", escalas.vaga_candidatos, name="escala_vaga_candidatos"),
+    path("escala/vaga/<int:servico_id>/definir/", escalas.vaga_definir_json, name="escala_vaga_json"),
     path("escala/folga/", escalas.ajustar_folga, name="escala_folga"),
     path("escala/automatico/", escalas.ajustar_automatico, name="escala_automatico"),
 

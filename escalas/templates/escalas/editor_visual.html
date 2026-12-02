@@ -1,33 +1,48 @@
 {% extends "base.html" %}
 {% load static %}
-{% block titulo %}Editar escala · Escalas CFAP{% endblock %}
+{% block titulo %}Documento da escala · Escalas CFAP{% endblock %}
 {% block conteudo %}
-<div class="pagehead"><div><p class="hint" style="margin:0 0 4px"><a href="{% url 'escala' %}?data={{ data_iso }}">Escala de {{ data|date:"d/m/Y" }}</a> › Editar como no Excel</p>
-  <h1>Editar a escala</h1></div>
-  <div class="toolbar">
-    <a class="btn ghost" href="{% url 'escala_pdf' %}?data={{ data_iso }}" target="_blank" rel="noopener">Abrir PDF</a>
-    <a class="btn ghost" href="{% url 'escala_editar_documento' %}?data={{ data_iso }}">Editar em formulário</a>
-  </div>
-</div>
+<div class="pagehead"><h1>Documento da escala</h1>{% include "includes/datanav.html" with destino="escala_editor" %}</div>
 
-<p class="hint" style="margin-top:0">
-  {% if herdado_de %}<span class="pill info">Formato que vem da escala de {{ herdado_de|date:"d/m/Y" }} — vale até você mudar</span>
+{% if not escala %}
+<section class="panel">
+  <h2>Ainda não há escala para {{ data|date:"d/m/Y" }}</h2>
+  {% if pode.escala_gerar %}
+  <form class="toolbar" method="post" action="{% url 'escala_gerar_documento' %}">{% csrf_token %}
+    <input type="hidden" name="data" value="{{ data_iso }}"><input type="hidden" name="voltar" value="documento">
+    <label class="inl" for="g-modelo">Modelo</label>
+    <select id="g-modelo" name="modelo" class="dn-date">{% for m in modelos %}<option value="{{ m.pk }}"{% if m.pk == modelo_sugerido.pk %} selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select>
+    <button class="btn grande">Gerar a escala deste dia</button>
+  </form>
+  <p class="hint">Ela sai no mesmo formato da última escala do mesmo tipo de dia, com os alunos do rodízio.</p>
+  {% else %}<p class="muted" style="margin:0">A escala deste dia ainda não foi gerada.</p>{% endif %}
+</section>
+{% else %}
+
+<div class="toolbar ed-topo">
+  {% if herdado_de %}<span class="pill info">Formato que vem de {{ herdado_de|date:"d/m/Y" }} — vale até você mudar</span>
   {% elif definido_em and tem_ajustes %}<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>
   {% elif so_neste_dia %}<span class="pill warn">Mudanças só deste dia</span>
-  {% else %}<span class="pill ok">Padrão do modelo ({{ escala.modelo }})</span>{% endif %}
-  Os alunos seguem sempre o rodízio (para trocar um aluno use <b>Trocar</b> na tela da escala).
-</p>
+  {% else %}<span class="pill ok">Padrão ({{ escala.modelo }})</span>{% endif %}
+  <span class="pill {% if escala.situacao == 'publicada' %}ok{% else %}warn{% endif %}">{{ escala.get_situacao_display }}</span>
+  <span class="spacer"></span>
+  <a class="btn grande" href="{% url 'escala_pdf' %}?data={{ data_iso }}&baixar=1" id="ed-baixar">Baixar PDF</a>
+  <a class="btn ghost" href="{% url 'escala_pdf' %}?data={{ data_iso }}" target="_blank" rel="noopener">Ver PDF</a>
+  <a class="btn ghost" href="{% url 'escala_xlsx' %}?data={{ data_iso }}">Excel</a>
+  <a class="btn ghost" href="{% url 'escala' %}?data={{ data_iso }}">Tela da escala</a>
+</div>
 
 {% if pode.escala_editar %}
 <div class="ed-barra" id="ed-barra" role="toolbar" aria-label="Ferramentas de edição">
   <div class="ed-grupo"><span class="ed-rot">Célula</span>
-    <span id="ed-sel" class="muted">clique numa célula</span>
-    <button type="button" class="btn sm" data-ed="texto" title="Também: dois cliques na célula">Editar texto</button>
+    <span id="ed-sel" class="muted ed-selinfo">clique numa célula</span>
+    <button type="button" class="btn sm" data-ed="texto" title="Também: dois cliques, Enter ou F2, ou comece a digitar">Editar</button>
+    <button type="button" class="btn sm ghost" data-ed="desfazer" title="Ctrl+Z">↶ Desfazer</button>
   </div>
-  <div class="ed-grupo"><span class="ed-rot">Cor do fundo</span>
+  <div class="ed-grupo"><span class="ed-rot">Fundo</span>
     {% for v, nome, hexa in cores %}<button type="button" class="ed-cor" data-ed="fundo" data-cor="{{ hexa }}" title="{{ nome }}" aria-label="Fundo: {{ nome }}" style="background:#{{ hexa }}"></button>{% endfor %}
   </div>
-  <div class="ed-grupo"><span class="ed-rot">Cor da letra</span>
+  <div class="ed-grupo"><span class="ed-rot">Letra</span>
     {% for v, nome, hexa in cores_texto %}<button type="button" class="ed-cor ed-letra" data-ed="letra" data-cor="{{ hexa }}" title="{{ nome }}" aria-label="Letra: {{ nome }}" style="color:#{{ hexa }}">A</button>{% endfor %}
   </div>
   <div class="ed-grupo"><span class="ed-rot">Linhas</span>
@@ -45,54 +60,66 @@
     <button type="button" class="btn sm ghost" data-ed="separar">Separar</button>
     <button type="button" class="btn sm ghost" data-ed="mais-nota">+ Linha livre</button>
     <select id="ed-posicao" class="btn sm ghost" aria-label="Onde a seção fica">{% for v, n in posicoes %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select>
-    <button type="button" class="btn sm ghost" data-ed="guardar">Guardar para outros dias</button>
+    <button type="button" class="btn sm ghost" data-ed="guardar">Guardar p/ outros dias</button>
     <button type="button" class="btn sm ghost danger" data-ed="apagar-secao">Apagar seção</button>
   </div>
+  <div class="ed-grupo ed-alcance"><span class="ed-rot">Vale</span>
+    <label class="ed-radio"><input type="radio" name="alcance" value="frente"{% if not so_neste_dia %} checked{% endif %}> daqui para frente</label>
+    <label class="ed-radio"><input type="radio" name="alcance" value="dia"{% if so_neste_dia %} checked{% endif %}> só em {{ data|date:"d/m" }}</label>
+    <span id="ed-aviso" class="muted" role="status" aria-live="polite"></span>
+  </div>
 </div>
+<p class="hint ed-dica">Como no Excel: clique e <b>comece a digitar</b> (ou dois cliques / Enter / F2 para corrigir). Setas e Tab andam entre as células, Delete apaga, Ctrl+Z desfaz. <b>Salva sozinho.</b> Dois cliques num aluno abrem a troca (sempre pela regra do rodízio).</p>
 {% endif %}
 
-<div class="ed-papel">
-  <div class="ed-cab">
-    <img src="{% static 'brasoes/brasao_estado_para.png' %}" alt="Brasão do Estado do Pará">
-    <div>{% for l in cabecalho %}{% if forloop.last %}<b>{{ l }}</b>{% else %}{{ l }}<br>{% endif %}{% endfor %}</div>
-    <img src="{% static 'brasoes/brasao_pmpa.png' %}" alt="Brasão da PMPA">
+<div class="ed-zoom" id="ed-zoom">
+<div class="ed-folha" id="ed-folha">
+  <div class="ed-moldura">
+    <div class="ed-cab">
+      <img src="{% static 'brasoes/brasao_estado_para.png' %}" alt="Brasão do Estado do Pará">
+      <div>{% for l in cabecalho %}{% if forloop.last %}<b>{{ l }}</b>{% else %}{{ l }}<br>{% endif %}{% endfor %}</div>
+      <img src="{% static 'brasoes/brasao_pmpa.png' %}" alt="Brasão da PMPA">
+    </div>
+    <table class="ed-tab" id="ed-tab">
+      <colgroup>{% for w in larguras %}<col style="width:{{ w }}%">{% endfor %}</colgroup>
+      <tbody>
+      {% for l in grade %}
+        <tr data-linha="{{ l.chave }}" data-secao="{{ l.secao }}" data-ocultavel="{{ l.pode_ocultar|yesno:'1,0' }}"{% if l.oculta %} class="ed-oculta" title="Linha tirada: não sai no PDF. Selecione e clique em “Voltar linha”."{% endif %}>
+          {% for c in l.celulas %}<td colspan="{{ c.colspan }}" rowspan="{{ c.rs }}" style="{{ c.estilo }}" data-c='{{ c.dados }}' tabindex="-1">{{ c.texto|linebreaksbr }}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="ed-ass">{{ cfg.assinante_nome|default:"________________________________" }}<br><small>{{ cfg.assinante_cargo }}</small></div>
   </div>
-  <table class="ed-tab" id="ed-tab">
-    <colgroup>{% for w in larguras %}<col style="width:{{ w }}%">{% endfor %}</colgroup>
-    <tbody>
-    {% for l in grade %}
-      <tr data-linha="{{ l.chave }}" data-secao="{{ l.secao }}" data-ocultavel="{{ l.pode_ocultar|yesno:'1,0' }}"{% if l.oculta %} class="ed-oculta" title="Linha tirada: não sai no PDF. Selecione e clique em “Voltar linha”."{% endif %}>
-        {% for c in l.celulas %}<td colspan="{{ c.colspan }}" rowspan="{{ c.rs }}" style="{{ c.estilo }}" data-c='{{ c.dados }}' tabindex="0">{{ c.texto|linebreaksbr }}</td>{% endfor %}
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  <div class="ed-ass">{{ cfg.assinante_nome|default:"________________________________" }}<br><small>{{ cfg.assinante_cargo }}</small></div>
+</div>
 </div>
 
 {% if pode.escala_editar %}
-<section class="panel ed-salvar">
-  <h2>Até quando vale</h2>
-  <label class="ck" style="font-family:inherit"><input type="radio" name="alcance" value="frente"{% if not so_neste_dia %} checked{% endif %}>
-    <span><b>Daqui para frente</b>: os próximos dias ({{ escala.modelo }}) saem assim até eu mudar ou tirar. Os alunos seguem o rodízio.</span></label>
-  <label class="ck" style="font-family:inherit"><input type="radio" name="alcance" value="dia"{% if so_neste_dia %} checked{% endif %}>
-    <span><b>Só neste dia</b> ({{ data|date:"d/m" }}): amanhã volta o formato de antes.</span></label>
-  <div class="toolbar">
-    <button type="button" class="btn grande" data-ed="salvar-baixar">Salvar e baixar PDF</button>
-    <button type="button" class="btn" data-ed="salvar">Salvar</button>
-    <span id="ed-aviso" class="muted" role="status" aria-live="polite"></span>
-  </div>
-  <form method="post" action="{% url 'escala_editar_documento' %}" id="ed-padrao">{% csrf_token %}
+<div class="toolbar" style="justify-content:center;margin-top:14px">
+  <form method="post" action="{% url 'escala_editar_documento' %}">{% csrf_token %}
     <input type="hidden" name="data" value="{{ data_iso }}"><input type="hidden" name="acao" value="padrao"><input type="hidden" name="alcance" value="frente">
     <button class="btn ghost danger" data-confirmar="Tirar tudo o que foi acrescentado e mudado e voltar ao padrão do modelo, daqui para frente?">Voltar ao padrão (tirar tudo o que foi acrescentado)</button>
   </form>
-</section>
+  <a class="btn ghost" href="{% url 'escala_editar_documento' %}?data={{ data_iso }}">Editar em formulário</a>
+</div>
+
+<dialog class="ed-dialogo" id="ed-troca" aria-labelledby="ed-troca-tit">
+  <form method="dialog" class="ed-troca-cab"><h2 id="ed-troca-tit">Trocar aluno</h2><button class="btn ghost sm" aria-label="Fechar">✕</button></form>
+  <div id="ed-troca-vagas" class="toolbar"></div>
+  <p class="hint" id="ed-troca-atual"></p>
+  <input type="search" id="ed-troca-busca" placeholder="Número ou nome do aluno" aria-label="Buscar aluno" autocomplete="off">
+  <p class="hint">Verde: disponível · Amarelo: pode, com atenção (fica registrado) · Vermelho: não pode.</p>
+  <ul class="ed-troca-lista" id="ed-troca-lista"></ul>
+</dialog>
 {% endif %}
 
 <script type="application/json" id="ed-estado">{{ estado_json|safe }}</script>
 <script type="application/json" id="ed-secao-pos">{{ secao_posicao_json|safe }}</script>
 <script type="application/json" id="ed-guardadas">{{ guardadas_json|safe }}</script>
 <script>window.ED = {url: "{% url 'escala_editor' %}?data={{ data_iso }}", pdf: "{% url 'escala_pdf' %}?data={{ data_iso }}&baixar=1",
-  trocar: "{% url 'escala_trocar' 0 %}", csrf: "{{ csrf_token }}", pode: {{ pode.escala_editar|yesno:'true,false' }}};</script>
+  candidatos: "{% url 'escala_vaga_candidatos' 0 %}", definir: "{% url 'escala_vaga_json' 0 %}",
+  csrf: "{{ csrf_token }}", pode: {{ pode.escala_editar|yesno:'true,false' }}};</script>
 <script src="{% static 'js/editor_escala.js' %}"></script>
+{% endif %}
 {% endblock %}
