@@ -36,3 +36,12 @@ A página publicada fica no claude.ai. Peça ao Claude (numa sessão com este re
 - **Link público:** quem abre o link **sem login** no claude.ai não acessa os dados salvos. Para essas pessoas a página mostra a **versão pública**, que fica guardada dentro da própria página (bloco `dados-publicos`). Ela é atualizada quando alguém com permissão de edição clica em **“Marcar como publicada”** ou **“Atualizar link público”**.
 - **Atenção ao publicar uma versão nova do código:** a versão no ar pode ter um bloco `dados-publicos` mais recente que este arquivo. Antes de publicar, leia a versão no ar e mantenha o bloco dela, ou clique em “Atualizar link público” logo depois de publicar.
 - `CABECA` e `MARCACAO`, no início do script, precisam ficar iguais ao topo do arquivo e ao conteúdo da página: a página usa os dois para se regravar.
+
+
+## Aba "Documento" (editar como no Excel)
+
+A escala do dia aparece como a folha do PDF e é editada direto nela: clicar e digitar, cores do Excel,
+"+ Seção abaixo" (ex.: instrução de tiro), tirar/voltar linhas, trocar aluno com dois cliques, Ctrl+Z.
+O PDF sai da mesma grade (`montarGrade` → `corpoPDF`). O formato (`e.doc`) vale daqui para frente
+(`docHerdado` ao gerar, `aplicarAdiante` ao salvar) ou só no dia (`doc.soDia`). `doc.textosDia`
+(pelotões da manutenção escritos à mão), Oficial, Adjunto e observação valem só no dia.

@@ -115,6 +115,38 @@ main.wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:18px}
 .dia .d{font-family:var(--font-m);font-size:.8rem;text-transform:uppercase;color:var(--muted)}
 footer.wrap{padding-block:0 32px;color:var(--muted);font-size:.8rem}
 code{font-family:var(--font-m);font-size:.85em}
+/* ---- aba Documento: a escala editável como folha A4 (medidas do PDF) ---- */
+.ed-barra{position:sticky;top:46px;z-index:4;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+@media (max-width:800px){.ed-barra{position:static}}
+.ed-grupo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ed-rot{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-right:2px}
+.ed-cor{width:26px;height:26px;border:1px solid #888;border-radius:4px;cursor:pointer;padding:0}
+.ed-letra{background:#fff;font-weight:800;font-size:15px;line-height:1}
+.ed-inativo{opacity:.45}
+.ed-alcance{margin-left:auto}
+.ed-radio{display:inline-flex;gap:4px;align-items:center;font-size:.85rem;cursor:pointer}
+.ed-selinfo{min-width:15em;display:inline-block}
+.ed-dica{text-align:center;max-width:none}
+.ed-zoom{overflow:hidden;padding:4px 0}
+.ed-folha{width:794px;min-height:1123px;margin:0 auto;background:#fff;color:#000;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:72px 28px 40px;box-sizing:border-box}
+.ed-moldura{border:1px solid #000}
+.ed-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 3px;font:10.7px/1.38 Arial,Helvetica,sans-serif;text-align:center}
+.ed-cab img{height:53px;width:auto}
+.ed-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-family:Arial,Helvetica,sans-serif;font-weight:700}
+.ed-tab td{border:1px solid #000;padding:0 2px;line-height:1.15;vertical-align:middle;cursor:pointer;white-space:normal;word-wrap:break-word}
+.ed-tab td.ed-on{outline:2px solid #2b6cb0;outline-offset:-2px;box-shadow:inset 0 0 0 9999px rgba(43,108,176,.12)}
+.ed-tab td.ed-editando{outline:2px solid #c05621;cursor:text;box-shadow:none}
+.ed-tab td:focus{outline:2px solid #2b6cb0;outline-offset:-2px}
+.ed-tab tr.ed-oculta td{opacity:.35;text-decoration:line-through}
+.ed-ass{text-align:center;font:10.2px/1.3 Arial,Helvetica,sans-serif;padding:44px 0 6px}
+.ed-ass small{font-size:9px}
+.ed-dialogo{border:1px solid var(--line);border-radius:10px;padding:16px;width:min(640px,94vw);max-height:86vh;background:var(--surface);color:var(--fg)}
+.ed-dialogo::backdrop{background:rgba(0,0,0,.35)}
+.ed-troca-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px}
+#ed-troca-busca{width:100%;padding:8px;margin:4px 0;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.ed-troca-lista{list-style:none;margin:0;padding:0;overflow:auto;max-height:52vh}
+.ed-troca-lista li{display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)}
+.ed-troca-lista .ed-nome{flex:1;font-weight:600}
 </style>
 <div id="raiz"></div>
 <script type="application/json" id="dados-publicos">null</script>
@@ -128,7 +160,7 @@ code{font-family:var(--font-m);font-size:.85em}
    CABECA e MARCACAO precisam ser iguais ao topo do arquivo: a página usa os dois para
    se regravar quando alguém clica em "Atualizar link público". */
 const CABECA = "<title>Escalas CFAP<\/title>\n<meta name=\"claude:viewport-fit-sides\" content=\"cover\">\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap\">\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js\"><\/script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js\"><\/script>\n";
-const MARCACAO = "<header class=\"top\">\n  <div class=\"wrap\">\n    <svg class=\"crest\" viewBox=\"0 0 40 46\" aria-hidden=\"true\"><path d=\"M20 2 37 8v14c0 11-7.5 18.5-17 22C10.5 40.5 3 33 3 22V8z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M20 11l2.6 5.4 5.9.8-4.3 4.1 1 5.8L20 24.3l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z\" fill=\"currentColor\"/><path d=\"M11 32h18\" stroke=\"currentColor\" stroke-width=\"2.4\"/><\/svg>\n    <div class=\"brand\"><b>CFAP<\/b><span>Escala de Expediente e Serviço Interno<\/span><\/div>\n    <div class=\"spacer\"><\/div>\n    <div class=\"estado\" id=\"estado\">Conectando…<\/div>\n  <\/div>\n<\/header>\n<nav class=\"tabs\" aria-label=\"Seções\">\n  <div class=\"wrap\">\n    <a href=\"#escala\" data-view=\"escala\">Escala<\/a>\n    <a href=\"#alunos\" data-view=\"alunos\">Alunos<\/a>\n    <a href=\"#alteracoes\" data-view=\"alteracoes\">Alterações (DM, fora do CFAP…)<\/a>\n    <a href=\"#ajustes\" data-view=\"ajustes\">Ajustes<\/a>\n  <\/div>\n<\/nav>\n<main class=\"wrap\" id=\"main\">\n  <section class=\"panel\"><h2>Carregando os dados do CFAP…<\/h2><p class=\"hint\">A lista de alunos e as escalas aparecem aqui em instantes. Depois, use <b>Alunos<\/b> para subir a lista e <b>Escala<\/b> para gerar o documento em PDF.<\/p><\/section>\n<\/main>\n<footer class=\"wrap\">Os dados ficam salvos nesta página e são os mesmos para todos que a abrem. O sistema completo (monitores, cautela de material, perfis de acesso) está no programa em Python.<\/footer>";
+const MARCACAO = "<header class=\"top\">\n  <div class=\"wrap\">\n    <svg class=\"crest\" viewBox=\"0 0 40 46\" aria-hidden=\"true\"><path d=\"M20 2 37 8v14c0 11-7.5 18.5-17 22C10.5 40.5 3 33 3 22V8z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M20 11l2.6 5.4 5.9.8-4.3 4.1 1 5.8L20 24.3l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z\" fill=\"currentColor\"/><path d=\"M11 32h18\" stroke=\"currentColor\" stroke-width=\"2.4\"/><\/svg>\n    <div class=\"brand\"><b>CFAP<\/b><span>Escala de Expediente e Serviço Interno<\/span><\/div>\n    <div class=\"spacer\"><\/div>\n    <div class=\"estado\" id=\"estado\">Conectando…<\/div>\n  <\/div>\n<\/header>\n<nav class=\"tabs\" aria-label=\"Seções\">\n  <div class=\"wrap\">\n    <a href=\"#escala\" data-view=\"escala\">Escala<\/a>\n    <a href=\"#documento\" data-view=\"documento\">Documento<\/a>\n    <a href=\"#alunos\" data-view=\"alunos\">Alunos<\/a>\n    <a href=\"#alteracoes\" data-view=\"alteracoes\">Alterações (DM, fora do CFAP…)<\/a>\n    <a href=\"#ajustes\" data-view=\"ajustes\">Ajustes<\/a>\n  <\/div>\n<\/nav>\n<main class=\"wrap\" id=\"main\">\n  <section class=\"panel\"><h2>Carregando os dados do CFAP…<\/h2><p class=\"hint\">A lista de alunos e as escalas aparecem aqui em instantes. Depois, use <b>Alunos<\/b> para subir a lista e <b>Escala<\/b> para gerar o documento em PDF.<\/p><\/section>\n<\/main>\n<footer class=\"wrap\">Os dados ficam salvos nesta página e são os mesmos para todos que a abrem. O sistema completo (monitores, cautela de material, perfis de acesso) está no programa em Python.<\/footer>";
 document.getElementById("raiz").innerHTML = MARCACAO;
 let PUBLICO = null;
 try { const el = document.getElementById("dados-publicos"); PUBLICO = el && el.textContent.trim() ? JSON.parse(el.textContent) : null; } catch(_){ PUBLICO = null; }
@@ -330,7 +362,8 @@ function gerarEscala(data, modelo){
   }
   const anterior = S.escalas[data] || {};
   return {data, modelo, vagas, manut: M.manut ? gerarManutencao(data) : [],
-          oficial: anterior.oficial||"", adjunto: anterior.adjunto||"", situacao:"rascunho", geradaEm:new Date().toISOString()};
+          oficial: anterior.oficial||"", adjunto: anterior.adjunto||"", situacao:"rascunho",
+          doc: anterior.modelo===modelo && anterior.doc ? copia(anterior.doc) : docHerdado(data, modelo), geradaEm:new Date().toISOString()};
 }
 // Por que o aluno não pode (ou só pode com aviso) entrar nesta vaga
 function textoImp(imp){ return `${imp.tipo}${imp.det ? " — "+imp.det : ""} até ${fmt(imp.fim)} (pode a partir de ${fmt(addDias(imp.fim,1))})`; }
@@ -434,55 +467,8 @@ function montarPDF(e, escala){
   if (S.bras.dir) brasao(S.bras.dir, "dir");
   y = Y0 + altCab;
 
-  // ---- corpo
-  const body = [];
-  body.push([C(I.titulo,{cs:5, fill:VERM, size:10.5})]);
-  const aux1 = get("aux",null,1,"tit"), aux2 = get("aux",null,1,"sob");
-  body.push([C(`DATA: ${fmtLongo(e.data)} (${DIAS[parse(e.data).getDay()]})
-OFICIAL DE DIA: ${e.oficial||"________________"}
-ADJUNTO AO OF. DE DIA: ${e.adjunto||"________________"}`,{cs:5, fill:CINZA, size:8.6})]);
-  if (M.funcoes.includes("aux")) body.push([C(`${I.nomes.aux}: ${al(aux1)}${aux2?"  / SOBREAVISO: "+al(aux2):""}`,{cs:5, size:8.6})]);
-  body.push([C("",{cs:4, fill:CINZA_ESC}), C("HORÁRIO",{fill:CINZA_ESC, size:6.4})]);
-  I.turma.forEach(([t,p,h])=>body.push([C(t,{cs:2, size:7}), C(p,{cs:2, size:6.6}), C(h,{size:6})]));
-  if (M.funcoes.includes("baliz")){
-    body.push([C("FUNÇÃO",{cs:2, fill:CINZA_ESC}), C("ALUNOS",{cs:2, fill:CINZA_ESC}), C("HORÁRIO",{fill:CINZA_ESC})]);
-    const b = vs.filter(x=>x.f==="baliz").sort((a,b)=>a.v-b.v);
-    for (let i=0;i<b.length;i+=2){
-      const row = [C(I.nomes.baliz,{cs:2}), C(al(b[i])), C(al(b[i+1]))];
-      if (i===0) row.push(C(I.baliz,{rs:Math.ceil(b.length/2), size:6}));
-      body.push(row);
-    }
-  }
-  body.push(["COMPANHIAS","PELOTÕES","ALUNO DE DIA","SOBREAVISO","HORÁRIO"].map(t=>C(t,{fill:VERM, size:7})));
-  S.cias.forEach((c,i)=>{
-    const row = [C(`${I.nomes.adia} DA ${c.nome}${M.sufixoCia||""}`,{fill:CINZA, size:8.6}), C(faixa(c),{fill:CINZA, size:8.6}),
-                 C(al(get("adia",c.nome,1,"tit"))), C(al(get("adia",c.nome,1,"sob")))];
-    if (i===0) row.push(C(I.adia,{rs:S.cias.length, size:6.4}));
-    body.push(row);
-  });
-  const missoes = ["hast","dobra","mestre"].filter(f=>M.funcoes.includes(f));
-  if (missoes.length){
-    body.push([C("MISSÃO",{cs:2, fill:AZUL, size:8.4}), C("ALUNO ESCALADO"), C("ALUNO ESCALADO"), C("HORÁRIO")]);
-    missoes.forEach((f,i)=>{
-      const row = [C(I.nomes[f],{cs:2, fill:AZUL, size:6.8}), C(al(get(f,null,1,"tit"))), C(al(get(f,null,2,"tit")))];
-      if (i===0) row.push(C(I.missao,{rs:missoes.length, size:6.4}));
-      body.push(row);
-    });
-  }
-  if (e.manut && e.manut.length){
-    body.push([C("MANUTENÇÃO DO CFAP",{cs:5, fill:VERM, size:10})]);
-    body.push([C("LOCAL",{cs:3, fill:CINZA, size:8.4}), C("PELOTÕES",{cs:2, fill:CINZA, size:8.4})]);
-    const por = {}; e.manut.forEach(m=>{ (por[m.local]=por[m.local]||[]).push(m.p); });
-    Object.keys(por).forEach(l=>body.push([C(l,{cs:3, size:8.2}), C(por[l].map(p=>p ? p+"° PELOTÃO" : "—").join("/ "),{cs:2, size:8.2})]));
-  }
-  I.textos.forEach(bloco=>{
-    const ls = String(bloco||"").split("\n").map(x=>x.trim()).filter(Boolean);
-    if (!ls.length) return;
-    if (/^OBS/i.test(ls[0])) body.push([C(ls.join(" "),{cs:5, fill:AMAR, size:6.4})]);
-    else { body.push([C(ls[0],{cs:5, fill:CINZA, size:6.8})]); ls.slice(1).forEach(l=>body.push([C(l,{cs:5, left:true, size:6.8})])); }
-  });
-  if (e.obs) body.push([C("OBS.: "+e.obs,{cs:5, left:true, size:6})]);
-  body.push([C("ESCALANTE: "+(cfg.escalante||"________________"),{cs:5, left:true, size:6.8})]);
+  // ---- corpo: a mesma grade da aba Documento (com as mudanças feitas à mão)
+  const body = corpoPDF(e, k);
 
   doc.autoTable({
     startY:y, margin:{left:X0, right:210-X0-LARG}, theme:"grid", body, tableWidth:LARG,
@@ -706,12 +692,12 @@ const main = $("#main");
 function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
 function setView(){
   const h = location.hash.replace("#","");
-  ui.view = ["escala","alunos","alteracoes","ajustes"].includes(h) ? h : "escala";
+  ui.view = ["escala","documento","alunos","alteracoes","ajustes"].includes(h) ? h : "escala";
   document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===ui.view ? "page":"false"));
   render();
 }
 function render(){
-  const v = {escala:vEscala, alunos:vAlunos, alteracoes:vImp, ajustes:vAjustes}[ui.view];
+  const v = {escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, ajustes:vAjustes}[ui.view];
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
@@ -779,33 +765,9 @@ function vEscala(){
     t += `</tbody></table></div>`;
   }
   t += `</section>`;
-  // ---- tudo do documento pode ser mudado à mão (opcional)
-  const pels = [...new Set(S.ativos.map(a=>pelDe(a.n)))].sort((a,b)=>a-b);
-  t += `<details class="panel"${ui.editDoc?" open":""} id="edit-doc"><summary><h2 style="display:inline">Mudar textos, horários e locais do documento</h2> <span class="muted">(opcional)</span></summary>
-    <p class="hint">Tudo o que você mudar aqui vale só para esta escala e sai no PDF. Se não mudar nada, o documento sai no padrão.</p>
-    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-      <div class="field" style="grid-column:1/-1"><label for="d-tit">Título</label><input id="d-tit" value="${esc(I.titulo)}" data-doc="titulo"${dis}></div>
-    </div>
-    <h3>Linhas da turma (turma · pelotões ou dispositivo · horário)</h3>
-    ${I.turma.map((r,i)=>`<div class="form" style="grid-template-columns:1fr 2fr 1.4fr auto">${r.map((x,j)=>`<div class="field"><input value="${esc(x)}" data-doc="turma" data-r="${i}" data-c="${j}" aria-label="Linha ${i+1}, coluna ${j+1}"${dis}></div>`).join("")}${podeEscrever?`<button class="btn ghost sm danger" data-act="doc-rm-turma" data-i="${i}">Tirar</button>`:""}</div>`).join("")}
-    ${podeEscrever?'<div><button class="btn ghost sm" data-act="doc-add-turma">+ Linha da turma</button></div>':""}
-    <h3>Horários e locais</h3>
-    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-      ${M.funcoes.includes("baliz")?`<div class="field"><label for="d-bal">Balizadores (horário e local)</label><textarea id="d-bal" rows="2" data-doc="baliz"${dis}>${esc(I.baliz)}</textarea></div>`:""}
-      <div class="field"><label for="d-adia">Aluno de Dia</label><textarea id="d-adia" rows="2" data-doc="adia"${dis}>${esc(I.adia)}</textarea></div>
-      ${M.funcoes.some(f=>["hast","dobra","mestre"].includes(f))?`<div class="field"><label for="d-mis">Missões</label><textarea id="d-mis" rows="2" data-doc="missao"${dis}>${esc(I.missao)}</textarea></div>`:""}
-    </div>
-    <h3>Nomes das funções</h3>
-    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${M.funcoes.map(f=>`<div class="field"><label for="d-n-${f}">${esc(FUNCOES[f].nome)}</label><input id="d-n-${f}" value="${esc(I.nomes[f])}" data-doc="nome" data-f="${f}"${dis}></div>`).join("")}</div>
-    <h3>Manutenção do CFAP (local e pelotão)</h3>
-    ${(e.manut||[]).map((m,i)=>`<div class="form" style="grid-template-columns:2fr 1fr auto"><div class="field"><input value="${esc(m.local)}" data-doc="manut-local" data-i="${i}" aria-label="Local"${dis}></div>
-      <div class="field"><select data-chg="manut" data-i="${i}" aria-label="Pelotão para ${esc(m.local)}"${dis}><option value="">—</option>${pels.map(p=>`<option value="${p}"${p===m.p?" selected":""}>${p}° PELOTÃO</option>`).join("")}</select></div>
-      ${podeEscrever?`<button class="btn ghost sm danger" data-act="manut-rm" data-i="${i}">Tirar</button>`:""}</div>`).join("") || '<p class="hint">Sem manutenção neste modelo.</p>'}
-    ${podeEscrever?'<div><button class="btn ghost sm" data-act="manut-add">+ Local de manutenção</button></div>':""}
-    <h3>Atribuições e observações (um bloco por quadro; a primeira linha é o título; bloco que começa com “OBS” sai em amarelo)</h3>
-    ${I.textos.map((b,i)=>`<div class="form" style="grid-template-columns:1fr auto"><div class="field"><textarea rows="${Math.min(8, String(b).split("\n").length+1)}" data-doc="texto" data-i="${i}" aria-label="Bloco ${i+1}"${dis}>${esc(b)}</textarea></div>${podeEscrever?`<button class="btn ghost sm danger" data-act="doc-rm-texto" data-i="${i}">Tirar</button>`:""}</div>`).join("")}
-    ${podeEscrever?`<div class="toolbar"><button class="btn ghost sm" data-act="doc-add-texto">+ Bloco de texto</button><button class="btn ghost sm danger" data-act="doc-padrao" data-confirm>Voltar tudo ao padrão</button></div>`:""}
-  </details>`;
+  t += `<section class="panel"><div class="ph"><h2>Mudar o documento</h2></div>
+    <p class="hint">Para mudar qualquer coisa do documento (textos, cores, seções novas como a instrução de tiro, linhas), abra a aba <b>Documento</b>: a escala aparece como no PDF e você edita direto nela, como no Excel. O formato vale daqui para frente até você mudar.</p>
+    <div><a class="btn" href="#documento">Abrir o documento para editar</a></div></section>`;
   return h + t;
 }
 function rotuloVaga(v){ const F = FUNCOES[v.f]; return `${F.nome}${v.cia?" DA "+v.cia:""}${v.t==="sob"?" (sobreaviso)":""}`; }
@@ -1171,10 +1133,10 @@ document.addEventListener("toggle", ev=>{ if (ev.target.id==="edit-doc") ui.edit
 
 /* datalist com os alunos (uma vez por renderização das telas que usam) */
 const _render = render;
-render = function(){ _render(); if (document.getElementById("pdf-previa") && ui.pdf && ui.pdf.previa) mostrarPreviaPDF(); const dl = document.getElementById("lista-al") || (()=>{ const x = document.createElement("datalist"); x.id = "lista-al"; main.appendChild(x); return x; })();
+render = function(){ _render(); edDepoisRender(); if (document.getElementById("pdf-previa") && ui.pdf && ui.pdf.previa) mostrarPreviaPDF(); const dl = document.getElementById("lista-al") || (()=>{ const x = document.createElement("datalist"); x.id = "lista-al"; main.appendChild(x); return x; })();
   if (dl.childElementCount !== S.ativos.length){ dl.innerHTML = ""; const frag = document.createDocumentFragment(); S.ativos.forEach(a=>{ const o = document.createElement("option"); o.value = a.n; o.label = a.g; frag.appendChild(o); }); dl.appendChild(frag); } };
 
-function editando(){ const a = document.activeElement; return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "file" && a.type !== "checkbox"; }
+function editando(){ const a = document.activeElement; if (document.querySelector("#ed-troca[open]") || (a && a.isContentEditable)) return true; return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "file" && a.type !== "checkbox"; }
 function renderSeguro(){ if (ui.previa || ui.altPrevia) return; if (editando()) { ui.pendente = true; return; } render(); }
 document.addEventListener("focusout", ()=>{ setTimeout(()=>{ if (ui.pendente && !editando()){ ui.pendente = false; render(); } }, 250); });
 
@@ -1199,6 +1161,507 @@ function entrarModoPublico(){
   }
   render();
 }
+
+/* ===================== Documento: a escala editável, como no Excel =====================
+   A folha da escala aparece como o PDF. Clique numa célula e digite; cores, seções novas
+   (ex.: instrução de tiro), linhas tiradas... O PDF sai desta mesma folha.
+   O formato vale daqui para frente (até ser mudado) ou só no dia; os alunos seguem o rodízio. */
+const CORES_ED = [["branco","Branco (sem cor)","FFFFFF"],["vermelho","Vermelho do título (R250 G95 B95)","FA5F5F"],
+  ["cinza","Cinza-claro, Plano de Fundo 2","E7E6E6"],["cinza_escuro","Branco, Plano de Fundo 1, Mais Escuro 15%","D9D9D9"],
+  ["azul_claro","Azul-acinzentado, Texto 2, Mais Claro 80% (missões)","D6DCE4"],["azul","Azul, Ênfase 1 (instrução de tiro)","5B9BD5"],
+  ["amarelo","Amarelo (observações)","FFFF00"]];
+const COR = Object.fromEntries(CORES_ED.map(c=>[c[0],c[2]]));
+const CORES_TXT_ED = [["preto","Preto","000000"],["vermelho","Vermelho","FF0000"],["branco","Branco","FFFFFF"]];
+const COR_TXT = Object.fromEntries(CORES_TXT_ED.map(c=>[c[0],c[2]]));
+const POSICOES_ED = [["depois_cabecalho","Logo depois do Auxiliar ao Oficial de Dia"],["depois_turma","Depois das linhas da turma (horário)"],
+  ["depois_balizamento","Depois dos balizadores"],["depois_aluno_de_dia","Depois do Aluno de Dia das companhias"],
+  ["depois_missao","Depois das missões"],["depois_manutencao","Depois da manutenção do CFAP"],["depois_textos","No fim (antes do escalante)"]];
+const SECAO_POS_ED = {cabecalho:"depois_cabecalho", turma:"depois_turma", balizamento:"depois_balizamento", aluno_de_dia:"depois_aluno_de_dia",
+  missao:"depois_missao", manutencao:"depois_manutencao", textos:"depois_textos", fim:"depois_textos"};
+const LARG_QTD = {1:[5], 2:[3,2], 3:[2,2,1], 4:[2,1,1,1], 5:[1,1,1,1,1]};
+// e.doc guarda o formato. Só do dia (não passa adiante): textosDia. Controle: soDia, definidoEm, herdadoDe.
+function formatoDoc(doc){ const f = copia(doc||{}); ["textosDia","soDia","definidoEm","herdadoDe"].forEach(k=>delete f[k]); return f; }
+function docHerdado(data, modelo){
+  const datas = Object.keys(S.escalas).filter(x=>x<data && S.escalas[x].modelo===modelo).sort().reverse();
+  for (const dt of datas){
+    const od = S.escalas[dt].doc || {};
+    if (od.soDia) continue;
+    const f = formatoDoc(od);
+    return Object.keys(f).length ? Object.assign(f, {herdadoDe: od.definidoEm || od.herdadoDe || dt}) : {};
+  }
+  return {};
+}
+async function aplicarAdiante(e){
+  const f = formatoDoc(e.doc), alteradas = [];
+  for (const dt of Object.keys(S.escalas).filter(x=>x>e.data).sort()){
+    const o = S.escalas[dt]; if (o.modelo !== e.modelo) continue;
+    const od = o.doc || {};
+    if (od.definidoEm) break;            // daqui em diante vale outro formato, definido nesse dia
+    if (od.soDia) continue;              // dia com mudança só dele
+    if (JSON.stringify(formatoDoc(od)) === JSON.stringify(f)) continue;
+    o.doc = Object.assign(copia(f), Object.keys(f).length ? {herdadoDe: e.data} : {}, od.textosDia ? {textosDia: od.textosDia} : {});
+    await salvarEscala(o); alteradas.push(dt);
+  }
+  return alteradas;
+}
+const celulasEd = t => String(t||"").split("|").map(c=>c.split("//").map(p=>p.trim()).join("\n").trim());
+const juntarCelEd = c => String(c).split("\n").map(p=>p.trim()).join(" // ");
+function estruturaEd(b){
+  const cols = celulasEd(b.colunas).filter(c=>c).slice(0,5), n = Math.max(cols.length,1);
+  const linhas = String(b.linhas||"").split("\n").filter(l=>l.trim()).map(l=>{ const c = celulasEd(l); while (c.length<n) c.push(""); return c.slice(0,n); });
+  const notas = String(b.notas||"").split("\n").filter(l=>l.trim()).map(l=>l.trim().replace(/\/\//g,"\n"));
+  return {cols, n, linhas, notas};
+}
+function gravarEd(b, x){
+  b.colunas = x.cols.map(juntarCelEd).join(" | ");
+  b.linhas = x.linhas.map(l=>l.map(juntarCelEd).join(" | ")).join("\n");
+  b.notas = x.notas.map(juntarCelEd).join("\n");
+}
+function prepararBlocoEd(b, i){
+  const x = estruturaEd(b);
+  const titulo = String(b.titulo||"").trim();
+  if (!titulo && !x.cols.length && !x.linhas.length && !x.notas.length) return null;
+  const larg = LARG_QTD[x.n], ini = larg.map((_,k)=>larg.slice(0,k).reduce((a,v)=>a+v,0));
+  const mesclas = [];
+  for (let j=0;j<x.n;j++){ const g = []; x.linhas.forEach((cels,r)=>{ if (cels[j]==="" && g.length) g[g.length-1][1] = r; else g.push([r,r]); }); mesclas.push(g); }
+  return {id: b.id || ("i"+i), posicao: POSICOES_ED.some(p=>p[0]===b.posicao) ? b.posicao : "depois_balizamento", titulo,
+    cor_titulo: COR[b.cor_titulo] ? b.cor_titulo : "azul", cor_texto_titulo: COR_TXT[b.cor_texto_titulo] ? b.cor_texto_titulo : "preto",
+    cor_colunas: COR[b.cor_colunas] ? b.cor_colunas : "cinza", colunas: x.cols, linhas: x.linhas, notas: x.notas,
+    faixas: larg.map((w,k)=>[ini[k], ini[k]+w-1]), mesclas};
+}
+// A escala como uma grade de 5 colunas: a mesma para a tela, o PDF e a edição
+function montarGrade(e){
+  const I = docInfo(e), M = MODELOS[e.modelo], d = e.doc || {}, vs = e.vagas || [], linhas = [];
+  const VERM = COR.vermelho, CIN = COR.cinza, CIN2 = COR.cinza_escuro, AZC = COR.azul_claro;
+  const get = (f,cia,v,t) => vs.find(x=>x.f===f && x.cia===cia && x.v===v && x.t===t);
+  const al = v => v && v.n ? nomeAl(v.n).toUpperCase() : "—";
+  const C = (t, c0, c1, o) => Object.assign({t: String(t==null?"":t), c0, c1: c1==null ? c0 : c1, rs:1, tam:7.2, fundo:null, cor:"000000", esq:false, tipo:"fixo"}, o||{});
+  const L = (k, secao, cel, ocultavel) => { cel.forEach(c=>{ if (!c.k) c.k = k+":"+c.c0; }); linhas.push({k, secao, cel, ocultavel: !!ocultavel}); };
+  const ref = (v, rot) => ({f:v.f, cia:v.cia||"", v:v.v, t:v.t, rot: rot || rotuloVaga(v)});
+  const aluno = (v, c0, k) => C(al(v), c0, c0, {tipo:"aluno", k, vagas: v ? [ref(v)] : []});
+  const blocos = {};
+  (d.blocos||[]).forEach((b,i)=>{ const pb = prepararBlocoEd(b,i); if (pb) (blocos[pb.posicao] = blocos[pb.posicao] || []).push(pb); });
+  const extras = pos => (blocos[pos]||[]).forEach(b=>{
+    const sec = "extra:"+b.id;
+    if (b.titulo) L(`x${b.id}_titulo`, sec, [C(b.titulo,0,4,{tam:10, fundo: b.cor_titulo==="branco" ? null : COR[b.cor_titulo], cor: COR_TXT[b.cor_texto_titulo], tipo:"extra", bloco:b.id, parte:"titulo"})]);
+    if (b.colunas.length>1 || (b.colunas.length && b.linhas.length))
+      L(`x${b.id}_cols`, sec, b.colunas.map((t,j)=>C(t, b.faixas[j][0], b.faixas[j][1], {tam:8.4, fundo: b.cor_colunas==="branco" ? null : COR[b.cor_colunas], tipo:"extra", bloco:b.id, parte:"coluna", j})));
+    const topo = {}; b.mesclas.forEach((gs,j)=>gs.forEach(([t,f])=>{ topo[t+","+j] = f-t+1; }));
+    b.linhas.forEach((cels,r)=>L(`x${b.id}_l${r}`, sec, b.faixas.map((fx,j)=>(r+","+j) in topo
+      ? C(cels[j], fx[0], fx[1], {tam:6.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j}) : null).filter(Boolean)));
+    b.notas.forEach((n,r)=>L(`x${b.id}_n${r}`, sec, [C(n,0,4,{tam:6.8, esq:true, tipo:"extra", bloco:b.id, parte:"nota", r})]));
+  });
+
+  L("titulo", "cabecalho", [C(I.titulo,0,4,{tam:10.5, fundo:VERM})]);
+  L("data", "cabecalho", [C(`DATA: ${fmtLongo(e.data)} (${DIAS[parse(e.data).getDay()]})\nOFICIAL DE DIA: ${e.oficial||"________________"}\nADJUNTO AO OF. DE DIA: ${e.adjunto||"________________"}`,0,4,{tam:8.6, fundo:CIN, tipo:"oficial"})]);
+  if (M.funcoes.includes("aux")){
+    const a1 = get("aux",null,1,"tit"), a2 = get("aux",null,1,"sob");
+    L("aux", "cabecalho", [C(`${I.nomes.aux}: ${al(a1)}${a2 ? "  / SOBREAVISO: "+al(a2) : ""}`,0,4,{tam:8.6, tipo:"aluno",
+      vagas: [a1 && ref(a1, I.nomes.aux), a2 && ref(a2, I.nomes.aux+" (sobreaviso)")].filter(Boolean)})], true);
+  }
+  extras("depois_cabecalho");
+  if (d.destaque) L("turma_hdr", "turma", [C(d.destaque,0,3,{tam:8.6, fundo:COR.amarelo, cor:"FF0000"}), C("HORÁRIO",4,4,{tam:6.4, fundo:CIN2})]);
+  else L("turma_hdr", "turma", [C("",0,3,{fundo:CIN2}), C("HORÁRIO",4,4,{tam:6.4, fundo:CIN2})]);
+  I.turma.forEach((r,i)=>{ const [t,p,h] = (r.concat(["","",""])).slice(0,3); L(`turma_${i}`, "turma", [C(t,0,1,{tam:7}), C(p,2,3,{tam:6.6}), C(h,4,4,{tam:6})], true); });
+  extras("depois_turma");
+  if (M.funcoes.includes("baliz")){
+    L("baliz_hdr", "balizamento", [C("FUNÇÃO",0,1,{fundo:CIN2}), C("ALUNOS",2,3,{fundo:CIN2}), C("HORÁRIO",4,4,{fundo:CIN2})]);
+    const b = vs.filter(x=>x.f==="baliz").sort((a,c)=>a.v-c.v), n = Math.ceil(b.length/2);
+    for (let i=0;i<n;i++){
+      const cel = [C(I.nomes.baliz,0,1), aluno(b[2*i],2,`baliz_${i}:2`), b[2*i+1] ? aluno(b[2*i+1],3,`baliz_${i}:3`) : C("",3)];
+      if (i===0) cel.push(C(I.baliz,4,4,{tam:6, rs:n, k:"baliz_hor:4"}));
+      L(`baliz_${i}`, "balizamento", cel);
+    }
+  }
+  extras("depois_balizamento");
+  L("adia_hdr", "aluno_de_dia", ["COMPANHIAS","PELOTÕES","ALUNO DE DIA","SOBREAVISO","HORÁRIO"].map((t,j)=>C(t,j,j,{tam:7, fundo:VERM})));
+  S.cias.forEach((c,i)=>{
+    const fundo = i%2===0 ? CIN : null;   // como no original: 2ª, 4ª e 6ª CIA com cinza
+    const cel = [C(`${I.nomes.adia} DA ${c.nome}${M.sufixoCia||""}`,0,0,{tam:8.6, fundo}), C(faixa(c),1,1,{tam:8.6, fundo}),
+      aluno(get("adia",c.nome,1,"tit"),2,`adia_${i}:2`), aluno(get("adia",c.nome,1,"sob"),3,`adia_${i}:3`)];
+    if (i===0) cel.push(C(I.adia,4,4,{tam:6.4, rs:S.cias.length, k:"adia_hor:4"}));
+    L(`adia_${i}`, "aluno_de_dia", cel);
+  });
+  extras("depois_aluno_de_dia");
+  const missoes = ["hast","dobra","mestre"].filter(f=>M.funcoes.includes(f));
+  if (missoes.length){
+    L("missao_hdr", "missao", [C("MISSÃO",0,1,{tam:8.4, fundo:AZC}), C("ALUNO ESCALADO",2,2,{fundo:AZC}), C("ALUNO ESCALADO",3,3,{fundo:AZC}), C("HORÁRIO",4,4,{fundo:AZC})]);
+    missoes.forEach((f,i)=>{
+      const cel = [C(I.nomes[f],0,1,{tam:6.8, fundo:AZC}), aluno(get(f,null,1,"tit"),2,`missao_${f}:2`), aluno(get(f,null,2,"tit"),3,`missao_${f}:3`)];
+      if (i===0) cel.push(C(I.missao,4,4,{tam:6.4, rs:missoes.length, k:"missao_hor:4"}));
+      L(`missao_${f}`, "missao", cel);
+    });
+  }
+  extras("depois_missao");
+  if (e.manut && e.manut.length){
+    L("manut_titulo", "manutencao", [C("MANUTENÇÃO DO CFAP",0,4,{tam:10, fundo:VERM})]);
+    L("manut_hdr", "manutencao", [C("LOCAL",0,2,{tam:8.4, fundo:CIN}), C("PELOTÕES",3,4,{tam:8.4, fundo:CIN})]);
+    const por = {}, ordem = [];
+    e.manut.forEach(m=>{ if (!por[m.local]){ por[m.local] = []; ordem.push(m.local); } por[m.local].push(m.p); });
+    ordem.forEach((l,i)=>L(`manut_${i}`, "manutencao", [C(l,0,2,{tam:8.2}), C(por[l].map(p=>p ? p+"° PELOTÃO" : "—").join("/ "),3,4,{tam:8.2, tipo:"dados"})], true));
+  }
+  extras("depois_manutencao");
+  I.textos.forEach((bloco,bi)=>{
+    const ls = String(bloco||"").split("\n").map(x=>x.trim()).filter(Boolean);
+    if (!ls.length) return;
+    if (/^OBS/i.test(ls[0])) L(`txt_${bi}_0`, "textos", [C(ls.join(" "),0,4,{tam:6.4, fundo:COR.amarelo})], true);
+    else { L(`txt_${bi}_0`, "textos", [C(ls[0],0,4,{tam:6.8, fundo:CIN})], true); ls.slice(1).forEach((l,i)=>L(`txt_${bi}_${i+1}`, "textos", [C(l,0,4,{tam:6.8, esq:true})], true)); }
+  });
+  extras("depois_textos");
+  if (e.obs) L("obs", "fim", [C("OBS.: "+e.obs,0,4,{tam:6, esq:true, tipo:"observacao"})]);
+  L("escalante", "fim", [C("ESCALANTE: "+(S.cfg.escalante||"________________"),0,4,{tam:6.8, esq:true})]);
+
+  // mudanças feitas à mão
+  const est = d.estilos || {}, txt = d.textosCel || {}, dia = d.textosDia || {}, ocultas = new Set(d.ocultas || []);
+  linhas.forEach(l=>{
+    l.oculta = l.ocultavel && ocultas.has(l.k);
+    l.cel.forEach(c=>{
+      const s = est[c.k];
+      if (s){ if ("fundo" in s) c.fundo = s.fundo || null; if (s.cor) c.cor = s.cor; }
+      if (c.tipo==="fixo" && c.k in txt) c.t = txt[c.k];
+      if (c.tipo==="dados" && c.k in dia) c.t = dia[c.k];
+    });
+  });
+  return linhas;
+}
+const rgbHex = h => [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+function corpoPDF(e, k){
+  return montarGrade(e).filter(l=>!l.oculta).map(l=>l.cel.map(c=>({content:c.t, colSpan:c.c1-c.c0+1, rowSpan:c.rs,
+    styles: Object.assign({fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k}, c.esq ? {halign:"left"} : {})})));
+}
+// próximos da fila (ou busca) para uma vaga — mesma regra do painel “Trocar”
+function listaTroca(e, vObj, qBruto){
+  const F = FUNCOES[vObj.f], cia = S.cias.find(c=>c.nome===vObj.cia) || null, q = String(qBruto||"").trim().toUpperCase();
+  if (q) return S.alunos.filter(a=>String(a.n).startsWith(q.replace(/\D/g,"")||"x") || (q.replace(/\d/g,"").trim() && a.g.includes(q.replace(/\d/g,"").trim()))).slice(0,40).map(a=>a.n);
+  let fila = filaDe(vObj.f, F.porCia ? cia : null);
+  if (F.ciclo){ const ini = cia ? 0 : Math.floor((F.inicio||0)*fila.length) % Math.max(fila.length,1); fila = girar(fila, ini);
+    const cont = contagem(vObj.f, e.data); fila = fila.map((n,i)=>[n,i]).sort((x,y)=>(cont.get(x[0])||0)-(cont.get(y[0])||0) || x[1]-y[1]).map(x=>x[0]); }
+  else { const ult = ultimoNumero(vObj.f, e.data); let i = ult==null ? 0 : fila.findIndex(n=>n>ult); if (i<0) i = 0; fila = girar(fila,i); }
+  return fila.slice(0,20);
+}
+
+function vDocumento(){
+  if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
+  if (!S.ativos.length) return vazioAlunos();
+  const d = ui.data, e = S.escalas[d], w = parse(d).getDay();
+  let h = `<div class="pagehead"><h1>Documento · ${DIAS_C[w]}, ${fmtLongo(d)}</h1>
+    <div class="datenav"><button class="btn ghost" data-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
+    <label class="dn-date"><input type="date" value="${d}" data-chg="data" aria-label="Escolher data"></label>
+    <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button>
+    ${d===hoje() ? '<span class="pill info">Hoje</span>' : '<button class="btn ghost sm" data-act="hoje">Hoje</button>'}</div></div>`;
+  if (!e){
+    ui.edGrade = null;
+    return h + `<section class="panel destaque"><h2>Ainda não há escala para ${fmtLongo(d)}</h2>
+      <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <div class="field"><label for="g-mod">Modelo</label><select id="g-mod">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===modeloPadrao(d)?" selected":""}>${esc(m.nome)}</option>`).join("")}</select></div>
+        <div class="toolbar"><button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button></div></div>
+      <p class="hint">Ela sai no mesmo formato da última escala do mesmo tipo de dia, com os alunos do rodízio.</p></section>`;
+  }
+  const doc = e.doc || {}, G = montarGrade(e), temFormato = Object.keys(formatoDoc(doc)).length > 0;
+  ui.edGrade = G;
+  const estado = doc.herdadoDe ? `<span class="pill info">Formato que vem de ${fmt(doc.herdadoDe)} — vale até você mudar</span>`
+    : doc.soDia ? '<span class="pill warn">Mudanças só deste dia</span>'
+    : doc.definidoEm && temFormato ? '<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>'
+    : `<span class="pill ok">Padrão (${esc(MODELOS[e.modelo].nome)})</span>`;
+  h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : '<span class="pill warn">Rascunho</span>'}
+    <span style="flex:1"></span><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button><a class="btn ghost" href="#escala">Tela da escala</a></div>`;
+  h += painelPDF(d);
+  if (podeEscrever){
+    h += `<div class="ed-barra" role="toolbar" aria-label="Ferramentas de edição">
+      <div class="ed-grupo"><span class="ed-rot">Célula</span><span id="ed-sel" class="muted ed-selinfo">clique numa célula</span>
+        <button type="button" class="btn sm" data-ed="texto" title="Também: dois cliques, Enter ou F2, ou comece a digitar">Editar</button>
+        <button type="button" class="btn sm ghost" data-ed="desfazer" title="Ctrl+Z">↶ Desfazer</button></div>
+      <div class="ed-grupo"><span class="ed-rot">Fundo</span>${CORES_ED.map(c=>`<button type="button" class="ed-cor" data-ed="fundo" data-cor="${c[2]}" title="${esc(c[1])}" aria-label="Fundo: ${esc(c[1])}" style="background:#${c[2]}"></button>`).join("")}</div>
+      <div class="ed-grupo"><span class="ed-rot">Letra</span>${CORES_TXT_ED.map(c=>`<button type="button" class="ed-cor ed-letra" data-ed="letra" data-cor="${c[2]}" title="${c[1]}" aria-label="Letra: ${c[1]}" style="color:#${c[2]}">A</button>`).join("")}</div>
+      <div class="ed-grupo"><span class="ed-rot">Linhas</span>
+        <button type="button" class="btn sm" data-ed="nova-secao">+ Seção abaixo</button>
+        <button type="button" class="btn sm ghost" data-ed="ocultar">Tirar linha</button>
+        <button type="button" class="btn sm ghost" data-ed="mostrar">Voltar linha</button>
+        ${(S.cfg.secoesGuardadas||[]).length ? `<select class="btn sm ghost" id="ed-guardada" aria-label="Inserir seção guardada"><option value="">+ Seção guardada…</option>${S.cfg.secoesGuardadas.map((g,i)=>`<option value="${i}">${esc(g.titulo||"Seção")}</option>`).join("")}</select>` : ""}</div>
+      <div class="ed-grupo ed-secao ed-inativo" id="ed-secao"><span class="ed-rot">Seção acrescentada</span>
+        <button type="button" class="btn sm ghost" data-ed="mais-linha" disabled>+ Linha</button>
+        <button type="button" class="btn sm ghost" data-ed="menos-linha" disabled>− Linha</button>
+        <button type="button" class="btn sm ghost" data-ed="mais-coluna" disabled>+ Coluna</button>
+        <button type="button" class="btn sm ghost" data-ed="menos-coluna" disabled>− Coluna</button>
+        <button type="button" class="btn sm ghost" data-ed="juntar" disabled>Juntar com a de cima</button>
+        <button type="button" class="btn sm ghost" data-ed="separar" disabled>Separar</button>
+        <button type="button" class="btn sm ghost" data-ed="mais-nota" disabled>+ Linha livre</button>
+        <select class="btn sm ghost" id="ed-posicao" aria-label="Onde a seção fica" disabled>${POSICOES_ED.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select>
+        <button type="button" class="btn sm ghost" data-ed="guardar" disabled>Guardar p/ outros dias</button>
+        <button type="button" class="btn sm ghost danger" data-ed="apagar-secao" disabled>Apagar seção</button></div>
+      <div class="ed-grupo ed-alcance"><span class="ed-rot">Vale</span>
+        <label class="ed-radio"><input type="radio" name="ed-alcance" value="frente"${doc.soDia?"":" checked"}> daqui para frente</label>
+        <label class="ed-radio"><input type="radio" name="ed-alcance" value="dia"${doc.soDia?" checked":""}> só em ${fmt(d)}</label>
+        <span id="ed-aviso" class="muted" role="status" aria-live="polite">${esc(ui.edAviso||"")}</span></div>
+    </div>
+    <p class="hint ed-dica">Como no Excel: clique e <b>comece a digitar</b> (ou dois cliques / Enter / F2 para corrigir). Setas e Tab andam, Delete apaga, Ctrl+Z desfaz. <b>Salva sozinho.</b> Dois cliques num aluno abrem a troca (pela regra do rodízio).</p>`;
+  }
+  const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.12).toFixed(1)}px;text-align:${c.esq?"left":"center"}`;
+  h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-moldura">
+    <div class="ed-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
+      <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
+      ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
+    <table class="ed-tab" id="ed-tab"><colgroup>${[19.3,15.3,23.3,23.1,19].map(x=>`<col style="width:${x}%">`).join("")}</colgroup><tbody>
+    ${G.map((l,ri)=>`<tr data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?' class="ed-oculta" title="Linha tirada: não sai no PDF. Selecione e clique em “Voltar linha”."':""}>${l.cel.map((c,ci)=>`<td colspan="${c.c1-c.c0+1}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${esc(c.t).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("")}
+    </tbody></table>
+    <div class="ed-ass">${esc(S.cfg.assinante||"________________________________")}<br><small>${esc(S.cfg.cargo||"")}</small></div>
+  </div></div></div>`;
+  if (podeEscrever) h += `<div class="toolbar" style="justify-content:center"><button class="btn ghost danger" data-ed="padrao">Voltar ao padrão (tirar tudo o que foi acrescentado)</button></div>
+    <dialog class="ed-dialogo" id="ed-troca" aria-labelledby="ed-troca-tit"><form method="dialog" class="ed-troca-cab"><h2 id="ed-troca-tit">Trocar aluno</h2><button class="btn ghost sm" aria-label="Fechar">✕</button></form>
+      <div id="ed-troca-vagas" class="toolbar"></div><p class="hint" id="ed-troca-atual"></p>
+      <input type="search" id="ed-troca-busca" placeholder="Número ou nome do aluno" aria-label="Buscar aluno" autocomplete="off">
+      <p class="hint">Verde: pode · Amarelo: pode, fica como escolha manual · Vermelho: não pode.</p><ul class="ed-troca-lista" id="ed-troca-lista"></ul></dialog>`;
+  return h;
+}
+
+/* ---- funcionamento do editor ---- */
+const ed = {sel: [], hist: [], timer: null, vaga: null};
+const edCel = td => { const [r,c] = td.dataset.g.split(",").map(Number); return ui.edGrade[r].cel[c]; };
+const edEditavel = c => ["fixo","extra","oficial","dados","observacao"].includes(c.tipo);
+function edAviso(t, erro){ ui.edAviso = t; const a = $("#ed-aviso"); if (a){ a.textContent = t; a.style.color = erro ? "var(--crit)" : ""; } }
+function edSnapshot(){ const e = S.escalas[ui.data]; ed.hist.push(JSON.stringify({doc: e.doc||{}, oficial: e.oficial||"", adjunto: e.adjunto||"", obs: e.obs||""})); if (ed.hist.length > 50) ed.hist.shift(); }
+async function edSalvar(estrutural){
+  clearTimeout(ed.timer);
+  const e = S.escalas[ui.data]; if (!e || !podeEscrever) return;
+  const d = docDe(e), alcance = (document.querySelector("input[name=ed-alcance]:checked")||{}).value || "frente";
+  if (alcance==="dia"){ d.soDia = true; delete d.definidoEm; } else { delete d.soDia; d.definidoEm = e.data; }
+  delete d.herdadoDe;
+  e.situacao = "rascunho";
+  edAviso("Salvando…");
+  try {
+    await salvarEscala(e);
+    const outras = alcance==="frente" ? await aplicarAdiante(e) : [];
+    edAviso("✓ Salvo" + (alcance==="frente" ? " — vale daqui para frente" : " — só neste dia") + (outras.length ? `. Aplicado também em ${outras.map(fmt).join(", ")}` : "") + ".");
+  } catch(err){ edAviso("Não foi possível salvar. Confira a conexão e tente de novo.", true); }
+  ed.alterado = false;
+  if (estrutural) render();
+}
+function edMudou(){ ed.alterado = true; edAviso("Salvando em instantes…"); clearTimeout(ed.timer); ed.timer = setTimeout(()=>edSalvar(false), 900); }
+function edSelecionar(td, somar){
+  if (!td) return;
+  if (!somar){ ed.sel.forEach(x=>x.classList.remove("ed-on")); ed.sel = []; }
+  if (ed.sel.includes(td) && somar){ td.classList.remove("ed-on"); ed.sel = ed.sel.filter(x=>x!==td); }
+  else if (!ed.sel.includes(td)){ td.classList.add("ed-on"); ed.sel.push(td); }
+  ui.edSelChaves = ed.sel.map(x=>edCel(x).k);
+  td.focus(); edBarra();
+}
+function edVizinha(td, dx, dy){
+  const r = td.getBoundingClientRect();
+  const x = dx ? (dx>0 ? r.right+4 : r.left-4) : r.left + Math.min(r.width/2, 12), y = dy ? (dy>0 ? r.bottom+4 : r.top-4) : r.top + r.height/2;
+  const alvo = document.elementFromPoint(x, y), v = alvo && alvo.closest && alvo.closest("#ed-tab td");
+  return v && v !== td ? v : null;
+}
+function edBarra(){
+  const rot = $("#ed-sel"), sec = $("#ed-secao"); if (!rot) return;
+  const ativar = on => { if (sec){ sec.classList.toggle("ed-inativo", !on); sec.querySelectorAll("button,select").forEach(x=>x.disabled = !on); } };
+  if (!ed.sel.length){ rot.textContent = "clique numa célula"; ativar(false); return; }
+  const c = edCel(ed.sel[0]);
+  rot.textContent = (ed.sel.length>1 ? ed.sel.length+" células · " : "") + ({fixo:"texto (vale daqui para frente)", aluno:"aluno — dois cliques para trocar",
+    oficial:"Oficial / Adjunto (só deste dia)", dados:"pelotões da manutenção (só deste dia)", observacao:"observação (só deste dia)", extra:"seção acrescentada"}[c.tipo]||"");
+  const b = c.tipo==="extra" && edBloco(c.bloco);
+  ativar(!!b);
+  if (b) $("#ed-posicao").value = b.posicao || "depois_balizamento";
+}
+function edBlocos(){ const d = docDe(S.escalas[ui.data]); return d.blocos = d.blocos || []; }
+function edBloco(id){ return edBlocos().find((b,i)=>String(b.id || ("i"+i))===String(id)); }
+function edAplicarTexto(c, texto){
+  const e = S.escalas[ui.data], d = docDe(e);
+  if (c.tipo==="fixo"){ if (c.k==="turma_hdr:0") d.destaque = texto.toUpperCase(); else (d.textosCel = d.textosCel || {})[c.k] = texto; }
+  else if (c.tipo==="dados"){ (d.textosDia = d.textosDia || {})[c.k] = texto; }
+  else if (c.tipo==="observacao"){ e.obs = texto.replace(/^OBS\.?:\s*/i, ""); }
+  else if (c.tipo==="oficial"){
+    texto.split("\n").forEach(l=>{ const m = l.match(/^\s*(OFICIAL DE DIA|ADJUNTO AO OF\. DE DIA)\s*:\s*(.*)$/i); if (!m) return;
+      const v = m[2].replace(/^_+$/,"").trim().toUpperCase(); if (/^OFICIAL/i.test(m[1])) e.oficial = v; else e.adjunto = v; });
+  } else if (c.tipo==="extra"){
+    const b = edBloco(c.bloco); if (!b) return;
+    if (c.parte==="titulo"){ b.titulo = texto; return; }
+    const x = estruturaEd(b);
+    if (c.parte==="coluna") x.cols[c.j] = texto || "—";
+    else if (c.parte==="celula") x.linhas[c.r][c.j] = texto || "—";
+    else if (c.parte==="nota") x.notas[c.r] = texto;
+    gravarEd(b, x);
+  }
+}
+function edEditar(td, inicial){
+  const c = edCel(td);
+  if (c.tipo==="aluno") return edAbrirTroca(c);
+  if (!edEditavel(c)) return;
+  const original = td.innerText; let cancelado = false, tecla = null;
+  td.contentEditable = "true"; td.classList.add("ed-editando");
+  if (inicial != null) td.textContent = inicial;
+  td.focus();
+  const r = document.createRange(); r.selectNodeContents(td); if (inicial != null) r.collapse(false);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  const fim = () => {
+    td.contentEditable = "false"; td.classList.remove("ed-editando");
+    td.removeEventListener("blur", fim); td.removeEventListener("keydown", tecla);
+    if (cancelado){ td.innerText = original; return; }
+    const texto = td.innerText.replace(/\r/g,"").replace(/\n+$/,"").trim();
+    if (texto === original.trim()) return;
+    edSnapshot(); edAplicarTexto(c, texto); c.t = texto; edMudou();
+  };
+  tecla = ev => {
+    ev.stopPropagation();
+    if (ev.key==="Escape"){ cancelado = true; ev.preventDefault(); td.blur(); return; }
+    if ((ev.key==="Enter" && !ev.shiftKey) || ev.key==="Tab"){ ev.preventDefault(); td.blur();
+      const p = ev.key==="Tab" ? edVizinha(td, ev.shiftKey ? -1 : 1, 0) : edVizinha(td, 0, 1); if (p) edSelecionar(p); }
+  };
+  td.addEventListener("blur", fim); td.addEventListener("keydown", tecla);
+}
+function edAbrirTroca(c){
+  const dlg = $("#ed-troca");
+  if (!dlg || !c.vagas || !c.vagas.length){ edAviso("Vaga em aberto: preencha na tela da escala.", true); return; }
+  const caixa = $("#ed-troca-vagas"); caixa.innerHTML = "";
+  c.vagas.forEach((v,i)=>{ const b = document.createElement("button"); b.type = "button"; b.className = "btn sm" + (i ? " ghost" : ""); b.textContent = v.rot;
+    b.onclick = () => { caixa.querySelectorAll("button").forEach(x=>x.classList.add("ghost")); b.classList.remove("ghost"); edCarregarTroca(v); }; caixa.appendChild(b); });
+  caixa.hidden = c.vagas.length < 2;
+  $("#ed-troca-busca").value = "";
+  dlg.showModal(); edCarregarTroca(c.vagas[0]);
+}
+function edCarregarTroca(ref, q){
+  ed.vaga = ref;
+  const e = S.escalas[ui.data], v = acharVaga(e, ref), lista = $("#ed-troca-lista");
+  if (!v){ lista.innerHTML = "<li class='muted'>Vaga não encontrada.</li>"; return; }
+  $("#ed-troca-tit").textContent = "Trocar: " + rotuloVaga(v);
+  $("#ed-troca-atual").textContent = "Hoje: " + (v.n ? nomeAl(v.n) : "vaga em aberto");
+  lista.innerHTML = "";
+  listaTroca(e, v, q).filter(n=>n!==v.n).forEach(n=>{
+    const m = motivo(n, e, v), li = document.createElement("li");
+    li.innerHTML = `<span class="ed-nome"></span><span class="pill ${m.nivel==="ok"?"ok":m.nivel==="aviso"?"warn":"crit"}"></span>`;
+    li.querySelector(".ed-nome").textContent = nomeAl(n); li.querySelector(".pill").textContent = m.texto;
+    if (m.nivel !== "bloqueio"){ const b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = "Escolher";
+      b.onclick = async () => { if (ed.alterado) await edSalvar(false); const ee = S.escalas[ui.data]; const ok = await definirVaga(ee, acharVaga(ee, ref), n); if (ok){ $("#ed-troca").close(); render(); } };
+      li.appendChild(b); }
+    lista.appendChild(li);
+  });
+  if (!lista.children.length) lista.innerHTML = "<li class='muted'>Nenhum aluno encontrado.</li>";
+}
+function edPintar(campo, cor){
+  if (!ed.sel.length){ edAviso("Selecione uma ou mais células primeiro.", true); return; }
+  edSnapshot();
+  const d = docDe(S.escalas[ui.data]); d.estilos = d.estilos || {};
+  ed.sel.forEach(td=>{ const c = edCel(td), s = d.estilos[c.k] = d.estilos[c.k] || {};
+    if (campo==="fundo"){ s.fundo = cor==="FFFFFF" ? "" : cor; td.style.background = "#"+cor; } else { s.cor = cor; td.style.color = "#"+cor; } });
+  edMudou();
+}
+function edPosicaoDe(td){
+  const sec = td.closest("tr").dataset.secao;
+  if (sec.startsWith("extra:")){ const b = edBloco(sec.slice(6)); return {pos: b ? b.posicao : "depois_balizamento", depoisDe: b}; }
+  return {pos: SECAO_POS_ED[sec] || "depois_balizamento", depoisDe: null};
+}
+function edInserir(novo){
+  const bl = edBlocos(), {pos, depoisDe} = ed.sel[0] ? edPosicaoDe(ed.sel[0]) : {pos:"depois_balizamento", depoisDe:null};
+  novo.posicao = novo.posicao || pos;
+  if (depoisDe) bl.splice(bl.indexOf(depoisDe)+1, 0, novo); else bl.push(novo);
+}
+function edNaSecao(fn, msg){
+  const c = ed.sel[0] && edCel(ed.sel[0]);
+  if (!c || c.tipo!=="extra"){ edAviso("Selecione uma célula de uma seção acrescentada.", true); return; }
+  const b = edBloco(c.bloco), x = estruturaEd(b);
+  edSnapshot();
+  const erro = fn(x, c);
+  if (erro){ ed.hist.pop(); edAviso(erro, true); return; }
+  gravarEd(b, x); ui.edAviso = msg; edSalvar(true);
+}
+const novoIdEd = () => Math.random().toString(36).slice(2,10);
+const acoesEd = {
+  texto(){ if (ed.sel[0]) edEditar(ed.sel[0]); else edAviso("Selecione uma célula.", true); },
+  desfazer(){
+    if (!ed.hist.length){ edAviso("Nada para desfazer."); return; }
+    const a = JSON.parse(ed.hist.pop()), e = S.escalas[ui.data];
+    e.doc = a.doc; e.oficial = a.oficial; e.adjunto = a.adjunto; e.obs = a.obs; ui.edAviso = "Desfeito."; edSalvar(true);
+  },
+  "nova-secao"(){ edSnapshot(); edInserir({id: novoIdEd(), titulo:"NOVA SEÇÃO", cor_titulo:"azul", cor_texto_titulo:"preto",
+    colunas:"COLUNA 1 | COLUNA 2 | COLUNA 3 | HORÁRIO", cor_colunas:"cinza", linhas:"— | — | — | —", notas:""}); ui.edAviso = "Seção nova inserida. Clique nas células e digite."; edSalvar(true); },
+  ocultar(){
+    const trs = [...new Set(ed.sel.map(td=>td.closest("tr")))];
+    if (!trs.length){ edAviso("Selecione uma célula da linha.", true); return; }
+    if (trs.some(tr=>tr.dataset.ocultavel!=="1")){ edAviso("Essa linha não pode ser tirada (é vaga do rodízio). Em seções acrescentadas use “− Linha”.", true); return; }
+    edSnapshot(); const d = docDe(S.escalas[ui.data]); d.ocultas = d.ocultas || [];
+    trs.forEach(tr=>{ if (!d.ocultas.includes(tr.dataset.linha)) d.ocultas.push(tr.dataset.linha); });
+    ui.edAviso = "Linha tirada do documento."; edSalvar(true);
+  },
+  mostrar(){
+    const trs = [...new Set(ed.sel.map(td=>td.closest("tr")))].filter(tr=>tr.classList.contains("ed-oculta"));
+    if (!trs.length){ edAviso("Selecione uma linha riscada para voltar com ela.", true); return; }
+    edSnapshot(); const d = docDe(S.escalas[ui.data]);
+    d.ocultas = (d.ocultas||[]).filter(k=>!trs.some(tr=>tr.dataset.linha===k)); ui.edAviso = "Linha de volta no documento."; edSalvar(true);
+  },
+  "mais-linha"(){ edNaSecao((x,c)=>{ x.linhas.splice(c.parte==="celula" ? c.r+1 : x.linhas.length, 0, Array(x.n).fill("—")); }, "Linha incluída."); },
+  "menos-linha"(){ edNaSecao((x,c)=>{ if (c.parte==="celula") x.linhas.splice(c.r,1); else if (c.parte==="nota") x.notas.splice(c.r,1); else return "Selecione uma célula da linha que quer tirar."; }, "Linha tirada da seção."); },
+  "mais-coluna"(){ edNaSecao(x=>{ if (x.n>=5) return "A escala tem no máximo 5 colunas."; x.cols.push("NOVA"); x.linhas.forEach(l=>l.push("—")); x.n++; }, "Coluna incluída."); },
+  "menos-coluna"(){ edNaSecao((x,c)=>{ if (x.n<=1) return "A seção precisa de pelo menos 1 coluna."; const j = c.j==null ? x.n-1 : c.j; x.cols.splice(j,1); x.linhas.forEach(l=>l.splice(j,1)); x.n--; }, "Coluna tirada."); },
+  juntar(){ edNaSecao((x,c)=>{ if (c.parte!=="celula" || c.r===0) return "Selecione uma célula de linha da seção (não a primeira)."; x.linhas[c.r][c.j] = ""; }, "Célula juntada com a de cima."); },
+  separar(){ edNaSecao((x,c)=>{ if (c.parte!=="celula" || !(c.rs>1)) return "Selecione uma célula juntada (que ocupa mais de uma linha)."; for (let r=c.r+1;r<c.r+c.rs;r++) x.linhas[r][c.j] = "—"; }, "Células separadas."); },
+  "mais-nota"(){ edNaSecao(x=>{ x.notas.push("NOVA LINHA"); }, "Linha livre incluída."); },
+  async guardar(){
+    const c = ed.sel[0] && edCel(ed.sel[0]); if (!c || c.tipo!=="extra") return;
+    const b = copia(edBloco(c.bloco)); delete b.id;
+    S.cfg.secoesGuardadas = (S.cfg.secoesGuardadas||[]).filter(g=>g.titulo!==b.titulo).concat([b]);
+    try { await salvarCfg(); edAviso("Seção guardada: aparece em “+ Seção guardada…” em qualquer dia."); render(); } catch(_){ edAviso("Não foi possível guardar.", true); }
+  },
+  "apagar-secao"(){
+    const c = ed.sel[0] && edCel(ed.sel[0]); if (!c || c.tipo!=="extra" || !confirm("Apagar esta seção da escala?")) return;
+    edSnapshot(); const d = docDe(S.escalas[ui.data]);
+    d.blocos = (d.blocos||[]).filter((b,i)=>String(b.id || ("i"+i))!==String(c.bloco)); ui.edAviso = "Seção apagada."; edSalvar(true);
+  },
+  padrao(){
+    if (!confirm("Tirar tudo o que foi acrescentado e mudado e voltar ao padrão do modelo, daqui para frente?")) return;
+    edSnapshot(); const e = S.escalas[ui.data]; e.doc = {};
+    const r = document.querySelector("input[name=ed-alcance][value=frente]"); if (r) r.checked = true;
+    ui.edAviso = "Documento de volta ao padrão, daqui para frente."; edSalvar(true);
+  },
+};
+document.addEventListener("click", ev=>{
+  if (ui.view!=="documento") return;
+  const b = ev.target.closest && ev.target.closest("[data-ed]");
+  if (b){ const a = b.dataset.ed; if (a==="fundo" || a==="letra") edPintar(a, b.dataset.cor); else if (acoesEd[a]) acoesEd[a](); return; }
+  const td = ev.target.closest && ev.target.closest("#ed-tab td");
+  if (td && !td.isContentEditable) edSelecionar(td, ev.ctrlKey || ev.metaKey || ev.shiftKey);
+});
+document.addEventListener("dblclick", ev=>{
+  if (ui.view!=="documento" || !podeEscrever) return;
+  const td = ev.target.closest && ev.target.closest("#ed-tab td");
+  if (td && !td.isContentEditable){ edSelecionar(td); edEditar(td); }
+});
+document.addEventListener("keydown", ev=>{
+  if (ui.view!=="documento" || !podeEscrever || document.querySelector("#ed-troca[open]")) return;
+  const td = document.activeElement && document.activeElement.closest && document.activeElement.closest("#ed-tab td");
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase()==="z" && !(td && td.isContentEditable) && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")){ ev.preventDefault(); acoesEd.desfazer(); return; }
+  if (!td || td.isContentEditable) return;
+  const mover = {ArrowRight:[1,0], ArrowLeft:[-1,0], ArrowDown:[0,1], ArrowUp:[0,-1]}[ev.key];
+  if (mover){ ev.preventDefault(); edSelecionar(edVizinha(td, mover[0], mover[1]) || td); return; }
+  if (ev.key==="Tab"){ ev.preventDefault(); edSelecionar(edVizinha(td, ev.shiftKey ? -1 : 1, 0) || td); return; }
+  if (ev.key==="Enter" || ev.key==="F2"){ ev.preventDefault(); edEditar(td); return; }
+  const c = edCel(td);
+  if ((ev.key==="Delete" || ev.key==="Backspace") && edEditavel(c) && c.tipo!=="oficial"){
+    ev.preventDefault(); edSnapshot(); const vazio = c.tipo==="extra" && c.parte!=="titulo" && c.parte!=="nota" ? "—" : "";
+    edAplicarTexto(c, vazio); c.t = vazio; td.textContent = vazio; edMudou(); return;
+  }
+  if (ev.key.length===1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey){
+    if (c.tipo==="aluno"){ ev.preventDefault(); edAbrirTroca(c); return; }
+    if (edEditavel(c) && c.tipo!=="oficial"){ ev.preventDefault(); edEditar(td, ev.key); }
+  }
+});
+document.addEventListener("input", ev=>{ if (ev.target.id==="ed-troca-busca" && ed.vaga){ clearTimeout(ed.tBusca); ed.tBusca = setTimeout(()=>edCarregarTroca(ed.vaga, ev.target.value), 250); } });
+document.addEventListener("change", ev=>{
+  if (ui.view!=="documento") return;
+  const el = ev.target;
+  if (el.name==="ed-alcance"){ edSalvar(false); }
+  else if (el.id==="ed-posicao"){ const c = ed.sel[0] && edCel(ed.sel[0]), b = c && edBloco(c.bloco); if (b){ edSnapshot(); b.posicao = el.value; ui.edAviso = "Seção movida."; edSalvar(true); } }
+  else if (el.id==="ed-guardada" && el.value!==""){ const g = (S.cfg.secoesGuardadas||[])[+el.value]; if (g){ edSnapshot(); const n = Object.assign(copia(g), {id: novoIdEd()}); if (ed.sel[0]) delete n.posicao; edInserir(n); ui.edAviso = `Seção “${g.titulo}” inserida.`; edSalvar(true); } }
+});
+window.addEventListener("beforeunload", ev=>{ if (ed.alterado){ ev.preventDefault(); ev.returnValue = ""; } });
+// depois de redesenhar: mantém a seleção e ajusta a folha à largura da tela
+function edDepoisRender(){
+  ed.sel = [];
+  if (ui.view!=="documento" || !ui.edGrade) return;
+  const z = $("#ed-zoom"), f = $("#ed-folha");
+  if (z && f){ const k = Math.min(1, (z.clientWidth-2)/794); f.style.zoom = k<1 ? k : ""; }
+  (ui.edSelChaves||[]).forEach(k=>{ const td = [...document.querySelectorAll("#ed-tab td")].find(x=>edCel(x).k===k); if (td){ td.classList.add("ed-on"); ed.sel.push(td); } });
+  edBarra();
+}
+window.addEventListener("resize", ()=>{ if (ui.view==="documento"){ const z = $("#ed-zoom"), f = $("#ed-folha"); if (z && f){ const k = Math.min(1, (z.clientWidth-2)/794); f.style.zoom = k<1 ? k : ""; } } });
 
 /* ===================== início ===================== */
 reindex();
