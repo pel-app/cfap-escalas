@@ -45,3 +45,9 @@ A escala do dia aparece como a folha do PDF e é editada direto nela: clicar e d
 O PDF sai da mesma grade (`montarGrade` → `corpoPDF`). O formato (`e.doc`) vale daqui para frente
 (`docHerdado` ao gerar, `aplicarAdiante` ao salvar) ou só no dia (`doc.soDia`). `doc.textosDia`
 (pelotões da manutenção escritos à mão), Oficial, Adjunto e observação valem só no dia.
+
+### Mover partes e menu da célula
+- Cada parte (Turma, Balizadores, Aluno de Dia, Missões, Manutenção, cada quadro de texto, seções acrescentadas)
+  tem uma alça ⠿ à esquerda da folha: arrastar muda o lugar. A ordem fica em `doc.ordem`; partes tiradas em `doc.ocultasSec`.
+- Ao selecionar uma célula aparece um menu na margem (no celular, no rodapé): apagar/inserir linha, apagar/inserir
+  coluna, juntar, separar, mover para cima/baixo, inserir seção, tirar a parte, guardar, apagar seção (`edItensMenu`).

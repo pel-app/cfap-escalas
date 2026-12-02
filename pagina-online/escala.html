@@ -127,7 +127,7 @@ code{font-family:var(--font-m);font-size:.85em}
 .ed-radio{display:inline-flex;gap:4px;align-items:center;font-size:.85rem;cursor:pointer}
 .ed-selinfo{min-width:15em;display:inline-block}
 .ed-dica{text-align:center;max-width:none}
-.ed-zoom{overflow:hidden;padding:4px 0}
+.ed-zoom{overflow:hidden;padding:4px 0 var(--ed-folga,4px)}
 .ed-folha{width:794px;min-height:1123px;margin:0 auto;background:#fff;color:#000;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:72px 28px 40px;box-sizing:border-box}
 .ed-moldura{border:1px solid #000}
 .ed-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 3px;font:10.7px/1.38 Arial,Helvetica,sans-serif;text-align:center}
@@ -151,6 +151,22 @@ code{font-family:var(--font-m);font-size:.85em}
 .ed-ico[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .ed-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .ed-tam{font-family:var(--font-m);font-size:.8rem;min-width:2.6em;text-align:center;color:var(--muted)}
+.ed-folha{position:relative}
+.ed-alcas{position:absolute;left:3px;top:0;width:22px;height:100%}
+.ed-alca{position:absolute;left:0;width:21px;display:flex;align-items:center;justify-content:center;padding:0;border:1px dashed #c9ced6;border-radius:4px;background:#f6f8fb;color:#7a8494;cursor:grab;touch-action:none}
+.ed-alca span{font-size:14px;line-height:1}
+.ed-alca:hover,.ed-alca:focus-visible{background:#e3ecf8;color:#2b6cb0;border-color:#2b6cb0;border-style:solid}
+.ed-alca:active{cursor:grabbing}
+.ed-tab tr.ed-grupo-on td{box-shadow:inset 0 0 0 9999px rgba(43,108,176,.10)}
+.ed-tab tr.ed-arrastando td{opacity:.45}
+.ed-indicador{position:absolute;left:26px;right:26px;height:4px;background:#2b6cb0;border-radius:2px;z-index:3;pointer-events:none;box-shadow:0 0 0 2px rgba(43,108,176,.25)}
+.ed-menu{position:absolute;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.2);padding:4px;display:flex;flex-direction:column;width:200px}
+.ed-menu.ed-menu-baixo{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:46vh;overflow:auto;border-radius:12px 12px 0 0;padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px}
+.ed-menu.ed-menu-baixo .ed-menu-tit{grid-column:1/-1}
+.ed-menu button{all:unset;box-sizing:border-box;width:100%;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:.88rem;color:var(--fg)}
+.ed-menu button:hover,.ed-menu button:focus-visible{background:var(--surface2);outline:none}
+.ed-menu button.perigo{color:var(--crit)}
+.ed-menu-tit{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
 </style>
 <div id="raiz"></div>
 <script type="application/json" id="dados-publicos">null</script>
@@ -1329,7 +1345,32 @@ function montarGrade(e){
       if (c.tipo==="dados" && c.k in dia) c.t = dia[c.k];
     });
   });
-  return linhas;
+  // partes do documento (Turma, Balizadores, Aluno de Dia, Missões, Manutenção, cada quadro de texto, seções
+  // acrescentadas) podem ser arrastadas para qualquer posição; título/data no topo e escalante no fim ficam fixos
+  const mapa = {}, padrao = [];
+  linhas.forEach(l=>{ const g = grupoDaLinha(l); l.grupo = g; if (!mapa[g]){ mapa[g] = []; padrao.push(g); } mapa[g].push(l); });
+  const moveis = padrao.filter(g=>g!=="cabecalho" && g!=="fim");
+  const ordem = Array.isArray(d.ordem) ? d.ordem.filter((g,i,a)=>mapa[g] && moveis.includes(g) && a.indexOf(g)===i) : [];
+  moveis.forEach((g,i)=>{ if (ordem.includes(g)) return; let pos = 0;
+    for (let j=i-1;j>=0;j--){ const k = ordem.indexOf(moveis[j]); if (k>=0){ pos = k+1; break; } } ordem.splice(pos, 0, g); });
+  const tiradas = new Set(d.ocultasSec || []);
+  const final = [mapa.cabecalho ? "cabecalho" : null, ...ordem, mapa.fim ? "fim" : null].filter(Boolean);
+  final.forEach(g=>{ if (tiradas.has(g)) mapa[g].forEach(l=>{ l.oculta = true; l.secOculta = true; }); });
+  linhas.ordemGrupos = ordem;
+  const res = final.flatMap(g=>mapa[g]); res.ordemGrupos = ordem;
+  return res;
+}
+function grupoDaLinha(l){
+  if (l.secao.startsWith("extra:")) return "x" + l.secao.slice(6);
+  if (l.secao==="textos") return l.k.replace(/_\d+$/, "");
+  return l.secao;
+}
+function nomeGrupo(g){
+  const fixos = {turma:"Turma e horários", balizamento:"Balizadores", aluno_de_dia:"Aluno de Dia das companhias", missao:"Missões", manutencao:"Manutenção do CFAP"};
+  if (fixos[g]) return fixos[g];
+  const l = (ui.edGrade||[]).find(x=>x.grupo===g), t = l && l.cel[0] ? l.cel[0].t : "";
+  if (g.startsWith("txt_")) return "Quadro: " + (t.length>48 ? t.slice(0,46)+"…" : t);
+  return t ? (t.length>48 ? t.slice(0,46)+"…" : t) : "Seção acrescentada";
 }
 const rgbHex = h => [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
 function corpoPDF(e, k){
@@ -1398,36 +1439,23 @@ function vDocumento(){
         <button type="button" class="btn sm ghost" data-ed="limpar" title="Volta a célula ao formato padrão (cores, alinhamento, letra)">Limpar formatação</button>
       </div>
       <div class="ed-grupo"><span class="ed-rot">Letra</span>${CORES_TXT_ED.map(c=>`<button type="button" class="ed-cor ed-letra" data-ed="letra" data-cor="${c[2]}" title="${c[1]}" aria-label="Letra: ${c[1]}" style="color:#${c[2]}">A</button>`).join("")}</div>
-      <div class="ed-grupo"><span class="ed-rot">Linhas</span>
-        <button type="button" class="btn sm" data-ed="nova-secao">+ Seção abaixo</button>
-        <button type="button" class="btn sm ghost" data-ed="ocultar">Tirar linha</button>
-        <button type="button" class="btn sm ghost" data-ed="mostrar">Voltar linha</button>
+      <div class="ed-grupo"><span class="ed-rot">Inserir</span>
+        <button type="button" class="btn sm" data-ed="nova-secao" title="Seção nova abaixo da parte selecionada">+ Seção nova</button>
         ${(S.cfg.secoesGuardadas||[]).length ? `<select class="btn sm ghost" id="ed-guardada" aria-label="Inserir seção guardada"><option value="">+ Seção guardada…</option>${S.cfg.secoesGuardadas.map((g,i)=>`<option value="${i}">${esc(g.titulo||"Seção")}</option>`).join("")}</select>` : ""}</div>
-      <div class="ed-grupo ed-secao ed-inativo" id="ed-secao"><span class="ed-rot">Seção acrescentada</span>
-        <button type="button" class="btn sm ghost" data-ed="mais-linha" disabled>+ Linha</button>
-        <button type="button" class="btn sm ghost" data-ed="menos-linha" disabled>− Linha</button>
-        <button type="button" class="btn sm ghost" data-ed="mais-coluna" disabled>+ Coluna</button>
-        <button type="button" class="btn sm ghost" data-ed="menos-coluna" disabled>− Coluna</button>
-        <button type="button" class="btn sm ghost" data-ed="juntar" disabled>Juntar com a de cima</button>
-        <button type="button" class="btn sm ghost" data-ed="separar" disabled>Separar</button>
-        <button type="button" class="btn sm ghost" data-ed="mais-nota" disabled>+ Linha livre</button>
-        <select class="btn sm ghost" id="ed-posicao" aria-label="Onde a seção fica" disabled>${POSICOES_ED.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("")}</select>
-        <button type="button" class="btn sm ghost" data-ed="guardar" disabled>Guardar p/ outros dias</button>
-        <button type="button" class="btn sm ghost danger" data-ed="apagar-secao" disabled>Apagar seção</button></div>
       <div class="ed-grupo ed-alcance"><span class="ed-rot">Vale</span>
         <label class="ed-radio"><input type="radio" name="ed-alcance" value="frente"${doc.soDia?"":" checked"}> daqui para frente</label>
         <label class="ed-radio"><input type="radio" name="ed-alcance" value="dia"${doc.soDia?" checked":""}> só em ${fmt(d)}</label>
         <span id="ed-aviso" class="muted" role="status" aria-live="polite">${esc(ui.edAviso||"")}</span></div>
     </div>
-    <p class="hint ed-dica">Como no Excel: clique e <b>comece a digitar</b> (ou dois cliques / Enter / F2 para corrigir). Setas e Tab andam, Delete apaga, Ctrl+Z desfaz. <b>Salva sozinho.</b> Dois cliques num aluno abrem a troca (pela regra do rodízio).</p>`;
+    <p class="hint ed-dica">Clique numa célula: aparece um <b>menu ao lado</b> (apagar, inserir, juntar, mover…). Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
   }
   const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.12).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
-  h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-moldura">
+  h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-alcas" id="ed-alcas"></div><div class="ed-moldura">
     <div class="ed-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
     <table class="ed-tab" id="ed-tab"><colgroup>${[19.3,15.3,23.3,23.1,19].map(x=>`<col style="width:${x}%">`).join("")}</colgroup><tbody>
-    ${G.map((l,ri)=>`<tr data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?' class="ed-oculta" title="Linha tirada: não sai no PDF. Selecione e clique em “Voltar linha”."':""}>${l.cel.map((c,ci)=>`<td colspan="${c.c1-c.c0+1}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${esc(c.t).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("")}
+    ${G.map((l,ri)=>`<tr data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${c.c1-c.c0+1}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${esc(c.t).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
     <div class="ed-ass">${esc(S.cfg.assinante||"________________________________")}<br><small>${esc(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
@@ -1477,9 +1505,8 @@ function edVizinha(td, dx, dy){
   return v && v !== td ? v : null;
 }
 function edBarra(){
-  const rot = $("#ed-sel"), sec = $("#ed-secao"); if (!rot) return;
-  const ativar = on => { if (sec){ sec.classList.toggle("ed-inativo", !on); sec.querySelectorAll("button,select").forEach(x=>x.disabled = !on); } };
-  if (!ed.sel.length){ rot.textContent = "clique numa célula"; ativar(false); return; }
+  const rot = $("#ed-sel"); if (!rot) return;
+  if (!ed.sel.length){ rot.textContent = "clique numa célula"; edMenu(); return; }
   const c = edCel(ed.sel[0]);
   document.querySelectorAll(".ed-texto [data-ed]").forEach(b=>{ const a = b.dataset.ed;
     const on = a==="alinhar" ? c.alinhar===b.dataset.v : a==="valign" ? c.valign===b.dataset.v : a==="negrito" ? c.negrito : a==="italico" ? c.italico : null;
@@ -1487,9 +1514,7 @@ function edBarra(){
   const tm = $("#ed-tam"); if (tm) tm.textContent = String(Math.round(c.tam*0.84*10)/10).replace(".", ",");
   rot.textContent = (ed.sel.length>1 ? ed.sel.length+" células · " : "") + ({fixo:"texto (vale daqui para frente)", aluno:"aluno — dois cliques para trocar",
     oficial:"Oficial / Adjunto (só deste dia)", dados:"pelotões da manutenção (só deste dia)", observacao:"observação (só deste dia)", extra:"seção acrescentada"}[c.tipo]||"");
-  const b = c.tipo==="extra" && edBloco(c.bloco);
-  ativar(!!b);
-  if (b) $("#ed-posicao").value = b.posicao || "depois_balizamento";
+  edMenu();
 }
 function edBlocos(){ const d = docDe(S.escalas[ui.data]); return d.blocos = d.blocos || []; }
 function edBloco(id){ return edBlocos().find((b,i)=>String(b.id || ("i"+i))===String(id)); }
@@ -1516,6 +1541,7 @@ function edEditar(td, inicial){
   if (c.tipo==="aluno") return edAbrirTroca(c);
   if (!edEditavel(c)) return;
   const original = td.innerText; let cancelado = false, tecla = null;
+  { const m = document.getElementById("ed-menu"); if (m) m.remove(); }
   td.contentEditable = "true"; td.classList.add("ed-editando");
   if (inicial != null) td.textContent = inicial;
   td.focus();
@@ -1526,7 +1552,7 @@ function edEditar(td, inicial){
     td.removeEventListener("blur", fim); td.removeEventListener("keydown", tecla);
     if (cancelado){ td.innerText = original; return; }
     const texto = td.innerText.replace(/\r/g,"").replace(/\n+$/,"").trim();
-    if (texto === original.trim()) return;
+    if (texto === original.trim()){ edMenu(); return; }
     edSnapshot(); edAplicarTexto(c, texto); c.t = texto; edMudou();
   };
   tecla = ev => {
@@ -1604,6 +1630,22 @@ function edInserir(novo){
   const bl = edBlocos(), {pos, depoisDe} = ed.sel[0] ? edPosicaoDe(ed.sel[0]) : {pos:"depois_balizamento", depoisDe:null};
   novo.posicao = novo.posicao || pos;
   if (depoisDe) bl.splice(bl.indexOf(depoisDe)+1, 0, novo); else bl.push(novo);
+  // entra logo abaixo da parte selecionada (ou no fim, antes do escalante)
+  const d = docDe(S.escalas[ui.data]), ordem = (ui.edGrade && ui.edGrade.ordemGrupos ? ui.edGrade.ordemGrupos : []).slice();
+  const g = ed.sel[0] ? ed.sel[0].closest("tr").dataset.grupo : null, k = ordem.indexOf(g);
+  ordem.splice(k>=0 ? k+1 : ordem.length, 0, "x"+novo.id);
+  d.ordem = ordem;
+}
+// muda uma parte de lugar (arrastando ou pelo menu)
+function edMoverGrupo(g, alvo, antes){
+  const ordem = (ui.edGrade.ordemGrupos||[]).slice(); if (!ordem.includes(g) || g===alvo) return;
+  ordem.splice(ordem.indexOf(g), 1);
+  let k = alvo==="__inicio" ? 0 : alvo==="__fim" ? ordem.length : ordem.indexOf(alvo) + (antes ? 0 : 1);
+  if (k<0) k = ordem.length;
+  ordem.splice(k, 0, g);
+  if (JSON.stringify(ordem)===JSON.stringify(ui.edGrade.ordemGrupos)) return;
+  edSnapshot(); docDe(S.escalas[ui.data]).ordem = ordem;
+  ui.edAviso = `“${nomeGrupo(g)}” mudou de lugar.`; edSalvar(true);
 }
 function edNaSecao(fn, msg){
   const c = ed.sel[0] && edCel(ed.sel[0]);
@@ -1654,7 +1696,35 @@ const acoesEd = {
   "apagar-secao"(){
     const c = ed.sel[0] && edCel(ed.sel[0]); if (!c || c.tipo!=="extra" || !confirm("Apagar esta seção da escala?")) return;
     edSnapshot(); const d = docDe(S.escalas[ui.data]);
-    d.blocos = (d.blocos||[]).filter((b,i)=>String(b.id || ("i"+i))!==String(c.bloco)); ui.edAviso = "Seção apagada."; edSalvar(true);
+    d.blocos = (d.blocos||[]).filter((b,i)=>String(b.id || ("i"+i))!==String(c.bloco));
+    if (Array.isArray(d.ordem)) d.ordem = d.ordem.filter(g=>g!=="x"+c.bloco);
+    ui.edAviso = "Seção apagada."; edSalvar(true);
+  },
+  "apagar-linha"(){
+    const c = ed.sel[0] && edCel(ed.sel[0]); if (!c) return;
+    if (c.tipo==="extra" && (c.parte==="celula" || c.parte==="nota")) return acoesEd["menos-linha"]();
+    return acoesEd.ocultar();
+  },
+  "inserir-linha"(){
+    const c = ed.sel[0] && edCel(ed.sel[0]); if (!c || c.tipo!=="extra") return;
+    if (c.parte==="nota") return edNaSecao((x,cc)=>{ x.notas.splice(cc.r+1, 0, "NOVA LINHA"); }, "Linha livre incluída.");
+    return acoesEd["mais-linha"]();
+  },
+  "inserir-coluna"(){ edNaSecao((x,c)=>{ if (x.n>=5) return "A escala tem no máximo 5 colunas.";
+    const j = c.j==null ? x.n : c.j+1; x.cols.splice(j, 0, "NOVA"); x.linhas.forEach(l=>l.splice(j, 0, "—")); x.n++; }, "Coluna incluída."); },
+  "mover-cima"(){ const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo, o = ui.edGrade.ordemGrupos, k = o.indexOf(g); if (k>0) edMoverGrupo(g, o[k-1], true); },
+  "mover-baixo"(){ const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo, o = ui.edGrade.ordemGrupos, k = o.indexOf(g); if (k>=0 && k<o.length-1) edMoverGrupo(g, o[k+1], false); },
+  "tirar-secao"(){
+    const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo; if (!g) return;
+    if (g.startsWith("x")) return acoesEd["apagar-secao"]();
+    if (!confirm(`Tirar “${nomeGrupo(g)}” do documento? Os alunos continuam escalados; só não sai no PDF. Dá para voltar depois.`)) return;
+    edSnapshot(); const d = docDe(S.escalas[ui.data]); d.ocultasSec = (d.ocultasSec||[]).filter(x=>x!==g).concat([g]);
+    ui.edAviso = `“${nomeGrupo(g)}” tirado do documento.`; edSalvar(true);
+  },
+  "voltar-secao"(){
+    const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo; if (!g) return;
+    edSnapshot(); const d = docDe(S.escalas[ui.data]); d.ocultasSec = (d.ocultasSec||[]).filter(x=>x!==g);
+    ui.edAviso = `“${nomeGrupo(g)}” de volta no documento.`; edSalvar(true);
   },
   padrao(){
     if (!confirm("Tirar tudo o que foi acrescentado e mudado e voltar ao padrão do modelo, daqui para frente?")) return;
@@ -1706,17 +1776,142 @@ document.addEventListener("change", ev=>{
   else if (el.id==="ed-posicao"){ const c = ed.sel[0] && edCel(ed.sel[0]), b = c && edBloco(c.bloco); if (b){ edSnapshot(); b.posicao = el.value; ui.edAviso = "Seção movida."; edSalvar(true); } }
   else if (el.id==="ed-guardada" && el.value!==""){ const g = (S.cfg.secoesGuardadas||[])[+el.value]; if (g){ edSnapshot(); const n = Object.assign(copia(g), {id: novoIdEd()}); if (ed.sel[0]) delete n.posicao; edInserir(n); ui.edAviso = `Seção “${g.titulo}” inserida.`; edSalvar(true); } }
 });
+/* menu que aparece ao lado da célula selecionada (como o botão direito do Excel) */
+function edItensMenu(){
+  const td = ed.sel[0]; if (!td) return [];
+  const c = edCel(td), tr = td.closest("tr"), g = tr.dataset.grupo, oculta = tr.classList.contains("ed-oculta");
+  const l = ui.edGrade.find(x=>x.k===tr.dataset.linha) || {}, ordem = ui.edGrade.ordemGrupos || [], movel = ordem.includes(g), k = ordem.indexOf(g);
+  const it = [];
+  if (l.secOculta) return [["voltar-secao", "↩ Voltar “"+nomeGrupo(g)+"” para o documento"]];
+  if (oculta) return [["mostrar", "↩ Voltar esta linha para o documento"]];
+  if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno…"]);
+  else if (edEditavel(c)) it.push(["texto", "Escrever / corrigir"]);
+  if (c.tipo==="extra"){
+    if (c.parte==="celula"){ it.push(["inserir-linha", "Inserir linha abaixo"], ["apagar-linha", "Apagar linha", 1]);
+      it.push(["inserir-coluna", "Inserir coluna à direita"], ["menos-coluna", "Apagar coluna", 1]);
+      if (c.r>0) it.push(["juntar", "Juntar com a célula de cima"]); if (c.rs>1) it.push(["separar", "Separar células"]); }
+    else if (c.parte==="nota") it.push(["inserir-linha", "Inserir linha abaixo"], ["apagar-linha", "Apagar linha", 1]);
+    else if (c.parte==="coluna") it.push(["inserir-coluna", "Inserir coluna à direita"], ["menos-coluna", "Apagar coluna", 1], ["mais-linha", "Inserir linha"]);
+    else if (c.parte==="titulo") it.push(["mais-linha", "Inserir linha"], ["mais-nota", "Inserir linha livre (texto)"]);
+  } else if (l.ocultavel) it.push(["apagar-linha", "Apagar linha", 1]);
+  if (movel){
+    it.push(["—", nomeGrupo(g)]);
+    if (k>0) it.push(["mover-cima", "↑ Mover para cima"]);
+    if (k<ordem.length-1) it.push(["mover-baixo", "↓ Mover para baixo"]);
+    it.push(["nova-secao", "Inserir seção nova abaixo"]);
+    if (g.startsWith("x")) it.push(["guardar", "Guardar para usar em outros dias"], ["apagar-secao", "Apagar esta seção", 1]);
+    else it.push(["tirar-secao", "Tirar esta parte do documento", 1]);
+  }
+  return it;
+}
+function edMenu(){
+  const velho = document.getElementById("ed-menu"); if (velho) velho.remove();
+  const td = ed.sel[0];
+  if (ui.view!=="documento" || !podeEscrever || !td || td.isContentEditable || ed.sel.length>1 || !document.body.contains(td)) return;
+  const itens = edItensMenu(); if (!itens.length) return;
+  const m = document.createElement("div"); m.id = "ed-menu"; m.className = "ed-menu"; m.setAttribute("role", "menu");
+  m.innerHTML = itens.map(([a, t, perigo])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
+    : `<button type="button" role="menuitem" data-menu="${a}"${perigo ? ' class="perigo"' : ""}>${esc(t)}</button>`).join("");
+  document.body.appendChild(m);
+  // fica na margem, fora da folha, na altura da célula (não cobre nenhuma célula);
+  // sem espaço dos lados (celular), vira uma faixa no rodapé da tela
+  const r = td.getBoundingClientRect(), f = $("#ed-folha").getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  let x = null;
+  if (innerWidth - f.right >= mw + 12) x = f.right + 6;
+  else if (f.left >= mw + 12) x = f.left - mw - 6;
+  if (x === null){ m.classList.add("ed-menu-baixo"); return; }
+  let y = Math.min(Math.max(8, r.top), innerHeight - mh - 8);
+  m.style.left = (x + scrollX) + "px"; m.style.top = (y + scrollY) + "px";
+}
+document.addEventListener("click", ev=>{
+  const b = ev.target.closest && ev.target.closest("#ed-menu [data-menu]"); if (!b) return;
+  const a = b.dataset.menu, c = ed.sel[0] && edCel(ed.sel[0]);
+  if (a==="trocar" && c) return edAbrirTroca(c);
+  if (a==="texto" && ed.sel[0]){ document.getElementById("ed-menu").remove(); return edEditar(ed.sel[0]); }
+  if (acoesEd[a]) acoesEd[a]();
+});
+document.addEventListener("contextmenu", ev=>{
+  if (ui.view!=="documento") return;
+  const td = ev.target.closest && ev.target.closest("#ed-tab td"); if (!td) return;
+  ev.preventDefault(); if (!ed.sel.includes(td)) edSelecionar(td); else edMenu();
+});
+window.addEventListener("scroll", ()=>{ if (ed.sel.length) edMenu(); }, {passive:true});
+/* alças ⠿ à esquerda de cada parte: arrastar para mudar de lugar */
+function edTopo(el, ate){ let y = 0; while (el && el!==ate){ y += el.offsetTop; el = el.offsetParent; } return y; }
+function edAlcas(){
+  const caixa = $("#ed-alcas"), folha = $("#ed-folha"); if (!caixa || !folha || !podeEscrever) return;
+  caixa.innerHTML = "";
+  (ui.edGrade.ordemGrupos||[]).forEach(g=>{
+    const trs = [...document.querySelectorAll(`#ed-tab tr[data-grupo="${CSS.escape(g)}"]`)]; if (!trs.length) return;
+    const top = edTopo(trs[0], folha), alt = edTopo(trs[trs.length-1], folha) + trs[trs.length-1].offsetHeight - top;
+    const a = document.createElement("button"); a.type = "button"; a.className = "ed-alca"; a.dataset.grupo = g;
+    a.style.top = top + "px"; a.style.height = Math.max(alt, 14) + "px";
+    a.title = `Arraste para mudar de lugar: ${nomeGrupo(g)}`; a.setAttribute("aria-label", `Mover ${nomeGrupo(g)} (arraste; ou use as setas ↑ ↓)`);
+    a.innerHTML = "<span>⠿</span>";
+    caixa.appendChild(a);
+  });
+}
+const edMarcaGrupo = (g, on, cls) => document.querySelectorAll(`#ed-tab tr[data-grupo="${CSS.escape(g)}"]`).forEach(tr=>tr.classList.toggle(cls||"ed-grupo-on", on));
+document.addEventListener("pointerover", ev=>{ const a = ev.target.closest && ev.target.closest(".ed-alca"); if (a) edMarcaGrupo(a.dataset.grupo, true); });
+document.addEventListener("pointerout", ev=>{ const a = ev.target.closest && ev.target.closest(".ed-alca"); if (a) edMarcaGrupo(a.dataset.grupo, false); });
+document.addEventListener("keydown", ev=>{
+  const a = ev.target.closest && ev.target.closest(".ed-alca"); if (!a) return;
+  const o = ui.edGrade.ordemGrupos, k = o.indexOf(a.dataset.grupo);
+  if (ev.key==="ArrowUp" && k>0){ ev.preventDefault(); edMoverGrupo(a.dataset.grupo, o[k-1], true); }
+  if (ev.key==="ArrowDown" && k<o.length-1){ ev.preventDefault(); edMoverGrupo(a.dataset.grupo, o[k+1], false); }
+});
+document.addEventListener("pointerdown", ev=>{
+  const a = ev.target.closest && ev.target.closest(".ed-alca"); if (!a || ev.button>0) return;
+  ev.preventDefault();
+  const g = a.dataset.grupo, folha = $("#ed-folha"), ind = document.createElement("div"); ind.className = "ed-indicador"; ind.hidden = true; folha.appendChild(ind);
+  const m = document.getElementById("ed-menu"); if (m) m.remove();
+  edMarcaGrupo(g, true, "ed-arrastando");
+  let alvo = null, moveu = false; const y0 = ev.clientY;
+  const trsDe = gg => [...document.querySelectorAll(`#ed-tab tr[data-grupo="${CSS.escape(gg)}"]`)];
+  const mover = e2 => {
+    if (Math.abs(e2.clientY - y0) > 4) moveu = true;
+    if (!moveu) return;
+    const tab = $("#ed-tab").getBoundingClientRect();
+    const el = document.elementFromPoint(Math.min(Math.max(e2.clientX, tab.left + 4), tab.right - 4), e2.clientY);
+    const tr = el && el.closest && el.closest("#ed-tab tr"); if (!tr) return;
+    const o = ui.edGrade.ordemGrupos; let gg = tr.dataset.grupo, antes;
+    if (gg==="cabecalho"){ alvo = {g:"__inicio", antes:true}; gg = o[0]; antes = true; }
+    else if (gg==="fim"){ alvo = {g:"__fim", antes:false}; gg = o[o.length-1]; antes = false; }
+    else { const trs = trsDe(gg), r1 = trs[0].getBoundingClientRect(), r2 = trs[trs.length-1].getBoundingClientRect();
+      antes = e2.clientY < (r1.top + r2.bottom)/2; alvo = {g: gg, antes}; }
+    const trs = trsDe(gg), ref = antes ? trs[0] : trs[trs.length-1];
+    ind.style.top = (edTopo(ref, folha) + (antes ? 0 : ref.offsetHeight) - 2) + "px"; ind.hidden = false;
+    if (e2.clientY < 60) scrollBy(0, -12); else if (e2.clientY > innerHeight - 60) scrollBy(0, 12);
+  };
+  const soltar = () => {
+    document.removeEventListener("pointermove", mover); document.removeEventListener("pointerup", soltar); document.removeEventListener("pointercancel", soltar);
+    ind.remove(); edMarcaGrupo(g, false, "ed-arrastando");
+    if (!moveu){ const td = trsDe(g)[0].querySelector("td"); if (td) edSelecionar(td); return; }
+    if (alvo) edMoverGrupo(g, alvo.g, alvo.antes);
+  };
+  document.addEventListener("pointermove", mover); document.addEventListener("pointerup", soltar); document.addEventListener("pointercancel", soltar);
+});
 window.addEventListener("beforeunload", ev=>{ if (ed.alterado){ ev.preventDefault(); ev.returnValue = ""; } });
 // depois de redesenhar: mantém a seleção e ajusta a folha à largura da tela
 function edDepoisRender(){
-  ed.sel = [];
+  ed.sel = []; { const m = document.getElementById("ed-menu"); if (m) m.remove(); }
   if (ui.view!=="documento" || !ui.edGrade) return;
   const z = $("#ed-zoom"), f = $("#ed-folha");
   if (z && f){ const k = Math.min(1, (z.clientWidth-2)/794); f.style.zoom = k<1 ? k : ""; }
   (ui.edSelChaves||[]).forEach(k=>{ const td = [...document.querySelectorAll("#ed-tab td")].find(x=>edCel(x).k===k); if (td){ td.classList.add("ed-on"); ed.sel.push(td); } });
-  edBarra();
+  edAlcas(); edBarra();
 }
-window.addEventListener("resize", ()=>{ if (ui.view==="documento"){ const z = $("#ed-zoom"), f = $("#ed-folha"); if (z && f){ const k = Math.min(1, (z.clientWidth-2)/794); f.style.zoom = k<1 ? k : ""; } } });
+window.addEventListener("resize", ()=>{ if (ui.view==="documento"){ const z = $("#ed-zoom"), f = $("#ed-folha"); if (z && f){ const k = Math.min(1, (z.clientWidth-2)/794); f.style.zoom = k<1 ? k : ""; } edAlcas(); edMenu(); } });
+document.addEventListener("keydown", ev=>{ if (ev.key==="Escape"){ const m = document.getElementById("ed-menu"); if (m && !document.querySelector("#ed-troca[open]")) m.remove(); } });
+document.addEventListener("click", ev=>{ if (ui.view!=="documento") { const m = document.getElementById("ed-menu"); if (m) m.remove(); } }, true);
+
+// clicar fora da folha, do menu e da barra tira a seleção
+document.addEventListener("pointerdown", ev=>{
+  if (ui.view!=="documento" || !ed.sel.length) return;
+  const t = ev.target;
+  if (t.closest && (t.closest("#ed-tab td") || t.closest("#ed-menu") || t.closest(".ed-barra") || t.closest("#ed-troca") || t.closest(".ed-alca"))) return;
+  ed.sel.forEach(x=>x.classList.remove("ed-on")); ed.sel = []; ui.edSelChaves = []; edBarra();
+});
 
 /* ===================== início ===================== */
 reindex();
