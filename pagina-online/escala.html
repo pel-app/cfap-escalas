@@ -166,6 +166,7 @@ code{font-family:var(--font-m);font-size:.85em}
 .ed-menu button{all:unset;box-sizing:border-box;width:100%;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:.88rem;color:var(--fg)}
 .ed-menu button:hover,.ed-menu button:focus-visible{background:var(--surface2);outline:none}
 .ed-menu button.perigo{color:var(--crit)}
+.ed-menu button[data-armed]{background:var(--crit);color:#fff;font-weight:600}
 .ed-menu-tit{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
 </style>
 <div id="raiz"></div>
@@ -1694,7 +1695,7 @@ const acoesEd = {
     try { await salvarCfg(); edAviso("Seção guardada: aparece em “+ Seção guardada…” em qualquer dia."); render(); } catch(_){ edAviso("Não foi possível guardar.", true); }
   },
   "apagar-secao"(){
-    const c = ed.sel[0] && edCel(ed.sel[0]); if (!c || c.tipo!=="extra" || !confirm("Apagar esta seção da escala?")) return;
+    const c = ed.sel[0] && edCel(ed.sel[0]); if (!c || c.tipo!=="extra") return;
     edSnapshot(); const d = docDe(S.escalas[ui.data]);
     d.blocos = (d.blocos||[]).filter((b,i)=>String(b.id || ("i"+i))!==String(c.bloco));
     if (Array.isArray(d.ordem)) d.ordem = d.ordem.filter(g=>g!=="x"+c.bloco);
@@ -1717,7 +1718,6 @@ const acoesEd = {
   "tirar-secao"(){
     const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo; if (!g) return;
     if (g.startsWith("x")) return acoesEd["apagar-secao"]();
-    if (!confirm(`Tirar “${nomeGrupo(g)}” do documento? Os alunos continuam escalados; só não sai no PDF. Dá para voltar depois.`)) return;
     edSnapshot(); const d = docDe(S.escalas[ui.data]); d.ocultasSec = (d.ocultasSec||[]).filter(x=>x!==g).concat([g]);
     ui.edAviso = `“${nomeGrupo(g)}” tirado do documento.`; edSalvar(true);
   },
@@ -1727,7 +1727,6 @@ const acoesEd = {
     ui.edAviso = `“${nomeGrupo(g)}” de volta no documento.`; edSalvar(true);
   },
   padrao(){
-    if (!confirm("Tirar tudo o que foi acrescentado e mudado e voltar ao padrão do modelo, daqui para frente?")) return;
     edSnapshot(); const e = S.escalas[ui.data]; e.doc = {};
     const r = document.querySelector("input[name=ed-alcance][value=frente]"); if (r) r.checked = true;
     ui.edAviso = "Documento de volta ao padrão, daqui para frente."; edSalvar(true);
@@ -1736,6 +1735,7 @@ const acoesEd = {
 document.addEventListener("click", ev=>{
   if (ui.view!=="documento") return;
   const b = ev.target.closest && ev.target.closest("[data-ed]");
+  if (b && b.dataset.ed==="padrao" && edArmar(b, "Confirmar: tirar tudo e voltar ao padrão?")) return;
   if (b){ const a = b.dataset.ed; if (a==="fundo" || a==="letra") edPintar(a, b.dataset.cor);
     else if (["alinhar","valign","negrito","italico","maior","menor","limpar"].includes(a)) edFormatar(a, b.dataset.v);
     else if (acoesEd[a]) acoesEd[a](); return; }
@@ -1776,6 +1776,13 @@ document.addEventListener("change", ev=>{
   else if (el.id==="ed-posicao"){ const c = ed.sel[0] && edCel(ed.sel[0]), b = c && edBloco(c.bloco); if (b){ edSnapshot(); b.posicao = el.value; ui.edAviso = "Seção movida."; edSalvar(true); } }
   else if (el.id==="ed-guardada" && el.value!==""){ const g = (S.cfg.secoesGuardadas||[])[+el.value]; if (g){ edSnapshot(); const n = Object.assign(copia(g), {id: novoIdEd()}); if (ed.sel[0]) delete n.posicao; edInserir(n); ui.edAviso = `Seção “${g.titulo}” inserida.`; edSalvar(true); } }
 });
+// pede confirmação no próprio botão: o 1º clique arma ("Clique de novo…"), o 2º executa
+function edArmar(b, texto){
+  if (b.hasAttribute("data-armed")) return false;
+  const t = b.textContent; b.setAttribute("data-armed", ""); b.textContent = texto;
+  setTimeout(()=>{ if (b.isConnected){ b.removeAttribute("data-armed"); b.textContent = t; } }, 4000);
+  return true;
+}
 /* menu que aparece ao lado da célula selecionada (como o botão direito do Excel) */
 function edItensMenu(){
   const td = ed.sel[0]; if (!td) return [];
@@ -1826,6 +1833,7 @@ function edMenu(){
 document.addEventListener("click", ev=>{
   const b = ev.target.closest && ev.target.closest("#ed-menu [data-menu]"); if (!b) return;
   const a = b.dataset.menu, c = ed.sel[0] && edCel(ed.sel[0]);
+  if (["apagar-secao","tirar-secao"].includes(a) && edArmar(b, a==="apagar-secao" ? "Clique de novo para apagar" : "Clique de novo para tirar")) return;
   if (a==="trocar" && c) return edAbrirTroca(c);
   if (a==="texto" && ed.sel[0]){ document.getElementById("ed-menu").remove(); return edEditar(ed.sel[0]); }
   if (acoesEd[a]) acoesEd[a]();
