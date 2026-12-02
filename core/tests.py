@@ -1,10 +1,15 @@
 """Testa se todas as telas abrem e as ações principais funcionam."""
 
+import io
+from datetime import date
+
 from django.contrib.auth.models import Group, User
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
+from alunos.models import Aluno, Impedimento
+from core.models import Configuracao
 from materiais.models import Cautela, Item
 from monitores.models import Monitor, Presenca
 
@@ -260,3 +265,71 @@ class DocumentosEManualTest(TestCase):
         self.assertRegex(textos, r"DISPOSITIVO [123] DE ORGANIZAÇÃO DA TROPA")
         self.assertIn("ALUNO DE DIA DA 2ª CIA", textos)
         self.assertIn("MANUTENÇÃO DO CFAP", textos)
+
+
+class DadosDaPaginaTest(TestCase):
+    """Importar › Dados da página: traz alunos, alterações, escalas e ajustes da página online."""
+
+    def setUp(self):
+        call_command("configurar_inicial", stdout=io.StringIO())
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+        self.dados = {
+            "formato": "cfap-escalas-pagina", "versao": 1, "exportado_em": "2026-12-02T10:00:00Z",
+            "config": {"escalante": "SD PM ESCALANTE", "assinante": "FULANO - CAP QOPM", "dispModo": "descendo",
+                       "dispRefData": "2026-12-02", "dispRefN": 1, "turma": "CFP 2026/2027",
+                       "companhias": "2ª CIA: 6-10\n3ª CIA: 11-15"},
+            "alunos": [[601, "ARAÚJO", 1], [602, "BARBOSA", 1], [701, "CAMPOS", 1], [1101, "DIAS", 0]],
+            "impedimentos": [{"id": "x", "n": 602, "tipo": "DM", "det": "atestado", "ini": "2026-12-01", "fim": "2026-12-05"}],
+            "escalas": {"2026-12-02": {"data": "2026-12-02", "modelo": "util", "disp": 1, "situacao": "publicada",
+                                       "oficial": "2º TEN EXEMPLO", "adjunto": "",
+                                       "vagas": [{"cia": "2ª CIA", "f": "adia", "n": 601, "t": "tit", "v": 1},
+                                                 {"cia": "2ª CIA", "f": "adia", "n": 701, "t": "sob", "v": 1},
+                                                 {"cia": None, "f": "aux", "n": 9999, "t": "tit", "v": 1}],
+                                       "manut": [{"local": "REFEITÓRIO", "p": 6}, {"local": "ANEXO I", "p": 7}]}},
+            "brasoes": {},
+        }
+
+    def enviar(self):
+        import json
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        arq = SimpleUploadedFile("cfap-dados.json", json.dumps(self.dados).encode(), "application/json")
+        r = self.client.post(reverse("importar"), {"tipo": "pagina", "arquivo": arq})
+        self.assertContains(r, "Confirmar e trazer os dados")
+        return self.client.post(reverse("importar"), {"tipo": "pagina_confirmar"}, follow=True)
+
+    def test_traz_tudo_e_nao_duplica(self):
+        from escalas.models import EscalaDia, Manutencao, Servico
+        r = self.enviar()
+        self.assertContains(r, "Dados da página trazidos: 4 alunos novos")
+        self.assertContains(r, "1 vaga(s) tinham aluno que não está na lista")
+        self.assertEqual(Aluno.objects.get(numero=601).pelotao.companhia.nome, "2ª CIA")
+        self.assertFalse(Aluno.objects.get(numero=1101).ativo)
+        self.assertEqual(Impedimento.objects.get().tipo, "dispensa_medica")
+        e = EscalaDia.objects.get(data=date(2026, 12, 2))
+        self.assertEqual((e.situacao, e.dispositivo, e.oficial_dia), ("publicada", 1, "2º TEN EXEMPLO"))
+        self.assertEqual(Servico.objects.get(data=e.data, tipo="sobreaviso").aluno.numero, 701)
+        self.assertEqual(Manutencao.objects.filter(data=e.data).count(), 2)
+        self.assertEqual(Configuracao.atual().escalante, "SD PM ESCALANTE")
+        # o dia seguinte continua o rodízio: o sobreaviso de ontem (701) vira titular
+        from escalas import regras
+        regras.gerar_dia(date(2026, 12, 3))
+        from escalas.models import Funcao
+        adia = Funcao.objects.get(nome="Aluno de Dia")
+        self.assertEqual(Servico.objects.get(data=date(2026, 12, 3), funcao=adia, companhia__nome="2ª CIA",
+                                             tipo="titular").aluno.numero, 701)
+        # enviar de novo não duplica nem muda o dia existente
+        r = self.enviar()
+        self.assertContains(r, "1 dias já existiam")
+        self.assertEqual(Impedimento.objects.count(), 1)
+        self.assertEqual(Servico.objects.filter(data=e.data).count(), 3)
+
+    def test_arquivo_errado(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        r = self.client.post(reverse("importar"), {"tipo": "pagina", "arquivo": SimpleUploadedFile("x.json", b'{"a":1}')}, follow=True)
+        self.assertContains(r, "não é a cópia dos dados da página")
+
+    def test_app_instalavel(self):
+        r = self.client.get("/manifest.webmanifest")
+        self.assertEqual(r.json()["display"], "standalone")
+        self.assertEqual(self.client.get("/sw.js")["Content-Type"], "application/javascript")
+        self.assertContains(self.client.get(reverse("painel")), 'rel="manifest"')

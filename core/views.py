@@ -226,6 +226,45 @@ def importar(request):
     resultado = None
     tipo = request.POST.get("tipo") if request.method == "POST" else None
 
+    # --- cópia dos dados da página online: resumo e depois confirma ---
+    if tipo == "pagina":
+        import json
+        import tempfile
+
+        from . import dados_pagina
+        arquivo = request.FILES.get("arquivo")
+        try:
+            dados = dados_pagina.validar(json.loads(arquivo.read().decode("utf-8-sig")) if arquivo else None)
+        except (ValueError, UnicodeDecodeError) as e:
+            messages.error(request, str(e) if isinstance(e, dados_pagina.ArquivoInvalido)
+                           else "Não foi possível ler o arquivo. Envie o .json baixado em Ajustes da página.")
+            return redirect("importar")
+        # guarda o arquivo até a confirmação (pode ter brasões e muitas escalas: não cabe bem na sessão)
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+            json.dump(dados, f)
+        request.session["dados_pagina"] = f.name
+        return render(request, "core/importar.html", {"aba": "importar", "resumo_pagina": dados_pagina.resumo(dados)})
+    if tipo == "pagina_confirmar":
+        import json
+        import os
+
+        from . import dados_pagina
+        caminho = request.session.pop("dados_pagina", None)
+        if not caminho or not os.path.exists(caminho):
+            messages.error(request, "O envio expirou. Envie o arquivo de novo.")
+            return redirect("importar")
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                r = dados_pagina.importar(json.load(f), request.user)
+        finally:
+            os.remove(caminho)
+        messages.success(request, f"Dados da página trazidos: {r['alunos_novos']} alunos novos, {r['alunos_atualizados']} atualizados, "
+                                  f"{r['impedimentos']} alterações, {r['escalas']} escalas"
+                                  + (f" ({r['escalas_puladas']} dias já existiam e ficaram como estavam)" if r["escalas_puladas"] else "") + ".")
+        if r["sem_aluno"]:
+            messages.warning(request, f"{r['sem_aluno']} vaga(s) tinham aluno que não está na lista; ficaram em branco.")
+        return redirect("escala")
+
     # --- documentos e texto colado: primeiro mostra a prévia ---
     if tipo in ("documento", "texto"):
         try:

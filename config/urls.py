@@ -8,6 +8,7 @@ from django.urls import path
 
 from acessos import views as acessos
 from alunos import views as alunos
+from core import app as app_cel
 from core import views as core
 from escalas import views as escalas
 from materiais import views as materiais
@@ -18,6 +19,10 @@ admin.site.site_title = "CFAP"
 admin.site.index_title = "Cadastros e configurações"
 
 urlpatterns = [
+    # App no celular/computador (Adicionar à tela inicial / Instalar)
+    path("manifest.webmanifest", app_cel.manifesto, name="manifesto"),
+    path("sw.js", app_cel.service_worker, name="service_worker"),
+    path("offline/", app_cel.offline, name="offline"),
     # Login
     path("entrar/", auth_views.LoginView.as_view(), name="login"),
     path("sair/", auth_views.LogoutView.as_view(), name="logout"),

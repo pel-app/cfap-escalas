@@ -678,6 +678,17 @@ async function garantirGeradorPDF(){
   if (typeof new window.jspdf.jsPDF().autoTable !== "function") await carregarScript(LIBS_PDF.autotable);
   if (typeof new window.jspdf.jsPDF().autoTable !== "function") throw new Error("o complemento de tabelas do PDF não carregou");
 }
+async function exportarTudo(){
+  const dados = {formato:"cfap-escalas-pagina", versao:1, exportado_em:new Date().toISOString(),
+    config:copia(S.cfg), alunos:S.alunos.map(a=>[a.n,a.g,a.a]), impedimentos:copia(S.imp), escalas:copia(S.escalas), brasoes:copia(S.bras)};
+  const nome = `cfap-dados-${hoje()}.json`;
+  const blob = new Blob([JSON.stringify(dados)], {type:"application/json"});
+  if (downloads){
+    try { await downloads.save({filename:nome, data:blob}); flash(`Cópia salva: ${nome}.`); render(); return; }
+    catch(err){ if (err && err.code==="declined"){ flash("Download cancelado.", "warn"); render(); return; } }
+  }
+  baixarDireto(URL.createObjectURL(blob), nome); flash(`Cópia gerada: ${nome}.`); render();
+}
 function baixarDireto(url, nome){
   try { const a = document.createElement("a"); a.href = url; a.download = nome; a.rel = "noopener"; a.style.display = "none";
         document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(), 1000); return true; }
@@ -1090,6 +1101,9 @@ function vAjustes(){
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
     <div class="field"><label for="c-dias">Dias de antecedência</label><input id="c-dias" type="number" min="0" max="14" value="${+c.diasAntecedencia||3}" data-cfg="diasAntecedencia"${dis}></div></div>
     <p class="hint">Ao abrir a página, hoje e os próximos dias são gerados se ainda não existirem. Dias já gerados nunca são alterados automaticamente.</p></section>
+  <section class="panel"><h2>Cópia dos dados / sistema próprio</h2>
+    <p class="hint">Baixa um arquivo com tudo o que está aqui (alunos, alterações, escalas, ajustes e brasões). Serve de cópia de segurança e para levar os dados ao <b>sistema próprio do CFAP</b> (funciona no celular e no computador, sem o Claude): lá, em <b>Importar › Dados da página</b>, envie este arquivo.</p>
+    <div class="toolbar"><button class="btn" data-act="exportar-tudo">Baixar cópia dos dados (.json)</button></div></section>
   ${podeEscrever?`<section class="panel"><h2>Apagar dados</h2><div class="toolbar"><button class="btn ghost danger" data-act="apagar-alunos" data-confirm>Apagar todos os alunos</button><button class="btn ghost danger" data-act="apagar-escalas" data-confirm>Apagar todas as escalas</button></div></section>`:""}`;
 }
 
@@ -1204,6 +1218,7 @@ document.addEventListener("click", async ev=>{
       if (!n || !g){ flash("Informe o número e o nome de guerra.", "crit"); }
       else { const a = aluno(n); if (a){ a.g = g; a.a = 1; } else S.alunos.push({n, g, a:1}); await salvarAlunos(); flash(`${nomeAl(n)} ${a?"atualizado":"cadastrado"} (${pelDe(n)}º pelotão).`); } }
     else if (act==="desligar"){ const a = aluno(+b.dataset.n); a.a = a.a===0 ? 1 : 0; await salvarAlunos(); flash(`${nomeAl(a.n)} ${a.a===0?"desligado: sai das próximas escalas":"reativado"}.`); }
+    else if (act==="exportar-tudo"){ await exportarTudo(); }
     else if (act==="ficticios"){ S.alunos = alunosFicticios(); await salvarAlunos(); flash("1.000 alunos fictícios carregados para teste (marcados “TESTE”). Apague em Ajustes quando subir a lista real."); geracaoAutomatica(); }
     else if (act==="imp"){ const n = parseInt(($("#i-n").value||"").replace(/\D/g,""),10), ini = $("#i-ini").value, fim = $("#i-fim").value;
       if (!aluno(n)) flash("Informe o número de um aluno cadastrado.", "crit");

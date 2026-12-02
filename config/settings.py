@@ -10,6 +10,15 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# No servidor online, as configurações ficam no arquivo .env (fora do GitHub), criado
+# por preparar_servidor.py: uma por linha, NOME=valor. O que já estiver no ambiente vale mais.
+_env = BASE_DIR / ".env"
+if _env.exists():
+    for _linha in _env.read_text(encoding="utf-8").splitlines():
+        if "=" in _linha and not _linha.lstrip().startswith("#"):
+            _k, _v = _linha.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip())
+
 # --- Segurança -------------------------------------------------------------
 # Em produção, defina CFAP_SECRET_KEY com um valor longo e aleatório.
 SECRET_KEY = os.environ.get(
@@ -22,6 +31,16 @@ ALLOWED_HOSTS = [
     for h in os.environ.get("CFAP_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if h.strip()
 ]
+
+# Endereço público (ex.: https://cfap.pythonanywhere.com) — necessário para os formulários no servidor online.
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.environ.get("CFAP_ORIGENS", "").split(",") if o.strip()
+]
+if not DEBUG:
+    # online (https): cookies só por conexão segura
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = os.environ.get("CFAP_HTTPS", "1") == "1"
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = SESSION_COOKIE_SECURE
 
 # --- Aplicações ------------------------------------------------------------
 INSTALLED_APPS = [
@@ -77,7 +96,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        # CFAP_DB_PATH: onde fica o arquivo do banco (no servidor online, fora da pasta do código)
+        "NAME": os.environ.get("CFAP_DB_PATH") or BASE_DIR / "db.sqlite3",
     }
 }
 
@@ -94,8 +114,10 @@ LOGIN_REDIRECT_URL = "painel"
 LOGOUT_REDIRECT_URL = "login"
 
 # A sessão expira após 12 horas e ao fechar o navegador (computadores compartilhados).
-SESSION_COOKIE_AGE = 12 * 60 * 60
-SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+# No celular (app na tela inicial) dá para manter conectado por mais dias: CFAP_SESSAO_DIAS=30.
+_dias = int(os.environ.get("CFAP_SESSAO_DIAS", "0") or 0)
+SESSION_COOKIE_AGE = _dias * 24 * 60 * 60 if _dias else 12 * 60 * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = not _dias
 
 # --- Idioma e fuso ---------------------------------------------------------
 LANGUAGE_CODE = "pt-br"
@@ -110,7 +132,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # --- Arquivos enviados (brasões) --------------------------------------------
 MEDIA_URL = "arquivos/"
-MEDIA_ROOT = BASE_DIR / "arquivos"
+MEDIA_ROOT = Path(os.environ["CFAP_ARQUIVOS"]) if os.environ.get("CFAP_ARQUIVOS") else BASE_DIR / "arquivos"
 # Limite de envio (documentos com a relação de alunos)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024

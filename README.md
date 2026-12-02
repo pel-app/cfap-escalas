@@ -13,6 +13,12 @@ Feito em **Python 3.12+** com **Django 5.2 LTS**. Não há framework de JavaScri
 
 ---
 
+## Usar em qualquer celular e computador (online, grátis, sem o Claude)
+
+Siga **[COLOCAR-ONLINE.md](COLOCAR-ONLINE.md)**: o sistema fica num endereço próprio (PythonAnywhere, plano gratuito),
+abre em Android, iPhone e computador e pode ser instalado como app na tela inicial. Os dados da página do claude.ai
+são trazidos em **Importar › Dados da página online**.
+
 ## Instalar num computador (sem programação, grátis)
 
 1. Instale o **Python** (gratuito): https://www.python.org/downloads/ — no Windows, **marque "Add python.exe to PATH"**.

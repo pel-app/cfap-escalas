@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Escalas CFAP{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/sistema.css' %}">
+  <!-- app instalável: Android (Instalar app) e iPhone (Compartilhar › Adicionar à Tela de Início) -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#25381f">
+  <link rel="icon" type="image/png" href="{% static 'app/favicon-32.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'app/apple-touch-icon.png' %}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Escalas CFAP">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body{% block body_attrs %}{% endblock %}>
 <header class="top">
@@ -55,5 +64,13 @@
   {% block conteudo %}{% endblock %}
 </main>
 <script src="{% static 'js/sistema.js' %}"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  {% if user.is_authenticated %}navigator.serviceWorker.register("/sw.js").catch(function(){});
+  {% else %}/* sem login (ex.: depois de Sair): apaga as telas guardadas neste aparelho */
+  if (window.caches) caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); });
+  navigator.serviceWorker.register("/sw.js").catch(function(){});{% endif %}
+}
+</script>
 </body>
 </html>

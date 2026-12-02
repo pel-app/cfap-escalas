@@ -456,6 +456,10 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
         (s.funcao_id, s.companhia_id, s.vaga): s.aluno_id
         for s in Servico.objects.filter(data=ontem, tipo="sobreaviso", aluno__isnull=False)
     }
+    # quem foi sobreaviso ontem e pode entrar hoje fica guardado para a própria função
+    # (outra função não pode “pegá-lo” antes, ex.: o Auxiliar antes do Aluno de Dia)
+    reservados = {aid for aid in sobreavisos_ontem.values()
+                  if aid in p.por_id and not p.situacao(aid, data, "titular").bloqueado}
     cias = companhias_ativas()
     novos, usados = [], set()
 
@@ -482,7 +486,7 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
                         usados.add(aid)
             faltam = [i for i, a in enumerate(titulares) if a is None]
             if faltam:
-                extra = p.rodizio(f, cia, data, len(faltam), "titular", excluir=usados)
+                extra = p.rodizio(f, cia, data, len(faltam), "titular", excluir=usados | reservados)
                 for i, a in zip(faltam, extra):
                     titulares[i] = a
                     usados.add(a.pk)
@@ -490,7 +494,7 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
                 criar(f, cia, v, "titular", a)
             if f.tem_sobreaviso:
                 ref = titulares[0].pelotao.numero if titulares and titulares[0] and titulares[0].pelotao_id else None
-                reservas = p.rodizio(f, cia, data, f.vagas, "sobreaviso", excluir=usados, depois_de=ref)
+                reservas = p.rodizio(f, cia, data, f.vagas, "sobreaviso", excluir=usados | reservados, depois_de=ref)
                 for v in range(1, f.vagas + 1):
                     criar(f, cia, v, "sobreaviso", reservas[v - 1] if v <= len(reservas) else None)
 

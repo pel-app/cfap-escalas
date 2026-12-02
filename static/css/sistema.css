@@ -272,3 +272,16 @@ details.panel>summary{cursor:pointer;list-style:none}details.panel>summary::-web
 .ed-ico[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .ed-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
 .ed-tam{font-family:var(--font-m);font-size:.8rem;min-width:2.6em;text-align:center;color:var(--muted)}
+
+/* Celular: topo mais baixo para sobrar espaço para a escala; abas roláveis de lado */
+@media (max-width:600px){
+  .top .wrap{padding-block:8px;gap:8px 10px}
+  .crest{width:28px;height:32px}
+  .brand span{display:none}
+  .top .user{font-size:.82rem;gap:6px}
+  .top .user a,.top .user button{padding:4px 8px}
+  .tabs .wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tabs a{white-space:nowrap}
+}
+/* App aberto da tela inicial do iPhone: respeita a área do relógio/notch */
+@supports(padding:max(0px)){ .top{padding-top:env(safe-area-inset-top)} }

@@ -10,6 +10,26 @@
 </section>
 {% endif %}
 
+<section class="panel" id="pagina"><h2>Dados da página online (claude.ai)</h2>
+  <p class="hint" style="margin:0">Para trazer tudo o que foi feito na página “Escalas CFAP”: lá, em <b>Ajustes › Baixar cópia dos dados (.json)</b>; aqui, envie o arquivo. Vêm os alunos, as alterações (DM, licença…), as escalas já geradas (o rodízio continua de onde parou), os ajustes do documento e os brasões. Dias que já existem aqui não são substituídos; pode enviar de novo sem duplicar.</p>
+  {% if resumo_pagina %}
+  <div class="flash info" style="margin-top:10px">
+    Arquivo de {{ resumo_pagina.exportado_em }}: <b>{{ resumo_pagina.alunos }}</b> alunos{% if resumo_pagina.teste %} ({{ resumo_pagina.teste }} marcados “TESTE”, fictícios){% endif %},
+    <b>{{ resumo_pagina.impedimentos }}</b> alterações, <b>{{ resumo_pagina.escalas }}</b> escalas{% if resumo_pagina.escalas_existentes %} ({{ resumo_pagina.escalas_existentes }} já existem aqui e ficam como estão){% endif %},
+    {{ resumo_pagina.brasoes }} brasão(ões).
+  </div>
+  <form class="toolbar" method="post">{% csrf_token %}<input type="hidden" name="tipo" value="pagina_confirmar">
+    <button class="btn" type="submit">Confirmar e trazer os dados</button>
+    <a class="btn ghost" href="{% url 'importar' %}">Cancelar</a></form>
+  {% else %}
+  <form class="form" method="post" enctype="multipart/form-data" style="grid-template-columns:1fr;margin-top:10px">{% csrf_token %}
+    <input type="hidden" name="tipo" value="pagina">
+    <div class="field"><label for="arq-pagina">Arquivo da página (cfap-dados-….json)</label><input id="arq-pagina" type="file" name="arquivo" accept=".json,application/json" required></div>
+    <div><button class="btn" type="submit">Ver o que vai entrar</button></div>
+  </form>
+  {% endif %}
+</section>
+
 <section class="panel"><h2>Alunos a partir de documento</h2>
   <p class="hint" style="margin:0">Envie um PDF, um Word (.docx) ou um texto com a relação de alunos: boletim, relação da turma ou até uma escala já publicada. O sistema encontra os alunos no formato <b>AL SD PM 1018 YONE</b> (ou "1018 YONE", um por linha) e mostra uma prévia para você conferir e corrigir antes de salvar. O pelotão vem do número.</p>
   <div class="cols2">

@@ -64,3 +64,13 @@ não é programador.
 - Os dados salvos na página hoje são **1.000 alunos fictícios de teste** ("(TESTE)"); falta subir a lista real.
 - O link público ("Atualizar link público") ainda não foi feito com dados reais.
 - Sistema Python ainda sem servidor (PostgreSQL, HTTPS, backup — ver README).
+
+## Online e app (sem depender do Claude)
+- Produção: `preparar_servidor.py` (PythonAnywhere; cria `.env` fora do Git, venv em ~/.venvs/cfap, dados em ~/cfap-dados)
+  e o guia `COLOCAR-ONLINE.md`. settings lê `.env` (CFAP_SECRET_KEY, CFAP_DEBUG=0, CFAP_ALLOWED_HOSTS, CFAP_ORIGENS,
+  CFAP_DB_PATH, CFAP_ARQUIVOS, CFAP_SESSAO_DIAS). Sem DEBUG: cookies seguros e redireciona para https.
+- App instalável: `core/app.py` (manifest.webmanifest, sw.js na raiz, /offline/), ícones em static/app/.
+  O service worker guarda telas visitadas para consulta offline; sem login, o cache é apagado.
+- Dados da página: na página, Ajustes › "Baixar cópia dos dados" (`exportarTudo`, formato `cfap-escalas-pagina`);
+  aqui, Importar › Dados da página (`core/dados_pagina.py`). Não substitui dias já existentes; não duplica alterações.
+- `gerar_dia` reserva os sobreavisos de ontem para a própria função (outra função não pode pegá-los antes).

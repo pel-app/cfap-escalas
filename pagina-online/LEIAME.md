@@ -51,3 +51,7 @@ O PDF sai da mesma grade (`montarGrade` → `corpoPDF`). O formato (`e.doc`) val
   tem uma alça ⠿ à esquerda da folha: arrastar muda o lugar. A ordem fica em `doc.ordem`; partes tiradas em `doc.ocultasSec`.
 - Ao selecionar uma célula aparece um menu na margem (no celular, no rodapé): apagar/inserir linha, apagar/inserir
   coluna, juntar, separar, mover para cima/baixo, inserir seção, tirar a parte, guardar, apagar seção (`edItensMenu`).
+
+## Cópia dos dados / sistema próprio
+Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa alunos, alterações, escalas, ajustes e brasões.
+É o arquivo que o sistema em Python importa (Importar › Dados da página online) para funcionar sem o Claude.
