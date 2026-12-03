@@ -67,14 +67,14 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   altere esses dados** sem pedido explícito; não use dados fictícios no lugar dos reais.
 - A versão no ar pode ter um bloco `<script type="application/json" id="dados-publicos">` mais novo que o
   arquivo do repositório (é a "versão pública" para quem abre o link sem login). **Antes de publicar, leia a
-  versão no ar e preserve esse bloco**, ou peça ao usuário para clicar em "Atualizar link público" depois.
+  versão no ar e preserve esse bloco**, ou peça ao usuário para marcar a escala como publicada de novo depois.
 - `CABECA` e `MARCACAO` no início do script precisam continuar iguais ao topo do arquivo.
 - Depois de publicar, atualize `pagina-online/escala.html` no repositório com a mesma versão.
 
 ## Pendências conhecidas
 
 - Os dados salvos na página hoje são **1.000 alunos fictícios de teste** ("(TESTE)"); falta subir a lista real.
-- O link público ("Atualizar link público") ainda não foi feito com dados reais.
+- O link público (atualizado ao tocar "Marcar como publicada"; não há mais botão próprio) ainda não foi feito com dados reais.
 - Sistema Python ainda sem servidor (PostgreSQL, HTTPS, backup — ver README).
 
 ## Online e app (sem depender do Claude)
