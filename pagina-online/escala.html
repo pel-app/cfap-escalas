@@ -2034,10 +2034,11 @@ function edMenu(){
     m.style.width = larg + "px";
     m.style.left = ((tela - larg)/2 + scrollX) + "px";
   } else { m.classList.add("ed-menu-lado"); m.style.left = (x + scrollX) + "px"; }
+  edMenuAbrindo = true; clearTimeout(edMenuTimer); edMenuTimer = setTimeout(()=>{ edMenuAbrindo = false; }, 300);
   edMontarSentinelas(); edPosMenu();
 }
 // parte da página que está aparecendo agora (também dentro do claude.ai, onde a página fica numa moldura)
-let edVis = null, edSent = null;
+let edVis = null, edSent = null, edMenuAbrindo = false, edMenuTimer = null;
 const edVisMapa = new Map();
 // faixas invisíveis de 40px ao longo da página: o navegador avisa quais estão aparecendo
 function edMontarSentinelas(){
@@ -2053,7 +2054,7 @@ function edMontarSentinelas(){
     es.forEach(e=>{ if (e.isIntersecting) edVisMapa.set(e.target, [e.intersectionRect.top + scrollY, e.intersectionRect.bottom + scrollY]); else edVisMapa.delete(e.target); });
     let t = Infinity, b = -Infinity; edVisMapa.forEach(([a, z])=>{ t = Math.min(t, a); b = Math.max(b, z); });
     edVis = edVisMapa.size ? {top: t - scrollY, bottom: b - scrollY} : {top: 0, bottom: 0};
-    edPosMenu();
+    if (edMenuAbrindo){ edMenuAbrindo = false; edPosMenu(); }   // só ao abrir; depois o menu rola junto com a célula
   }, {threshold: [0, .25, .5, .75, 1]});
   [...c.children].forEach(d=>io.observe(d));
   edSent = {alt, el: c, io};
@@ -2107,8 +2108,8 @@ document.addEventListener("contextmenu", ev=>{
   const td = ev.target.closest && ev.target.closest("#ed-tab td"); if (!td) return;
   ev.preventDefault(); if (!ed.sel.includes(td)) edSelecionar(td); else edMenu();
 });
-window.addEventListener("scroll", ()=>{ if (ed.sel.length) edPosMenu(); }, {passive:true});
-if (window.visualViewport){ visualViewport.addEventListener("resize", ()=>edPosMenu()); visualViewport.addEventListener("scroll", ()=>edPosMenu()); }
+// rolando a tela o menu vai junto com a célula (não fica parado); só a pinça o deixa parado
+if (window.visualViewport) visualViewport.addEventListener("resize", ()=>{ if (!edPinca) edPosMenu(); });   // teclado abriu/fechou
 /* alças ⠿ à esquerda de cada parte: arrastar para mudar de lugar */
 function edTopo(el, ate){ let y = 0; while (el && el!==ate){ y += el.offsetTop; el = el.offsetParent; } return y; }
 function edAlcas(){
@@ -2198,10 +2199,11 @@ function edAjustarFolha(){
 // pinça (dois dedos) sobre a folha
 let edPinca = null;
 document.addEventListener("touchstart", ev=>{
-  const z = ev.target.closest && ev.target.closest("#ed-zoom"); if (!z || ev.touches.length!==2) return;
+  const z = ev.target.closest && ev.target.closest("#ed-zoom, #ed-menu") && $("#ed-zoom"); if (!z || ev.touches.length!==2) return;
   const [a, b] = ev.touches, zr = z.getBoundingClientRect();
   edPinca = {d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY) || 1, z0: ui.edZoom||1, k0: edEscala(z),
-    cx: (a.clientX+b.clientX)/2 - zr.left, cy: (a.clientY+b.clientY)/2 - zr.top, sl: z.scrollLeft};
+    cx: (a.clientX+b.clientX)/2 - zr.left, cy: (a.clientY+b.clientY)/2 - zr.top, sl: z.scrollLeft,
+    mt: (m => m ? m.getBoundingClientRect().top : null)(document.getElementById("ed-menu"))};   // o menu fica parado na tela durante a pinça
 }, {passive:true});
 document.addEventListener("touchmove", ev=>{
   if (!edPinca || ev.touches.length!==2) return;
@@ -2215,11 +2217,17 @@ document.addEventListener("touchmove", ev=>{
   z.scrollLeft = (edPinca.sl + edPinca.cx) * r - edPinca.cx;   // o ponto entre os dedos fica no lugar
   const dy = z.getBoundingClientRect().top + edPinca.cy * r - (y0 + edPinca.cy);
   if (Math.abs(dy) > 1){ scrollBy(0, dy); }
-  edPinca.k0 = k; edPinca.sl = z.scrollLeft; edPinca.cy = edPinca.cy * r; edPosMenu();
+  edPinca.k0 = k; edPinca.sl = z.scrollLeft; edPinca.cy = edPinca.cy * r;
+  { const m = document.getElementById("ed-menu"); if (m && edPinca.mt != null) m.style.top = (edPinca.mt + scrollY) + "px"; }
 }, {passive:false});
-document.addEventListener("touchend", ev=>{ if (edPinca && ev.touches.length<2){ edPinca = null; edAlcas(); edPosMenu(); } });
+document.addEventListener("touchend", ev=>{ if (edPinca && ev.touches.length<2){ edPinca = null; edAlcas(); edMenuSeTampar(); } });
+// depois da pinça o menu continua onde estava; só sai do lugar se ficou em cima da célula
+function edMenuSeTampar(){
+  const m = document.getElementById("ed-menu"), td = ed.sel[0]; if (!m || !td) return;
+  const b = m.getBoundingClientRect(), c = td.getBoundingClientRect();
+  if (!(b.bottom <= c.top || b.top >= c.bottom || b.right <= c.left || b.left >= c.right)) edPosMenu();
+}
 document.addEventListener("gesturestart", ev=>{ if (ev.target.closest && ev.target.closest("#ed-zoom, #ed-menu")) ev.preventDefault(); });   // iPhone
-document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ed-zoom" && ed.sel.length) edPosMenu(); }, true);
 window.addEventListener("resize", ()=>{ if (ui.view==="documento"){ edAjustarFolha(); edAlcas(); edMenu(); } });
 document.addEventListener("keydown", ev=>{ if (ev.key==="Escape"){ const m = document.getElementById("ed-menu"); if (m && !document.querySelector("#ed-troca[open]")) m.remove(); } });
 document.addEventListener("click", ev=>{ if (ui.view!=="documento") { const m = document.getElementById("ed-menu"); if (m) m.remove(); } }, true);
