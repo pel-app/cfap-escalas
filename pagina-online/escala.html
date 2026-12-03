@@ -186,6 +186,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-tab td.ed-on{outline:2px solid #2b6cb0;outline-offset:-2px;box-shadow:inset 0 0 0 9999px rgba(43,108,176,.12)}
 .ed-tab td.ed-editando{outline:2px solid #c05621;cursor:text;box-shadow:none}
 .ed-tab td:focus{outline:2px solid #2b6cb0;outline-offset:-2px}
+.ed-tab td.ed-feito{animation:edFeito 1.6s ease-out}
+@keyframes edFeito{0%,35%{box-shadow:inset 0 0 0 9999px rgba(56,161,105,.5)}100%{box-shadow:inset 0 0 0 9999px rgba(56,161,105,0)}}
 .ed-tab tr.ed-oculta td{opacity:.35;text-decoration:line-through}
 .ed-ass{text-align:center;font:10.2px/1.3 Arial,Helvetica,sans-serif;padding:44px 0 6px}
 .ed-ass small{font-size:9px}
@@ -2100,7 +2102,7 @@ document.addEventListener("click", ev=>{
   if (["apagar-secao","tirar-secao"].includes(a) && edArmar(b, a==="apagar-secao" ? "Clique de novo para apagar" : "Clique de novo para tirar")) return;
   if (a==="trocar" && c) return edAbrirTroca(c);
   if (a==="texto" && ed.sel[0]){ document.getElementById("ed-menu").remove(); return edEditar(ed.sel[0]); }
-  if (acoesEd[a]) acoesEd[a]();
+  if (acoesEd[a]){ ed.mostrar = true; acoesEd[a](); }
 });
 document.addEventListener("mousedown", ev=>{ if (ev.target.closest && ev.target.closest("#ed-menu")) ev.preventDefault(); });
 document.addEventListener("contextmenu", ev=>{
@@ -2173,7 +2175,24 @@ function edDepoisRender(){
   const z = $("#ed-zoom"), f = $("#ed-folha");
   edAjustarFolha();
   (ui.edSelChaves||[]).forEach(k=>{ const td = [...document.querySelectorAll("#ed-tab td")].find(x=>edCel(x).k===k); if (td){ td.classList.add("ed-on"); ed.sel.push(td); } });
+  if (z && ui.edSL) z.scrollLeft = ui.edSL;          // folha aproximada: continua no mesmo pedaço
+  if (ed.mostrar){ ed.mostrar = false; const td = ed.sel[0]; if (td){ ui.edFeito = {k: edCel(td).k, desde: Date.now()}; edMostrarFeito(td); } }
+  edPiscar();
   edAlcas(); edBarra();
+}
+// depois de uma ação do menu: leva a tela até onde mudou e pisca em verde, para ver que foi feito
+function edMostrarFeito(td){
+  const {top: vt, bot: vb} = edAreaVisivel(), r = td.getBoundingClientRect(), z = $("#ed-zoom");
+  const zr = z ? z.getBoundingClientRect() : null;
+  const fora = r.top < vt + 8 || r.bottom > vb - 8 || (zr && (r.right < zr.left + 8 || r.left > zr.right - 8));
+  if (fora){ try { td.scrollIntoView({block: "center", inline: "nearest"}); } catch(_){ td.scrollIntoView(); } }
+}
+// a linha que mudou pisca em verde (continua piscando mesmo se a folha for redesenhada ao salvar)
+function edPiscar(){
+  const f = ui.edFeito; if (!f) return;
+  const passou = Date.now() - f.desde; if (passou > 1600){ ui.edFeito = null; return; }
+  const td = [...document.querySelectorAll("#ed-tab td")].find(x=>edCel(x).k===f.k); if (!td) return;
+  td.closest("tr").querySelectorAll("td").forEach(c=>{ c.style.animationDelay = (-passou) + "ms"; c.classList.add("ed-feito"); setTimeout(()=>c.classList.remove("ed-feito"), 1650 - passou); });
 }
 // reduz a folha (794px, tamanho A4) para caber na tela, igual em qualquer celular (Android, iPhone) e computador.
 // Com dois dedos a folha aproxima/afasta AQUI DENTRO (não a página toda): o menu e os botões ficam sempre do tamanho normal.
@@ -2220,6 +2239,7 @@ document.addEventListener("touchmove", ev=>{
   edPinca.k0 = k; edPinca.sl = z.scrollLeft; edPinca.cy = edPinca.cy * r;
   { const m = document.getElementById("ed-menu"); if (m && edPinca.mt != null) m.style.top = (edPinca.mt + scrollY) + "px"; }
 }, {passive:false});
+document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ed-zoom") ui.edSL = ev.target.scrollLeft; }, true);
 document.addEventListener("touchend", ev=>{ if (edPinca && ev.touches.length<2){ edPinca = null; edAlcas(); edMenuSeTampar(); } });
 // depois da pinça o menu continua onde estava; só sai do lugar se ficou em cima da célula
 function edMenuSeTampar(){
