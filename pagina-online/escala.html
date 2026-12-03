@@ -170,7 +170,12 @@ code{font-family:var(--font-m);font-size:.85em}
 /* iPhone/Android: não deixar o navegador aumentar letras sozinho (a folha é reduzida para caber na tela) */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-folha,.ed-folha *{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-.ed-zoom{overflow:hidden;padding:4px 0 var(--ed-folga,4px)}
+.ed-zoom{overflow:hidden;padding:4px 0 var(--ed-folga,4px);touch-action:pan-x pan-y}
+/* aproximado com dois dedos: a folha cresce aqui dentro e arrasta para o lado; a tela e o menu ficam do tamanho normal */
+.ed-zoom.ed-ampliado{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.ed-tamanho{margin:0 auto}
+.ed-tamanho>.ed-folha{margin:0}
+.ed-menu{touch-action:pan-x pan-y}
 .ed-folha{width:794px;min-height:1123px;margin:0 auto;background:#fff;color:#000;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:72px 28px 40px;box-sizing:border-box}
 .ed-moldura{border:1px solid #000}
 .ed-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 3px;font:10.7px/1.38 Arial,Helvetica,sans-serif;text-align:center}
@@ -205,8 +210,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-indicador{position:absolute;left:26px;right:26px;height:4px;background:#2b6cb0;border-radius:2px;z-index:3;pointer-events:none;box-shadow:0 0 0 2px rgba(43,108,176,.25)}
 .ed-menu{position:absolute;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.2);padding:4px;display:flex;flex-direction:column;width:200px}
 /* celular: o menu abre colado na célula tocada (abaixo dela; sem espaço, acima), sempre onde se está editando */
-.ed-menu.ed-menu-baixo{position:absolute;width:auto;border-radius:10px;padding:6px 8px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:2px;border:2px solid #2b6cb0;box-shadow:0 8px 26px rgba(0,0,0,.28)}
-.ed-menu.ed-menu-baixo button{padding:10px 10px;font-size:.95rem}
+.ed-menu.ed-menu-baixo{position:absolute;width:auto;border-radius:8px;padding:3px 5px 5px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0 2px;border:2px solid #2b6cb0;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.ed-menu.ed-menu-baixo button{padding:7px 8px;font-size:.82rem;line-height:1.25}
+.ed-menu.ed-menu-baixo .ed-menu-tit{font-size:.62rem;padding:5px 8px 1px;margin-top:2px}
 .ed-menu.ed-menu-baixo .ed-menu-tit{grid-column:1/-1}
 .ed-menu button{all:unset;box-sizing:border-box;width:100%;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:.88rem;color:var(--fg)}
 .ed-menu button:hover,.ed-menu button:focus-visible{background:var(--surface2);outline:none}
@@ -2021,9 +2027,9 @@ function edMenu(){
   else if (f.left >= mw + 12) x = f.left - mw - 6;
   if (x === null){
     m.classList.add("ed-menu-baixo");
-    const larg = Math.min(document.documentElement.clientWidth - 12, 560);
+    const tela = document.documentElement.clientWidth, larg = Math.min(tela - 12, 480);
     m.style.width = larg + "px";
-    m.style.left = (Math.max(6, f.left + (f.width - larg)/2) + scrollX) + "px";
+    m.style.left = ((tela - larg)/2 + scrollX) + "px";   // sempre centrado na tela, mesmo com a folha aproximada
     const h = m.offsetHeight, docAlt = document.documentElement.scrollHeight;
     const abaixo = r.bottom + scrollY + 6, acima = r.top + scrollY - h - 6;
     m.style.top = (abaixo + h <= docAlt - 4 || acima < 0 ? abaixo : acima) + "px";
@@ -2112,22 +2118,52 @@ function edDepoisRender(){
   (ui.edSelChaves||[]).forEach(k=>{ const td = [...document.querySelectorAll("#ed-tab td")].find(x=>edCel(x).k===k); if (td){ td.classList.add("ed-on"); ed.sel.push(td); } });
   edAlcas(); edBarra();
 }
-// reduz a folha (794px, tamanho A4) para caber na tela, igual em qualquer celular (Android, iPhone) e computador
+// reduz a folha (794px, tamanho A4) para caber na tela, igual em qualquer celular (Android, iPhone) e computador.
+// Com dois dedos a folha aproxima/afasta AQUI DENTRO (não a página toda): o menu e os botões ficam sempre do tamanho normal.
 let edObs = null;
+const edEscala = z => Math.min(2, Math.min(1, (z.clientWidth-2)/794) * (ui.edZoom||1));
 function edAjustarFolha(){
   const z = $("#ed-zoom"), f = $("#ed-folha"); if (!z || !f) return;
-  const k = Math.min(1, (z.clientWidth-2)/794);
-  f.style.zoom = "";
-  f.style.transformOrigin = "top left";
-  f.style.transform = k<1 ? `scale(${k})` : "";
-  f.style.marginLeft = k<1 ? "0" : "";
-  z.style.height = k<1 ? Math.ceil(f.offsetHeight*k + 8) + "px" : "";
+  let t = f.parentElement;
+  if (!t.classList.contains("ed-tamanho")){ t = document.createElement("div"); t.className = "ed-tamanho"; z.insertBefore(t, f); t.appendChild(f); }
+  const k = edEscala(z);
+  f.style.zoom = ""; f.style.transformOrigin = "top left";
+  f.style.transform = k!==1 ? `scale(${k})` : "";
+  t.style.width = Math.ceil(794*k) + "px";
+  t.style.height = Math.ceil(f.offsetHeight*k) + "px";
+  z.style.height = "";
+  z.classList.toggle("ed-ampliado", (ui.edZoom||1) > 1.01);
   if (window.ResizeObserver && (!edObs || edObs.alvo!==f)){   // a folha cresce ao digitar: acompanha a altura
     if (edObs) edObs.disconnect();
-    edObs = new ResizeObserver(()=>{ const zz = $("#ed-zoom"), ff = $("#ed-folha"); if (zz && ff && ff.style.transform) zz.style.height = Math.ceil(ff.offsetHeight*Math.min(1,(zz.clientWidth-2)/794) + 8) + "px"; });
+    edObs = new ResizeObserver(()=>{ const zz = $("#ed-zoom"), ff = $("#ed-folha"); if (zz && ff && ff.parentElement.classList.contains("ed-tamanho")) ff.parentElement.style.height = Math.ceil(ff.offsetHeight*edEscala(zz)) + "px"; });
     edObs.alvo = f; edObs.observe(f);
   }
 }
+// pinça (dois dedos) sobre a folha
+let edPinca = null;
+document.addEventListener("touchstart", ev=>{
+  const z = ev.target.closest && ev.target.closest("#ed-zoom"); if (!z || ev.touches.length!==2) return;
+  const [a, b] = ev.touches, zr = z.getBoundingClientRect();
+  edPinca = {d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY) || 1, z0: ui.edZoom||1, k0: edEscala(z),
+    cx: (a.clientX+b.clientX)/2 - zr.left, cy: (a.clientY+b.clientY)/2 - zr.top, sl: z.scrollLeft};
+}, {passive:true});
+document.addEventListener("touchmove", ev=>{
+  if (!edPinca || ev.touches.length!==2) return;
+  ev.preventDefault();   // não deixa o navegador aproximar a página inteira
+  const z = $("#ed-zoom"); if (!z) return;
+  const [a, b] = ev.touches, d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+  const fit = Math.min(1, (z.clientWidth-2)/794);
+  ui.edZoom = Math.max(1, Math.min(2/fit, edPinca.z0 * d / edPinca.d));
+  const k = edEscala(z), r = k / edPinca.k0, y0 = z.getBoundingClientRect().top;
+  edAjustarFolha();
+  z.scrollLeft = (edPinca.sl + edPinca.cx) * r - edPinca.cx;   // o ponto entre os dedos fica no lugar
+  const dy = z.getBoundingClientRect().top + edPinca.cy * r - (y0 + edPinca.cy);
+  if (Math.abs(dy) > 1){ scrollBy(0, dy); }
+  edPinca.k0 = k; edPinca.sl = z.scrollLeft; edPinca.cy = edPinca.cy * r;
+}, {passive:false});
+document.addEventListener("touchend", ev=>{ if (edPinca && ev.touches.length<2){ edPinca = null; edAlcas(); edMenu(); } });
+document.addEventListener("gesturestart", ev=>{ if (ev.target.closest && ev.target.closest("#ed-zoom, #ed-menu")) ev.preventDefault(); });   // iPhone
+document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ed-zoom" && ed.sel.length && !edPinca) edMenu(); }, true);
 window.addEventListener("resize", ()=>{ if (ui.view==="documento"){ edAjustarFolha(); edAlcas(); edMenu(); } });
 document.addEventListener("keydown", ev=>{ if (ev.key==="Escape"){ const m = document.getElementById("ed-menu"); if (m && !document.querySelector("#ed-troca[open]")) m.remove(); } });
 document.addEventListener("click", ev=>{ if (ui.view!=="documento") { const m = document.getElementById("ed-menu"); if (m) m.remove(); } }, true);
