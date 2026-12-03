@@ -175,7 +175,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-zoom.ed-ampliado{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .ed-tamanho{margin:0 auto}
 .ed-tamanho>.ed-folha{margin:0}
-.ed-menu{touch-action:pan-x pan-y}
+.ed-menu{touch-action:pan-x pan-y;padding-right:34px!important}
+.ed-menu button.ed-menu-x{position:absolute;top:3px;right:3px;width:30px;height:30px;padding:0!important;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--muted);border-radius:6px}
 .ed-folha{width:794px;min-height:1123px;margin:0 auto;background:#fff;color:#000;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:72px 28px 40px;box-sizing:border-box}
 .ed-moldura{border:1px solid #000}
 .ed-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 3px;font:10.7px/1.38 Arial,Helvetica,sans-serif;text-align:center}
@@ -1647,7 +1648,7 @@ function vDocumento(){
         <label class="ed-radio"><input type="radio" name="ed-alcance" value="dia"${doc.soDia?" checked":""}> só em ${fmt(d)}</label>
         <span id="ed-aviso" class="muted" role="status" aria-live="polite">${esc(ui.edAviso||"")}</span></div>
     </div>
-    <p class="hint ed-dica">Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…). Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
+    <p class="hint ed-dica">Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…), que fica na tela até tocar no ✕. Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
   }
   const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.12).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
   h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-alcas" id="ed-alcas"></div><div class="ed-moldura">
@@ -1741,19 +1742,19 @@ function edEditar(td, inicial){
   if (c.tipo==="aluno") return edAbrirTroca(c);
   if (!edEditavel(c)) return;
   const original = td.innerText; let cancelado = false, tecla = null;
-  { const m = document.getElementById("ed-menu"); if (m) m.remove(); }
   td.contentEditable = "true"; td.classList.add("ed-editando");
   if (inicial != null) td.textContent = inicial;
   td.focus();
   const r = document.createRange(); r.selectNodeContents(td); if (inicial != null) r.collapse(false);
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  if (ed.sel[0] !== td) edSelecionar(td); else edMenu();
   const fim = () => {
     td.contentEditable = "false"; td.classList.remove("ed-editando");
     td.removeEventListener("blur", fim); td.removeEventListener("keydown", tecla);
-    if (cancelado){ td.innerText = original; return; }
+    if (cancelado){ td.innerText = original; edMenu(); return; }
     const texto = td.innerText.replace(/\r/g,"").replace(/\n+$/,"").trim();
     if (texto === original.trim()){ edMenu(); return; }
-    edSnapshot(); edAplicarTexto(c, texto); c.t = texto; edMudou();
+    edSnapshot(); edAplicarTexto(c, texto); c.t = texto; edMudou(); edMenu();
   };
   tecla = ev => {
     ev.stopPropagation();
@@ -2013,15 +2014,17 @@ function edItensMenu(){
 function edMenu(){
   const velho = document.getElementById("ed-menu"); if (velho) velho.remove();
   const td = ed.sel[0];
-  if (ui.view!=="documento" || !podeEscrever || !td || td.isContentEditable || ed.sel.length>1 || !document.body.contains(td)) return;
-  const itens = edItensMenu(); if (!itens.length) return;
+  if (ui.view!=="documento" || !podeEscrever || !td || ed.sel.length>1 || !document.body.contains(td)) return;
+  // escrevendo na célula: o menu continua na tela, com Pronto / Desfazer
+  const itens = td.isContentEditable ? [["pronto", "✓ Pronto"], ["cancelar-texto", "↩ Desfazer o que escrevi"]] : edItensMenu();
+  if (!itens.length) return;
   const m = document.createElement("div"); m.id = "ed-menu"; m.className = "ed-menu"; m.setAttribute("role", "menu");
-  m.innerHTML = itens.map(([a, t, perigo])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
+  m.innerHTML = `<button type="button" class="ed-menu-x" data-menu="fechar" aria-label="Fechar o menu" title="Fechar">✕</button>` +
+    itens.map(([a, t, perigo])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
     : `<button type="button" role="menuitem" data-menu="${a}"${perigo ? ' class="perigo"' : ""}>${esc(t)}</button>`).join("");
   document.body.appendChild(m);
-  // fica na margem, fora da folha, na altura da célula (não cobre nenhuma célula);
-  // sem espaço dos lados (celular), vira uma faixa no rodapé da tela
-  const r = td.getBoundingClientRect(), f = $("#ed-folha").getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  // computador com espaço: na margem ao lado da folha; celular: faixa centrada na tela
+  const f = $("#ed-folha").getBoundingClientRect(), mw = m.offsetWidth;
   let x = null;
   if (innerWidth - f.right >= mw + 12) x = f.right + 6;
   else if (f.left >= mw + 12) x = f.left - mw - 6;
@@ -2029,30 +2032,83 @@ function edMenu(){
     m.classList.add("ed-menu-baixo");
     const tela = document.documentElement.clientWidth, larg = Math.min(tela - 12, 480);
     m.style.width = larg + "px";
-    m.style.left = ((tela - larg)/2 + scrollX) + "px";   // sempre centrado na tela, mesmo com a folha aproximada
-    const h = m.offsetHeight, docAlt = document.documentElement.scrollHeight;
-    const abaixo = r.bottom + scrollY + 6, acima = r.top + scrollY - h - 6;
-    m.style.top = (abaixo + h <= docAlt - 4 || acima < 0 ? abaixo : acima) + "px";
-    try { m.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(_){}
-    return;
+    m.style.left = ((tela - larg)/2 + scrollX) + "px";
+  } else { m.classList.add("ed-menu-lado"); m.style.left = (x + scrollX) + "px"; }
+  edMontarSentinelas(); edPosMenu();
+}
+// parte da página que está aparecendo agora (também dentro do claude.ai, onde a página fica numa moldura)
+let edVis = null, edSent = null;
+const edVisMapa = new Map();
+// faixas invisíveis de 40px ao longo da página: o navegador avisa quais estão aparecendo
+function edMontarSentinelas(){
+  if (!window.IntersectionObserver || window.top === window) return;
+  const alt = document.documentElement.scrollHeight, n = Math.ceil(alt/40);
+  if (edSent && edSent.alt === alt && document.body.contains(edSent.el)) return;
+  if (edSent){ edSent.io.disconnect(); edSent.el.remove(); } edVisMapa.clear();
+  const c = document.createElement("div"); c.setAttribute("aria-hidden", "true");
+  c.style.cssText = `position:absolute;left:0;top:0;width:1px;height:${alt}px;pointer-events:none;opacity:0;overflow:hidden`;
+  for (let k = 0; k < n; k++){ const d = document.createElement("div"); d.style.height = (k<n-1 ? 40 : alt - 40*(n-1)) + "px"; c.appendChild(d); }
+  document.body.appendChild(c);
+  const io = new IntersectionObserver(es=>{
+    es.forEach(e=>{ if (e.isIntersecting) edVisMapa.set(e.target, [e.intersectionRect.top + scrollY, e.intersectionRect.bottom + scrollY]); else edVisMapa.delete(e.target); });
+    let t = Infinity, b = -Infinity; edVisMapa.forEach(([a, z])=>{ t = Math.min(t, a); b = Math.max(b, z); });
+    edVis = edVisMapa.size ? {top: t - scrollY, bottom: b - scrollY} : {top: 0, bottom: 0};
+    edPosMenu();
+  }, {threshold: [0, .25, .5, .75, 1]});
+  [...c.children].forEach(d=>io.observe(d));
+  edSent = {alt, el: c, io};
+}
+function edAreaVisivel(){
+  let top = 0, bot = innerHeight;
+  const vv = window.visualViewport;
+  if (window.top === window && vv){ top = vv.offsetTop; bot = vv.offsetTop + vv.height; }   // inclui o teclado aberto
+  else if (edVis && edVis.bottom > edVis.top){ top = Math.max(0, edVis.top); bot = Math.min(innerHeight, edVis.bottom); }
+  const ab = document.querySelector(".tabs"); if (ab){ const r = ab.getBoundingClientRect(); if (r.bottom > top && r.top <= top + 2) top = r.bottom; }
+  return {top, bot};
+}
+// o menu fica sempre dentro da tela e nunca em cima da célula que está sendo mexida
+function edPosMenu(){
+  const m = document.getElementById("ed-menu"), td = ed.sel[0];
+  if (!m || !td || !document.body.contains(td)) return;
+  const r = td.getBoundingClientRect(), {top: vt, bot: vb} = edAreaVisivel(), gap = 6, mg = 4;
+  m.style.maxHeight = ""; m.style.overflowY = "";
+  let h = m.offsetHeight, y;
+  if (m.classList.contains("ed-menu-lado")){
+    y = Math.min(Math.max(vt + mg, r.top), vb - h - mg);
+  } else {
+    const abaixo = vb - r.bottom - gap - mg, acima = r.top - gap - vt - mg;
+    if (r.bottom <= vt) y = vt + mg;                 // célula ficou para cima: menu no alto da tela
+    else if (r.top >= vb) y = vb - h - mg;           // célula ficou para baixo: menu no pé da tela
+    else if (abaixo >= h) y = r.bottom + gap;
+    else if (acima >= h) y = r.top - gap - h;
+    else {                                           // pouco espaço: usa o lado maior e encolhe (rola dentro)
+      const lugar = Math.max(abaixo, acima, 90);
+      m.style.maxHeight = lugar + "px"; m.style.overflowY = "auto"; h = m.offsetHeight;
+      y = abaixo >= acima ? r.bottom + gap : r.top - gap - h;
+    }
   }
-  let y = Math.min(Math.max(8, r.top), innerHeight - mh - 8);
-  m.style.left = (x + scrollX) + "px"; m.style.top = (y + scrollY) + "px";
+  m.style.top = (y + scrollY) + "px";
 }
 document.addEventListener("click", ev=>{
   const b = ev.target.closest && ev.target.closest("#ed-menu [data-menu]"); if (!b) return;
   const a = b.dataset.menu, c = ed.sel[0] && edCel(ed.sel[0]);
+  if (a==="fechar"){ ed.sel.forEach(x=>x.classList.remove("ed-on")); ed.sel = []; ui.edSelChaves = []; return edBarra(); }
+  if (a==="pronto" || a==="cancelar-texto"){ const t = ed.sel[0]; if (!t || !t.isContentEditable) return edMenu();
+    if (a==="pronto") return t.blur();
+    return t.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); }
   if (["apagar-secao","tirar-secao"].includes(a) && edArmar(b, a==="apagar-secao" ? "Clique de novo para apagar" : "Clique de novo para tirar")) return;
   if (a==="trocar" && c) return edAbrirTroca(c);
   if (a==="texto" && ed.sel[0]){ document.getElementById("ed-menu").remove(); return edEditar(ed.sel[0]); }
   if (acoesEd[a]) acoesEd[a]();
 });
+document.addEventListener("mousedown", ev=>{ if (ev.target.closest && ev.target.closest("#ed-menu")) ev.preventDefault(); });
 document.addEventListener("contextmenu", ev=>{
   if (ui.view!=="documento") return;
   const td = ev.target.closest && ev.target.closest("#ed-tab td"); if (!td) return;
   ev.preventDefault(); if (!ed.sel.includes(td)) edSelecionar(td); else edMenu();
 });
-window.addEventListener("scroll", ()=>{ if (ed.sel.length) edMenu(); }, {passive:true});
+window.addEventListener("scroll", ()=>{ if (ed.sel.length) edPosMenu(); }, {passive:true});
+if (window.visualViewport){ visualViewport.addEventListener("resize", ()=>edPosMenu()); visualViewport.addEventListener("scroll", ()=>edPosMenu()); }
 /* alças ⠿ à esquerda de cada parte: arrastar para mudar de lugar */
 function edTopo(el, ate){ let y = 0; while (el && el!==ate){ y += el.offsetTop; el = el.offsetParent; } return y; }
 function edAlcas(){
@@ -2159,22 +2215,16 @@ document.addEventListener("touchmove", ev=>{
   z.scrollLeft = (edPinca.sl + edPinca.cx) * r - edPinca.cx;   // o ponto entre os dedos fica no lugar
   const dy = z.getBoundingClientRect().top + edPinca.cy * r - (y0 + edPinca.cy);
   if (Math.abs(dy) > 1){ scrollBy(0, dy); }
-  edPinca.k0 = k; edPinca.sl = z.scrollLeft; edPinca.cy = edPinca.cy * r;
+  edPinca.k0 = k; edPinca.sl = z.scrollLeft; edPinca.cy = edPinca.cy * r; edPosMenu();
 }, {passive:false});
-document.addEventListener("touchend", ev=>{ if (edPinca && ev.touches.length<2){ edPinca = null; edAlcas(); edMenu(); } });
+document.addEventListener("touchend", ev=>{ if (edPinca && ev.touches.length<2){ edPinca = null; edAlcas(); edPosMenu(); } });
 document.addEventListener("gesturestart", ev=>{ if (ev.target.closest && ev.target.closest("#ed-zoom, #ed-menu")) ev.preventDefault(); });   // iPhone
-document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ed-zoom" && ed.sel.length && !edPinca) edMenu(); }, true);
+document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ed-zoom" && ed.sel.length) edPosMenu(); }, true);
 window.addEventListener("resize", ()=>{ if (ui.view==="documento"){ edAjustarFolha(); edAlcas(); edMenu(); } });
 document.addEventListener("keydown", ev=>{ if (ev.key==="Escape"){ const m = document.getElementById("ed-menu"); if (m && !document.querySelector("#ed-troca[open]")) m.remove(); } });
 document.addEventListener("click", ev=>{ if (ui.view!=="documento") { const m = document.getElementById("ed-menu"); if (m) m.remove(); } }, true);
 
-// clicar fora da folha, do menu e da barra tira a seleção
-document.addEventListener("pointerdown", ev=>{
-  if (ui.view!=="documento" || !ed.sel.length) return;
-  const t = ev.target;
-  if (t.closest && (t.closest("#ed-tab td") || t.closest("#ed-menu") || t.closest(".ed-barra") || t.closest("#ed-troca") || t.closest(".ed-alca"))) return;
-  ed.sel.forEach(x=>x.classList.remove("ed-on")); ed.sel = []; ui.edSelChaves = []; edBarra();
-});
+// tocar fora da folha NÃO fecha o menu: ele fica na tela até tocar no ✕ (ou Esc no computador)
 
 /* ===================== início ===================== */
 reindex();
