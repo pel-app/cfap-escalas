@@ -1842,7 +1842,7 @@ function vAjustes(){
   <section class="panel"><h2>Companhias</h2><div class="field"><label for="c-cias">Uma por linha: nome: pelotão inicial-final</label><textarea id="c-cias" rows="5" data-cfg="companhias"${dis}>${esc(c.companhias)}</textarea></div>
     <p class="hint">O Aluno de Dia de cada companhia sai dos pelotões dela, um pelotão por dia (do menor número para o maior dentro do pelotão).</p></section>
   <section class="panel"><h2>Dispositivo de organização da tropa</h2>
-    <p class="hint">Nos dias úteis a escala traz “DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA” em destaque (vermelho sobre amarelo, na linha do HORÁRIO), em rodízio. Sábado e domingo não têm dispositivo. Num dia específico, dá para mudar o texto direto no <b>Documento</b>.</p>
+    <p class="hint">Nos dias úteis a escala traz “DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA” em destaque (vermelho sobre amarelo, na linha do HORÁRIO), em rodízio. Sábado e domingo/feriado não têm dispositivo. Num dia específico, dá para mudar o texto direto no <b>Documento</b>.</p>
     <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
       <div class="field"><label for="d-modo">Rodízio</label><select id="d-modo" data-cfg="dispModo"${dis}>
         ${[["descendo","Descendo: 3 → 2 → 1 → 3… (padrão)"],["subindo","Subindo: 1 → 2 → 3 → 1…"],["fixo","Fixo por dia da semana"],["nenhum","Não usar dispositivo"]].map(([v,t])=>`<option value="${v}"${(c.dispModo||"descendo")===v?" selected":""}>${t}</option>`).join("")}</select></div>

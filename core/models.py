@@ -89,7 +89,7 @@ class Configuracao(models.Model):
     ]
     DISP_NUMEROS = [(1, "Dispositivo 1"), (2, "Dispositivo 2"), (3, "Dispositivo 3")]
     disp_modo = models.CharField("rodízio dos dispositivos", max_length=10, choices=DISP_MODOS, default="descendo",
-                                 help_text="Só dias úteis; sábado e domingo não têm dispositivo.")
+                                 help_text="Só dias úteis; sábado e domingo/feriado não têm dispositivo.")
     disp_ref_data = models.DateField("em que dia útil…", default=referencia_dispositivo,
                                      help_text="Ponto de partida do rodízio (na escala assinada de 02/12/2026 foi o Dispositivo 1).")
     disp_ref_n = models.PositiveSmallIntegerField("…foi o dispositivo", choices=DISP_NUMEROS, default=1)
