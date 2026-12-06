@@ -337,7 +337,6 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .db-cia .val{font-family:var(--font-d);font-size:1.8rem;font-weight:700;line-height:1.05}
 .db-cia .barra{grid-template-columns:1fr 3em;margin:4px 0 0}
 .db-prox{border-top:1px solid var(--line);padding-top:6px;margin-top:4px}.db-prox b{display:block}
-.db-fontes{max-width:none}
 @media (max-width:860px){.db-linha{grid-template-columns:minmax(0,1fr)}}
 @media (min-width:641px) and (max-width:860px){.db-cal{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:640px){.db-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.db-kpi{padding:8px 10px}.db-kpi .val{font-size:1.6rem}
@@ -349,12 +348,8 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .db-hero-top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px 16px;flex-wrap:wrap}
 .db-hero h1{color:#fff;font-size:2rem}
 .db-data{font-size:.82rem;color:#c9d1f5;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
-.db-vivo{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 14px 6px 10px}
-.db-vivo i{width:10px;height:10px;border-radius:50%;background:var(--cfap-ouro,#f2c921);box-shadow:0 0 0 0 rgba(242,201,33,.6);animation:dbPulso 2s infinite;flex:none}
-.db-vivo.on i{background:#3ddc6a;box-shadow:0 0 0 0 rgba(61,220,106,.6)}
-.db-vivo b{display:block;font-size:.85rem;line-height:1.1}.db-vivo small{display:block;font-size:.72rem;color:#c9d1f5}
 @keyframes dbPulso{0%{box-shadow:0 0 0 0 rgba(242,201,33,.55)}70%{box-shadow:0 0 0 9px rgba(242,201,33,0)}100%{box-shadow:0 0 0 0 rgba(242,201,33,0)}}
-@media (prefers-reduced-motion:reduce){.db-vivo i{animation:none}}
+@media (prefers-reduced-motion:reduce){.db-pulso{animation:none}}
 .db-hero .db-kpi{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-left:4px solid rgba(255,255,255,.55);color:#fff;position:relative;backdrop-filter:blur(2px)}
 .db-hero .db-kpi:hover{background:rgba(255,255,255,.16);box-shadow:none}
 .db-hero .db-kpi.warn{border-left-color:var(--cfap-ouro,#f2c921)}
@@ -375,16 +370,9 @@ main.wrap .panel{box-shadow:0 1px 3px rgba(20,26,51,.06);border-radius:12px}
 .db-cia{border-radius:10px;background:var(--surface)}
 .db-cia:hover{box-shadow:0 2px 10px rgba(20,26,51,.08)}
 .so-cel-txt{display:none}@media (max-width:640px){.so-cel-txt{display:inline}}
-.db-fontes{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:stretch}
-.db-f{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface)}
-.db-f b{font-family:var(--font-d);font-size:1.05rem;letter-spacing:.02em}.db-f small{color:var(--muted);font-size:.8rem}
-.db-f.doc{border-style:solid}
-.db-seta{align-self:center;color:var(--muted);font-size:1.3rem}
-@media (max-width:860px){.db-fontes{grid-template-columns:minmax(0,1fr)}.db-seta{transform:rotate(90deg);justify-self:center}}
 @media (max-width:640px){
   .db-hero{padding:14px 12px 16px;border-radius:12px;gap:12px;margin-inline:-4px}
   .db-hero h1{font-size:1.55rem}
-  .db-vivo{width:100%;border-radius:10px}
   .db-hero .db-kpi .val{font-size:1.9rem}
   .db-kpi.anel{grid-column:1/-1;padding-right:80px}
   .db-kpi .db-anelbox{width:54px;height:54px}
@@ -398,8 +386,34 @@ main.wrap .panel{box-shadow:0 1px 3px rgba(20,26,51,.06);border-radius:12px}
   .db-dia-c .ev.sai,.db-dia-c .ev.volta{flex:0 0 auto}
   .db-cias{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:6px;margin-inline:-12px;padding-inline:12px;scrollbar-width:thin}
   .db-cia{flex:0 0 78%;scroll-snap-align:start}
-  .db-seta{display:none}.db-fontes{gap:8px}
 }
+/* ===== Início: equipe, companhias, pelotões, xerifes ===== */
+footer.wrap{display:none}
+.db-pulso{display:inline-block;width:11px;height:11px;border-radius:50%;background:#3ddc6a;vertical-align:middle;margin-left:6px;animation:dbPulso 2s infinite;box-shadow:0 0 0 0 rgba(61,220,106,.6)}
+.db-eq{display:flex;flex-direction:column}
+.db-eq-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 4px;border-bottom:1px solid var(--line)}
+.db-eq-l:last-child{border-bottom:0}
+.db-eq-l.faltou{background:color-mix(in srgb,var(--crit) 7%,transparent)}.db-eq-l.subst{background:color-mix(in srgb,var(--cfap-ouro,#f2c921) 12%,transparent)}
+.db-eq-n{flex:1 1 220px;display:flex;flex-direction:column;min-width:0}.db-eq-n>small:first-child{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.db-sts{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.db-st{font:inherit;font-size:.82rem;border:0;border-right:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 11px;cursor:pointer;min-height:36px}
+.db-st:last-child{border-right:0}.db-st.on.presente{background:var(--ok);color:#fff}.db-st.on.faltou{background:var(--crit);color:#fff}.db-st.on.subst{background:var(--cfap-ouro,#f2c921);color:#141a33}
+.db-por{flex:1 1 100%;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px}
+button.db-cia{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+.db-cia .ph{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.db-cia.aberta{outline:2px solid var(--accent);outline-offset:1px}
+.db-abre{color:var(--accent);font-weight:600;margin-top:4px}
+.db-pels-box{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.db-pels-box .ph{display:flex;justify-content:space-between;align-items:center}.db-pels-box h3{margin:0}
+.db-pels{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.db-pel{border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:3px;background:var(--surface)}
+.db-pel.adia{border-color:var(--ok)}.db-pel .ph{display:flex;justify-content:space-between;gap:6px}.db-pel .val{font-family:var(--font-d);font-size:1.4rem}
+.db-xer{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:.82rem;color:var(--muted)}
+.db-xer input{width:7.5em;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.db-sub{margin:6px 0 0}
+.db-reg{overflow-x:auto}.db-reg table{border-collapse:collapse;font-size:.82rem;min-width:100%}
+.db-reg th,.db-reg td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;white-space:nowrap}
+@media (max-width:640px){.db-kpis .db-kpi:last-child{grid-column:1/-1}.db-pels{grid-template-columns:minmax(0,1fr)}.db-st{padding:7px 9px}}
 /* ===== cores do brasão do CFAP (iguais ao site) ===== */
 :root{
   --cfap-azul:#0b1f7e;--cfap-vermelho:#d0101b;--cfap-ouro:#f2c921;
@@ -537,7 +551,7 @@ const copia = o => JSON.parse(JSON.stringify(o));  // os dados recebidos vêm co
 
 /* ===================== estado ===================== */
 let db = null, downloads = null, podeEscrever = true;
-const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}}, pronto:{alunos:false, escalas:false} };
+const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}}, xer:{dias:{}}, pronto:{alunos:false, escalas:false} };
 const ui = { view:"escala", data:hoje(), flash:null, previa:null, destaque:false, filtro:"", esc:null, busca2:"", altPrevia:null };
 
 function aluno(n){ return S.alunosMap.get(n); }
@@ -806,6 +820,7 @@ async function salvarAlunos(){
 }
 async function salvarImp(){ if (db) await db.doc("cfap/impedimentos").set({lista:S.imp}); }
 async function salvarServ(){ if (db) await db.doc("cfap/servico").set(S.serv); }
+async function salvarXer(){ if (db) await db.doc("cfap/xerifes").set(S.xer); }
 // Oficial de Dia / Adjunto / monitores do dia vindos dos documentos enviados em “Monitores e oficiais”
 function servDia(d){ const o = (S.serv.oficiais||{})[d] || {}; return {oficial: o.oficial || "", adjunto: o.adjunto || "", monitores: (S.serv.monitores||{})[d] || []}; }
 async function salvarCfg(){ reindex(); if (db) await db.doc("cfap/config").set(S.cfg); }
@@ -970,7 +985,7 @@ async function garantirGeradorPDF(){
 }
 async function exportarTudo(){
   const dados = {formato:"cfap-escalas-pagina", versao:1, exportado_em:new Date().toISOString(),
-    config:copia(S.cfg), alunos:S.alunos.map(a=>[a.n,a.g,a.a]), impedimentos:copia(S.imp), escalas:copia(S.escalas), brasoes:copia(S.bras), servico:copia(S.serv)};
+    config:copia(S.cfg), alunos:S.alunos.map(a=>[a.n,a.g,a.a]), impedimentos:copia(S.imp), escalas:copia(S.escalas), brasoes:copia(S.bras), servico:copia(S.serv), xerifes:copia(S.xer)};
   const nome = `cfap-dados-${hoje()}.json`;
   const blob = new Blob([JSON.stringify(dados)], {type:"application/json"});
   if (downloads){
@@ -1204,27 +1219,32 @@ function vInicio(){
   if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
   const d = hoje(), w = parse(d).getDay(), am = addDias(d,1);
   const nomeDia = x => { const s = DIAS[parse(x).getDay()]; return s.charAt(0)+s.slice(1).toLowerCase(); };
-  const lig = !!(window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap);   // true quando o sistema do CFAP estiver ligado
-  const agora = new Date(), hora = `${pad(agora.getHours())}:${pad(agora.getMinutes())}`;
-  const topo = `<div class="db-hero-top"><div><span class="db-data">${nomeDia(d)}, ${fmtLongo(d)}</span><h1>Painel do CFAP</h1></div>
-    <div class="db-vivo${lig?" on":""}" title="${lig ? "Os dados chegam sozinhos do sistema do CFAP" : "Quando o sistema do CFAP for ligado, o que os xerifes, monitores e oficiais lançarem lá aparece aqui na hora"}"><i aria-hidden="true"></i><span><b>${lig ? "Ao vivo" : "Atualiza sozinho"}</b><small>${lig ? "dados do sistema do CFAP" : "ligação com o sistema do CFAP em preparação"} · ${hora}</small></span></div></div>`;
+  const topo = `<div class="db-hero-top"><div><span class="db-data">${nomeDia(d)}, ${fmtLongo(d)}</span><h1>Painel do CFAP <i class="db-pulso" title="Atualiza sozinho" aria-hidden="true"></i></h1></div></div>`;
   let h = "";
   if (!S.ativos.length) return `<section class="db-hero">${topo}</section>` + vazioAlunos();
   const cobre = x => S.imp.filter(i=>i.ini<=x && x<=i.fim);
   const total = S.ativos.length, altH = cobre(d), altO = cobre(addDias(d,-1));
-  const pronto = S.ativos.filter(a=>!impedimento(a.n, d)).length, pct = Math.round(pronto/total*100);
-  const voltam = S.imp.filter(i=>voltaEm(i)===am), saemAm = S.imp.filter(i=>i.ini===am);
+  const ativosN = new Set(S.ativos.map(a=>a.n)), fora = x => new Set(cobre(x).filter(i=>ativosN.has(i.n)).map(i=>i.n));
+  const foraH = fora(d), foraAm = fora(am), noCfap = total - foraH.size, pct = Math.round(noCfap/total*100);
+  const voltamM = new Map(); S.imp.forEach(i=>{ if (i.fim===d && ativosN.has(i.n) && !foraAm.has(i.n)) voltamM.set(i.n, i.tipo); });
+  const vTipos = {}; voltamM.forEach(t=>{ vTipos[t] = (vTipos[t]||0)+1; });
+  const vSub = Object.entries(vTipos).sort((a,b)=>b[1]-a[1]).map(([t,q])=>`${esc(t)} ${q}`).join(" · ");
   const semana = Array.from({length:7}, (_,k)=>addDias(d,k));
-  const prontas = semana.filter(x=>S.escalas[x]).length;
-  const dif = altH.length - altO.length;
+  const dif = foraH.size - fora(addDias(d,-1)).size;
+  // oficiais e monitores de hoje (escala por documento + o que foi marcado aqui)
+  const eH = S.escalas[d], svH = servDia(d), oc = (S.serv.ocorr||{})[d] || {};
+  const equipe = [["Oficial de Dia", (eH && eH.oficial) || svH.oficial], ["Adjunto", svH.adjunto], ...svH.monitores.map(m=>["Monitor", m])].filter(x=>x[1]);
+  const stE = nome => (oc[nome]||{}).s || "presente";
+  const faltou = equipe.filter(x=>stE(x[1])==="faltou").length, subst = equipe.filter(x=>stE(x[1])==="subst").length;
+  const eqSub = !equipe.length ? "escala não enviada" : [faltou ? `${faltou} faltou` : "", subst ? `${subst} substituído${subst>1?"s":""}` : ""].filter(Boolean).join(" · ") || "todos presentes";
   // ---- números principais
   const anel = (p, r=26, w=7) => { const c = 2*Math.PI*r; return `<svg class="db-anel" viewBox="0 0 ${2*r+w} ${2*r+w}" aria-hidden="true"><circle cx="${r+w/2}" cy="${r+w/2}" r="${r}" class="tr" stroke-width="${w}"/><circle cx="${r+w/2}" cy="${r+w/2}" r="${r}" class="vl" stroke-width="${w}" stroke-dasharray="${(c*p/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${r+w/2} ${r+w/2})"/></svg>`; };
   const kpi = (lbl, val, sub, cls, href, extra) => `<a class="db-kpi ${cls||""}" href="${href}">${extra||""}<span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
   h += `<section class="db-hero">${topo}<div class="db-kpis">
-    ${kpi("Efetivo pronto hoje", `${pronto}<small> / ${total}</small>`, `${pct}% disponíveis`, "anel", "#alunos", `<span class="db-anelbox">${anel(pct)}<b>${pct}%</b></span>`)}
-    ${kpi("Com alteração hoje", altH.length, dif ? `${dif>0?"▲":"▼"} ${Math.abs(dif)} ${dif>0?"a mais":"a menos"} que ontem` : "igual a ontem", altH.length ? "warn" : "", "#alteracoes")}
-    ${kpi("Voltam amanhã", voltam.length, saemAm.length ? `${saemAm.length} saem amanhã` : "nenhum sai amanhã", "", "#alteracoes")}
-    ${kpi("Escalas prontas", `${prontas}<small> / 7</small>`, "próximos 7 dias", prontas===7 ? "" : "warn", "#escala")}
+    ${kpi("Efetivo hoje", `${noCfap}<small> / ${total}</small>`, "alunos no CFAP hoje", "anel", "#alunos", `<span class="db-anelbox">${anel(pct)}<b>${pct}%</b></span>`)}
+    ${kpi("Alterações hoje", foraH.size, dif ? `${dif>0?"▲":"▼"} ${Math.abs(dif)} ${dif>0?"a mais":"a menos"} que ontem` : "igual a ontem", foraH.size ? "warn" : "", "#alteracoes")}
+    ${kpi("Voltam amanhã", voltamM.size, voltamM.size ? vSub : "ninguém volta amanhã", "", "#alteracoes")}
+    ${kpi("Oficiais e monitores", equipe.length ? `${equipe.length-faltou}<small> / ${equipe.length}</small>` : "—", equipe.length ? `presentes · ${eqSub}` : eqSub, faltou || !equipe.length ? "warn" : "", "#db-equipe")}
   </div></section>`;
   // ---- precisa de atenção
   const al = [], ant = Math.max(1, +S.cfg.diasAntecedencia || 3);
@@ -1234,7 +1254,7 @@ function vInicio(){
     const nomes = vs.map(v=>{ const i = impedimento(v.n, x); return `${v.n} (${i.folga ? "dia a mais após "+i.tipo : i.tipo})`; });
     al.push(["crit", vs.length===1 ? `1 aluno com alteração escalado em ${fmt(x)}` : `${vs.length} alunos com alteração escalados em ${fmt(x)}`,
       `AL ${nomes.slice(0,4).join(", ")}${nomes.length>4?" …":""}`, "Trocar", "#documento", x]); });
-  const eAm = S.escalas[am]; if (eAm && eAm.situacao!=="publicada") al.push(["warn", `Escala de amanhã (${fmt(am)}) ainda em rascunho`, "Confira e marque como publicada.", "Revisar", "#documento", am]);
+  const eAm = S.escalas[am]; if (eAm && eAm.situacao!=="publicada") al.push(["warn", `Escala de amanhã (${fmt(am)}) ainda em rascunho`, "Confira e toque em “Marcar como publicada”.", "Abrir", "#documento", am]);
   const semOf = semana.slice(0,4).filter(x=>!((S.escalas[x]||{}).oficial || servDia(x).oficial));
   if (semOf.length) al.push(["warn", `Sem Oficial de Dia: ${semOf.map(fmt).join(", ")}`, "Envie a escala dos oficiais.", "Enviar", "#servico"]);
   const semMon = semana.slice(0,4).filter(x=>!servDia(x).monitores.length);
@@ -1261,39 +1281,59 @@ function vInicio(){
     </svg>
     ${tipos.length ? tipos.map(([t,q])=>`<div class="barra"><span>${esc(t)}</span><span class="trilho"><span style="width:${Math.round(q/mT*100)}%"></span></span><span class="q">${q}</span></div>`).join("") : `<p class="muted" style="margin:0">Nenhuma alteração hoje.</p>`}
   </section></div>`;
+  // ---- oficiais e monitores de hoje
+  const chip = (nome, s, rot) => podeEscrever ? `<button class="db-st${stE(nome)===s?" on "+s:""}" data-act="ocorr" data-nome="${esc(nome)}" data-s="${s}">${rot}</button>` : "";
+  h += `<section class="panel" id="db-equipe"><div class="ph"><h2>Oficiais e monitores · hoje</h2><a class="btn ghost sm" href="#servico">Escalas por documento</a></div>
+    ${equipe.length ? `<div class="db-eq">${equipe.map(([f, nome])=>{ const o = oc[nome]||{}, s = stE(nome);
+      return `<div class="db-eq-l ${s}"><span class="db-eq-n"><small>${f}</small><b>${esc(nome)}</b>${s==="subst" && o.por ? `<small>substituído por <b>${esc(o.por)}</b></small>` : ""}</span>
+        ${podeEscrever ? `<span class="db-sts">${chip(nome,"presente","Presente")}${chip(nome,"faltou","Faltou")}${chip(nome,"subst","Substituído")}</span>`
+          : `<span class="pill ${s==="faltou"?"crit":s==="subst"?"warn":"ok"}">${s==="faltou"?"Faltou":s==="subst"?"Substituído":"Presente"}</span>`}
+        ${s==="subst" && podeEscrever ? `<input class="db-por" data-ocorr-por="${esc(nome)}" value="${esc(o.por||"")}" placeholder="Quem assumiu? (posto e nome)" aria-label="Quem assumiu no lugar de ${esc(nome)}">` : ""}</div>`; }).join("")}</div>`
+      : `<p class="muted" style="margin:0">A escala de hoje dos oficiais e monitores ainda não foi enviada. <a href="#servico">Enviar</a></p>`}
+  </section>`;
   // ---- agenda da semana
   h += `<section class="panel"><div class="ph"><h2>Semana</h2><a class="btn ghost sm" href="#escala">Lista das escalas</a></div><div class="db-cal">
     ${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? '<span class="pill mute">não gerada</span>' : e.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
-      const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>voltaEm(i)===x).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
+      const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>i.fim===addDias(x,-1)).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
       return `<a class="db-dia${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}${x===d?" · hoje":""}</span><span class="db-dia-c">${st}
         <span class="ev of${of?"":" vazio"}">${of ? esc(of) : "Of. Dia: —"}</span>
         <span class="ev">${sv.monitores.length ? esc(sv.monitores.join(", ")) : "Monitores: —"}</span>
         ${dx ? `<span class="ev">Dispositivo ${dx}</span>` : ""}
-        ${sa ? `<span class="ev sai">Saem ${sa}</span>` : ""}${vo ? `<span class="ev volta">Voltam ${vo}</span>` : ""}</span></a>`; }).join("")}
-  </div><div class="db-leg"><span><i class="of"></i>Oficial de Dia</span><span><i class="sai"></i>Começam alteração</span><span><i class="volta"></i>Voltam da alteração</span></div></section>`;
-  // ---- companhias
-  const ultimo = semana.filter(x=>S.escalas[x] && x>d)[0];
-  h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted" style="font-size:.82rem">rodízio do Aluno de Dia nesta volta<span class="so-cel-txt"> · arraste para o lado</span></span></div><div class="db-cias">
+        ${sa ? `<span class="ev sai">Afastamentos ${sa}</span>` : ""}${vo ? `<span class="ev volta">Retornos ${vo}</span>` : ""}</span></a>`; }).join("")}
+  </div><div class="db-leg"><span><i class="of"></i>Oficial de Dia</span><span><i class="sai"></i>Afastamentos: alunos que saem para DM, licença, férias, missão…</span><span><i class="volta"></i>Retornos: alunos que voltam ao CFAP</span></div></section>`;
+  // ---- companhias (toque abre os pelotões)
+  const adiaHoje = c => eH && (eH.vagas||[]).find(v=>v.f==="adia" && v.t==="tit" && v.cia===c.nome && v.n);
+  const xd = S.xer.dias || {};
+  h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted" style="font-size:.82rem">toque numa companhia para ver os pelotões<span class="so-cel-txt"> · arraste para o lado</span></span></div><div class="db-cias">
     ${S.cias.map(c=>{ const al = S.ativos.filter(a=>{ const p = pelDe(a.n); return p>=c.de && p<=c.ate; });
-      const alt = new Set(altH.filter(i=>{ const p = pelDe(i.n); return p>=c.de && p<=c.ate; }).map(i=>i.n)).size;
-      const cnt = new Map(); Object.values(S.escalas).forEach(e=>(e.vagas||[]).forEach(v=>{ if (v.f==="adia" && v.t==="tit" && v.n && v.cia===c.nome) cnt.set(v.n,(cnt.get(v.n)||0)+1); }));
-      const cs = al.map(a=>cnt.get(a.n)||0), mn = cs.length ? Math.min(...cs) : 0, feitos = cs.filter(v=>v>mn).length, rp = al.length ? Math.round(feitos/al.length*100) : 0;
-      const prox = ultimo && (S.escalas[ultimo].vagas||[]).find(v=>v.f==="adia" && v.t==="tit" && v.cia===c.nome);
-      const pctA = al.length ? alt/al.length : 0;
-      return `<div class="db-cia${pctA>=0.08?" alerta":""}"><div class="ph"><b>${esc(c.nome)}</b>${pctA>=0.08?'<span class="pill crit">atenção</span>':""}</div>
-        <div class="db-cia-num"><span class="db-anelbox pq">${anel(al.length ? Math.round((al.length-alt)/al.length*100) : 0, 18, 6)}<b>${al.length ? Math.round((al.length-alt)/al.length*100) : 0}%</b></span>
-        <span><span class="val">${al.length-alt}<small> / ${al.length}</small></span><small class="muted">prontos · ${alt} com alteração</small></span></div>
-        <small class="db-rot">Rodízio do Aluno de Dia</small>
-        <div class="barra"><span class="trilho"><span style="width:${rp}%"></span></span><span class="q">${rp}%</span></div>
-        <small class="muted">volta ${mn+1}: ${feitos} de ${al.length} já tiraram</small>
-        ${prox && prox.n ? `<small class="db-prox"><b>Aluno de Dia ${fmt(ultimo)}</b>${esc(nomeAl(prox.n))}</small>` : ""}</div>`; }).join("")}
-  </div></section>`;
-  // ---- de onde vêm os dados (uma linha)
-  const doc = t => { const x = (S.serv.docs||{})[t]; return x ? `enviada ${fmt(String(x.em).slice(0,10))}` : "não enviada"; };
-  h += `<section class="db-fontes"><span class="db-f"><b>Sistema do CFAP</b><small>xerifes, monitores e oficiais lançam lá: alunos, FP e alterações</small></span><span class="db-seta" aria-hidden="true">→</span>
-    <span class="db-f"><b>Este painel</b><small>${lig ? "recebe na hora" : "vai receber sozinho, na hora (ligação em preparação)"}</small></span>
-    <span class="db-f doc"><b>Por documento</b><small>Oficiais: <a href="#servico">${doc("oficiais")}</a> · Monitores: <a href="#servico">${doc("monitores")}</a></small></span></section>`;
+      const alt = al.filter(a=>foraH.has(a.n)).length, pc = al.length ? Math.round((al.length-alt)/al.length*100) : 0;
+      const ad = adiaHoje(c), ab = ui.ciaAberta===c.nome, pctA = al.length ? alt/al.length : 0;
+      return `<button class="db-cia${pctA>=0.08?" alerta":""}${ab?" aberta":""}" data-act="cia" data-c="${esc(c.nome)}" aria-expanded="${ab}"><span class="ph"><b>${esc(c.nome)}</b>${pctA>=0.08?'<span class="pill crit">atenção</span>':""}</span>
+        <span class="db-cia-num"><span class="db-anelbox pq">${anel(pc, 18, 6)}<b>${pc}%</b></span>
+        <span><span class="val">${al.length-alt}<small> / ${al.length}</small></span><small class="muted">no CFAP · ${alt} com alteração</small></span></span>
+        <small class="db-prox"><b>Aluno de Dia hoje</b>${ad ? esc(nomeAl(ad.n)) : eH ? "—" : "escala de hoje não gerada"}</small>
+        <small class="db-abre">${ab ? "Fechar pelotões ▴" : `Ver pelotões (${c.ate-c.de+1}) ▾`}</small></button>`; }).join("")}
+  </div>`;
+  const cA = S.cias.find(c=>c.nome===ui.ciaAberta);
+  if (cA){
+    const pels = Array.from({length:cA.ate-cA.de+1}, (_,k)=>cA.de+k);
+    const diasX = Object.keys(xd).filter(x=>x<d && pels.some(p=>xd[x][p])).sort().reverse();
+    const ad = adiaHoje(cA);
+    h += `<div class="db-pels-box"><div class="ph"><h3>${esc(cA.nome)} · pelotões</h3><button class="btn ghost sm" data-act="cia" data-c="${esc(cA.nome)}">Fechar</button></div><div class="db-pels">
+      ${pels.map(p=>{ const al = S.ativos.filter(a=>pelDe(a.n)===p), alt = al.filter(a=>foraH.has(a.n)), xn = (xd[d]||{})[p];
+        return `<div class="db-pel${ad && pelDe(ad.n)===p ? " adia" : ""}"><div class="ph"><b>${p}º Pelotão</b>${ad && pelDe(ad.n)===p ? '<span class="pill ok">Aluno de Dia</span>' : ""}</div>
+          <span><b class="val">${al.length-alt.length}</b><small class="muted"> / ${al.length} no CFAP${alt.length ? ` · ${alt.length} com alteração` : ""}</small></span>
+          ${alt.length ? `<small class="muted">${alt.slice(0,3).map(a=>`${a.n} (${esc(impedimento(a.n,d).tipo)})`).join(", ")}${alt.length>3?" …":""}</small>` : ""}
+          <label class="db-xer"><span>Xerife hoje</span>${podeEscrever ? `<input inputmode="numeric" data-xerife="${p}" value="${xn||""}" placeholder="nº do aluno" aria-label="Xerife do ${p}º pelotão hoje">` : `<b>${xn || "—"}</b>`}</label>
+          ${xn ? `<small>${esc(nomeAl(xn))}</small>` : ""}</div>`; }).join("")}
+    </div>
+    <h3 class="db-sub">Registro de xerifes</h3>
+    ${diasX.length ? `<div class="db-reg"><table><thead><tr><th>Dia</th>${pels.map(p=>`<th>${p}º</th>`).join("")}</tr></thead><tbody>
+      ${diasX.slice(0,30).map(x=>`<tr><td>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</td>${pels.map(p=>{ const n = xd[x][p]; return `<td${n?` title="${esc(nomeAl(n))}"`:""}>${n || "—"}</td>`; }).join("")}</tr>`).join("")}
+    </tbody></table></div>` : `<p class="muted" style="margin:0">O registro começa hoje: cada dia em que o xerife for informado fica guardado aqui.</p>`}</div>`;
+  }
+  h += `</section>`;
   return h;
 }
 
@@ -1369,6 +1409,18 @@ function vServico(){
 }
 document.addEventListener("change", async ev=>{
   const el = ev.target;
+  if (el.dataset && el.dataset.xerife){
+    const p = +el.dataset.xerife, v = el.value.replace(/\D/g,""), n = v ? +v : null, d = hoje();
+    if (n && pelDe(n)!==p){ flash(`O aluno ${n} não é do ${p}º pelotão.`, "warn"); el.value = ((S.xer.dias[d]||{})[p]) || ""; return; }
+    const o = S.xer.dias[d] = S.xer.dias[d] || {}; if (n) o[p] = n; else delete o[p]; if (!Object.keys(o).length) delete S.xer.dias[d];
+    try { await salvarXer(); flash(n ? `Xerife do ${p}º pelotão: ${nomeAl(n)}.` : "Xerife apagado."); } catch(_){ flash("Não foi possível guardar. Tente de novo.", "crit"); }
+    render(); return;
+  }
+  if (el.dataset && el.dataset.ocorrPor != null){
+    const d = hoje(), o = ((S.serv.ocorr||{})[d]||{})[el.dataset.ocorrPor]; if (!o) return;
+    o.por = el.value.trim().toUpperCase(); try { await salvarServ(); } catch(_){ flash("Não foi possível guardar. Tente de novo.", "crit"); }
+    render(); return;
+  }
   if (el.dataset && el.dataset.servArq && el.files && el.files[0]){
     const f = el.files[0], tipo = el.dataset.servArq;
     try { const texto = await textoServico(f); ui.servPrevia = {tipo, nome: f.name, texto, linhas: parseServico(texto, tipo, ui.data || hoje())}; }
@@ -1812,6 +1864,11 @@ document.addEventListener("click", async ev=>{
     if (act==="dia"){ ui.data = addDias(ui.data, +b.dataset.n); }
     else if (act==="hoje"){ ui.data = hoje(); }
     else if (act==="ir"){ ui.data = b.dataset.d; }
+    else if (act==="cia"){ ui.ciaAberta = ui.ciaAberta===b.dataset.c ? null : b.dataset.c; }
+    else if (act==="ocorr"){ const d = hoje(), oc = S.serv.ocorr = S.serv.ocorr || {}, o = oc[d] = oc[d] || {}, nome = b.dataset.nome;
+      if (b.dataset.s==="presente") delete o[nome]; else o[nome] = {...(o[nome]||{}), s: b.dataset.s};
+      if (!Object.keys(o).length) delete oc[d];
+      await salvarServ(); }
     else if (act==="gerar" || act==="refazer"){
       const mod = ($(act==="gerar"?"#g-mod":"#r-mod")||{}).value;
       const e = gerarEscala(ui.data, mod); await salvarEscala(e);
@@ -2884,7 +2941,8 @@ setView();
   db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
   db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
-  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}}; renderSeguro(); }, ()=>{});
+  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}}; renderSeguro(); }, ()=>{});
+  db.doc("cfap/xerifes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.xer = {dias: v.dias||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
   db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
 })();
