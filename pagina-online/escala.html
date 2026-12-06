@@ -1310,7 +1310,7 @@ function vInicio(){
   const kpi = (lbl, val, sub, cls, href, extra) => `<a class="db-kpi ${cls||""}" href="${href}">${extra||""}<span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
   h += `<section class="db-hero">${topo}<div class="db-kpis">
     ${kpi("Efetivo hoje", `${noCfap}<small> / ${total}</small>`, "alunos no CFAP hoje", "anel", "#alunos", `<span class="db-anelbox">${anel(pct)}<b>${pct}%</b></span>`)}
-    ${kpi("Alterações hoje", altAtivas.length, altAtivas.length ? `ativas no efetivo · ${novasH} nova${novasH===1?"":"s"} hoje${aSub ? `<br>${aSub}` : ""}` : "nenhuma alteração ativa", altAtivas.length ? "warn" : "", "#alteracoes")}
+    ${kpi("Alterações hoje", altAtivas.length, altAtivas.length ? `ativas no efetivo · ${novasH} nova${novasH===1?"":"s"} hoje` : "nenhuma alteração ativa", altAtivas.length ? "warn" : "", "#alteracoes")}
     ${kpi("Oficiais", rO.val, ofs.length ? `${rO.sub}<br>${ofs.map(x=>esc(x[1].split(" (")[0])).join(" · ")}` : rO.sub, rO.f || !ofs.length ? "warn" : "", "#db-equipe")}
     ${kpi("Monitores", rM.val, rM.sub, rM.f || !mons.length ? "warn" : "", "#db-equipe")}
   </div></section>`;

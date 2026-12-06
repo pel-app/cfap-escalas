@@ -16,7 +16,7 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
 - A página **sempre abre no Início** (`vInicio`, CSS `.db-*`), só com o que ajuda a ver rápido (mistura das ideias A+B+C
   escolhida pelo usuário):
   1. números: **Efetivo hoje** (ativos − com alteração hoje), **Alterações hoje** (soma de todas as alterações ativas no
-     efetivo, quantas começaram hoje e a conta por tipo), **Oficiais** (Oficial de Dia e Adjunto presentes/total, com os nomes)
+     efetivo e quantas começaram hoje; sem conta por tipo: os tipos vêm do sistema do CFAP), **Oficiais** (Oficial de Dia e Adjunto presentes/total, com os nomes)
      e **Monitores** (presentes/total). "Voltam amanhã" saiu a pedido do usuário;
   2. **Precisa de atenção** (avisos com botão): escala não gerada nos próximos dias, alunos com alteração escalados
      (agrupados por dia), escala de amanhã em rascunho, dias sem Oficial de Dia ou sem monitores;
