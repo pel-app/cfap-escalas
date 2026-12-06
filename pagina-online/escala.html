@@ -698,7 +698,10 @@ function montarPDF(e, escala){
     startY:y, margin:{left:X0, right:210-X0-LARG}, theme:"grid", body, tableWidth:LARG,
     styles:{font:"helvetica", fontStyle:"bold", fontSize:6.6*k, cellPadding:{top:0.1*PT*k, bottom:0.1*PT*k, left:1.2*PT, right:1.2*PT},
             halign:"center", valign:"middle", lineColor:[0,0,0], lineWidth:0.4*PT, textColor:[0,0,0], overflow:"linebreak", minCellHeight:0},
-    columnStyles:{0:{cellWidth:COLS[0]},1:{cellWidth:COLS[1]},2:{cellWidth:COLS[2]},3:{cellWidth:COLS[3]},4:{cellWidth:COLS[4]}}
+    columnStyles:{0:{cellWidth:COLS[0]},1:{cellWidth:COLS[1]},2:{cellWidth:COLS[2]},3:{cellWidth:COLS[3]},4:{cellWidth:COLS[4]}},
+    // célula de várias linhas com alinhamento diferente por linha (ex.: só “OFICIAL DE DIA” à esquerda)
+    willDrawCell: dt => { const r = dt.cell.raw; if (dt.section==="body" && r && r.linhasAl){ dt.cell.linhasTxt = dt.cell.text; dt.cell.text = []; } },
+    didDrawCell: dt => { const c = dt.cell, r = c.raw; if (dt.section!=="body" || !r || !r.linhasAl || !c.linhasTxt) return; pdfLinhasAlinhadas(doc, c, r); }
   });
   // ---- assinatura dentro da moldura
   const fimTab = doc.lastAutoTable.finalY;
@@ -1715,6 +1718,7 @@ function montarGrade(e){
       c.alinhar = c.esq ? "left" : "center"; c.valign = "middle"; c.negrito = true; c.italico = false;
       if (s){ if ("fundo" in s) c.fundo = s.fundo || null; if (s.cor) c.cor = s.cor;
         if (ALINHA_ED.includes(s.alinhar)) c.alinhar = s.alinhar; if (VALIGN_ED.includes(s.valign)) c.valign = s.valign;
+        if (s.linhas && typeof s.linhas === "object"){ const la = {}; Object.entries(s.linhas).forEach(([i,v])=>{ if (ALINHA_ED.includes(v)) la[i] = v; }); if (Object.keys(la).length) c.linhasAl = la; }
         if (s.negrito === false) c.negrito = false; if (s.italico) c.italico = true; if (+s.pt >= 3 && +s.pt <= 14) c.tam = +s.pt; else if (+s.tam >= 4 && +s.tam <= 16) c.tam = Math.round(s.tam*8.4)/10; }
       if (c.tipo==="fixo" && c.k in txt) c.t = txt[c.k];
       if (c.tipo==="dados" && c.k in dia) c.t = dia[c.k];
@@ -1748,8 +1752,21 @@ function nomeGrupo(g){
   return t ? (t.length>48 ? t.slice(0,46)+"…" : t) : "Seção acrescentada";
 }
 const rgbHex = h => [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+function pdfLinhasAlinhadas(doc, c, r){
+  const st = c.styles, fs = st.fontSize, pl = c.padding("left"), pr = c.padding("right"), larg = c.width - pl - pr;
+  doc.setFont("helvetica", st.fontStyle); doc.setFontSize(fs); doc.setTextColor(...st.textColor);
+  const partes = [];
+  String(r.content).split("\n").forEach((ln, i)=>{ const al = r.linhasAl[i] || st.halign; doc.splitTextToSize(ln, larg).forEach(t=>partes.push([t, al])); });
+  const lh = fs / doc.internal.scaleFactor * doc.getLineHeightFactor(), tot = partes.length * lh;
+  let y = st.valign==="top" ? c.y + c.padding("top") : st.valign==="bottom" ? c.y + c.height - c.padding("bottom") - tot : c.y + (c.height - tot)/2;
+  partes.forEach(([t, al])=>{
+    const x = al==="center" ? c.x + c.width/2 : al==="right" ? c.x + c.width - pr : c.x + pl;
+    doc.text(t, x, y, {baseline:"top", align: al==="center" || al==="right" ? al : "left"}); y += lh;
+  });
+}
 function corpoPDF(e, k){
   return montarGrade(e).filter(l=>!l.oculta).map(l=>l.cel.map(c=>({content:c.t, colSpan:c.c1-c.c0+1, rowSpan:c.rs,
+    linhasAl: c.linhasAl && String(c.t).includes("\n") ? c.linhasAl : null,
     styles: {fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k, halign: c.alinhar, valign: c.valign,
       fontStyle: c.negrito ? (c.italico ? "bolditalic" : "bold") : (c.italico ? "italic" : "normal")}})));
 }
@@ -1832,7 +1849,7 @@ function vDocumento(){
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
     <table class="ed-tab" id="ed-tab"><colgroup>${[19.3,15.3,23.3,23.1,19].map(x=>`<col style="width:${x}%">`).join("")}</colgroup><tbody>
-    ${G.map((l,ri)=>`<tr data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${c.c1-c.c0+1}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${esc(c.t).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("")}
+    ${G.map((l,ri)=>`<tr data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${c.c1-c.c0+1}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${edConteudo(c)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
     <div class="ed-ass">${esc(S.cfg.assinante||"________________________________")}<br><small>${esc(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
@@ -1867,9 +1884,24 @@ async function edSalvar(estrutural){
   if (estrutural) render();
 }
 function edMudou(){ ed.alterado = true; edAviso("Salvando em instantes…"); clearTimeout(ed.timer); ed.timer = setTimeout(()=>edSalvar(false), 900); }
+function edConteudo(c){   // várias linhas: um bloco por linha, para alinhar cada uma separado
+  const t = String(c.t==null ? "" : c.t); if (!t.includes("\n")) return esc(t);
+  return t.split("\n").map((ln,i)=>`<div class="ed-ln" data-ln="${i}"${c.linhasAl && c.linhasAl[i] ? ` style="text-align:${c.linhasAl[i]}"` : ""}>${ln ? esc(ln) : "<br>"}</div>`).join("");
+}
+// texto selecionado dentro de uma célula de várias linhas: guarda quais linhas (para alinhar só elas)
+document.addEventListener("selectionchange", ()=>{
+  const s = getSelection(); if (!s || !s.rangeCount) return;
+  if (s.isCollapsed){ const n = s.anchorNode, el = n && (n.nodeType===1 ? n : n.parentElement); if (el && el.closest && el.closest("#ed-tab")) ed.linhasSel = null; return; }
+  const lnDe = n => { const el = n && (n.nodeType===1 ? n : n.parentElement); return el && el.closest ? el.closest("#ed-tab td .ed-ln") : null; };
+  const a = lnDe(s.anchorNode), b = lnDe(s.focusNode);
+  if (!a || !b || a.closest("td") !== b.closest("td")){ ed.linhasSel = null; return; }
+  const i = +a.dataset.ln, j = +b.dataset.ln, td = a.closest("td");
+  ed.linhasSel = {td, linhas: Array.from({length: Math.abs(j-i)+1}, (_,k)=>Math.min(i,j)+k), total: td.querySelectorAll(".ed-ln").length};
+});
 function edSelecionar(td, somar){
   if (!td) return;
   if (!somar){ ed.sel.forEach(x=>x.classList.remove("ed-on")); ed.sel = []; }
+  if (ed.linhasSel && ed.linhasSel.td !== td) ed.linhasSel = null;
   if (ed.sel.includes(td) && somar){ td.classList.remove("ed-on"); ed.sel = ed.sel.filter(x=>x!==td); }
   else if (!ed.sel.includes(td)){ td.classList.add("ed-on"); ed.sel.push(td); }
   ui.edSelChaves = ed.sel.map(x=>edCel(x).k);
@@ -1982,7 +2014,17 @@ function edFormatar(acao, valor){
   if (acao==="limpar"){ ed.sel.forEach(td=>{ delete d.estilos[edCel(td).k]; }); ui.edAviso = "Formatação padrão de volta."; edSalvar(true); return; }
   ed.sel.forEach(td=>{
     const c = edCel(td), s = d.estilos[c.k] = d.estilos[c.k] || {};
-    if (acao==="alinhar"){ s.alinhar = valor; c.alinhar = valor; td.style.textAlign = valor; }
+    if (acao==="alinhar"){
+      const ls = ed.linhasSel;
+      if (ed.sel.length===1 && ls && ls.td===td && ls.linhas.length < ls.total){   // só as linhas selecionadas
+        s.linhas = Object.assign({}, s.linhas || {}); c.linhasAl = Object.assign({}, c.linhasAl || {});
+        ls.linhas.forEach(i=>{ s.linhas[i] = valor; c.linhasAl[i] = valor; const el = td.querySelector(`.ed-ln[data-ln="${i}"]`); if (el) el.style.textAlign = valor; });
+        ui.edAviso = ls.linhas.length===1 ? "Alinhada só a linha selecionada." : "Alinhadas só as linhas selecionadas.";
+      } else {
+        s.alinhar = valor; c.alinhar = valor; td.style.textAlign = valor;
+        delete s.linhas; delete c.linhasAl; td.querySelectorAll(".ed-ln").forEach(el=>{ el.style.textAlign = ""; });
+      }
+    }
     else if (acao==="valign"){ s.valign = valor; c.valign = valor; td.style.verticalAlign = valor; }
     else if (acao==="negrito"){ const v = !prim.negrito; s.negrito = v; c.negrito = v; td.style.fontWeight = v ? 700 : 400; }
     else if (acao==="italico"){ const v = !prim.italico; s.italico = v; c.italico = v; td.style.fontStyle = v ? "italic" : "normal"; }
