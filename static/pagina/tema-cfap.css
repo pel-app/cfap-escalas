@@ -1,0 +1,22 @@
+/* Cores do brasão do CFAP (azul-marinho, vermelho, dourado e branco) na página verde
+   quando ela roda neste sistema. Só troca as cores; o layout é o da página. */
+:root{
+  --cfap-azul:#0b1f7e;--cfap-vermelho:#d0101b;--cfap-ouro:#f2c921;
+  --bg:#eef0f6;--surface:#ffffff;--surface2:#f2f4fa;--fg:#141a33;--muted:#545c78;--line:#d3d8e6;
+  --accent:#0b1f7e;--accent-fg:#ffffff;--brass:#8a6a00;
+  --hdr-bg:#0b1f7e;--hdr-fg:#ffffff;--hdr-muted:#c3cbef;
+  --crit:#c40d18;--info:#1d4fb8;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b0e1a;--surface:#131829;--surface2:#1a2036;--fg:#e4e7f3;--muted:#98a0bd;--line:#2a3150;
+  --accent:#8ea6ff;--accent-fg:#0b0e1a;--brass:#f2c921;--hdr-bg:#0a1240;--hdr-fg:#ffffff;--hdr-muted:#aab4e0;
+  --crit:#ff7a80;--info:#8fb0ff}}
+:root[data-theme="dark"]{
+  --bg:#0b0e1a;--surface:#131829;--surface2:#1a2036;--fg:#e4e7f3;--muted:#98a0bd;--line:#2a3150;
+  --accent:#8ea6ff;--accent-fg:#0b0e1a;--brass:#f2c921;--hdr-bg:#0a1240;--hdr-fg:#ffffff;--hdr-muted:#aab4e0;
+  --crit:#ff7a80;--info:#8fb0ff}
+:focus-visible{outline-color:var(--cfap-ouro)}
+.top{border-bottom:4px solid var(--cfap-vermelho);box-shadow:inset 0 -3px 0 #fff}
+.top .crest{background:url(brasao-cfap.png) center/contain no-repeat;width:44px;height:58px}
+.top .crest>*{display:none}
+@media (max-width:640px){.top .crest{width:30px;height:40px}}

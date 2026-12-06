@@ -13,6 +13,7 @@ from core import views as core
 from escalas import views as escalas
 from materiais import views as materiais
 from monitores import views as monitores
+from pagina import views as pagina
 
 admin.site.site_header = "CFAP · Administração"
 admin.site.site_title = "CFAP"
@@ -33,8 +34,17 @@ urlpatterns = [
     path("acessos/delegar/", acessos.delegar, name="delegar"),
     path("acessos/revogar/<int:delegacao_id>/", acessos.revogar, name="revogar"),
 
-    # Painel do dia
-    path("", core.painel, name="painel"),
+    # Página da escala (a mesma do claude.ai, guardando os dados aqui)
+    path("", pagina.pagina, name="pagina"),
+    path("publico/", pagina.publico, name="pagina_publico"),
+    path("pagina/api/dados/", pagina.api_dados, name="pagina_api_dados"),
+    path("pagina/api/gravar/", pagina.api_gravar, name="pagina_api_gravar"),
+    path("pagina/api/trava/", pagina.api_trava, name="pagina_api_trava"),
+    path("pagina/api/publicar/", pagina.api_publicar, name="pagina_api_publicar"),
+    path("pagina/api/importar/", pagina.api_importar, name="pagina_api_importar"),
+
+    # Painel do dia (sistema completo: monitores, material, relatórios)
+    path("painel/", core.painel, name="painel"),
     path("registro/", core.registro, name="registro"),
     path("relatorio/", core.relatorio, name="relatorio"),
     path("importar/", core.importar, name="importar"),

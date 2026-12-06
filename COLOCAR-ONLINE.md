@@ -46,12 +46,15 @@ Faça pelo computador.
 
 ## 4. Trazer os dados da página do claude.ai
 
-1. Na página "Escalas CFAP" do claude.ai: **Ajustes** → **Baixar cópia dos dados (.json)**.
-2. No sistema novo: **Importar** → **Dados da página online** → envie o arquivo → confira → **Confirmar**.
+O endereço do site abre **a mesma página da escala** do claude.ai (com as cores do brasão do CFAP),
+guardando os dados no próprio site. Na primeira vez, aparece um aviso **"Ainda não há dados aqui"**:
 
-Vêm os alunos, as alterações (DM, licença…), as escalas já geradas (o rodízio continua de onde parou),
-os ajustes do documento e os brasões. Se os alunos da página ainda forem os fictícios (“TESTE”),
-suba a lista real direto no sistema novo, em **Importar** (PDF, Word, planilha ou texto colado).
+1. Na página "Escalas CFAP" do claude.ai: **Ajustes** → **Baixar cópia dos dados (.json)**.
+2. No site novo, no aviso: **Escolher o arquivo** → escolha o `cfap-dados-….json` baixado. Pronto.
+
+Vêm os alunos, as alterações, as escalas já geradas (o rodízio continua de onde parou), os ajustes e os brasões.
+O link público (sem login) fica em `/publico/` e é atualizado ao tocar **Marcar como publicada**.
+O sistema completo (monitores, material, relatórios, acessos) continua em `/painel/`.
 
 Depois crie os usuários de cada pessoa em **Acessos** / **Cadastros**.
 
@@ -68,8 +71,8 @@ continuam aparecendo para consulta; para gerar ou editar precisa de internet.
 
 ## Manter funcionando
 
-- **A cada 3 meses** o PythonAnywhere manda um e-mail: entre na aba **Web** e clique em
-  **Run until 3 months from today**. É só isso (sem isso o site gratuito pausa; os dados não se perdem).
+- **Uma vez por mês** entre na aba **Web** e clique no botão amarelo
+  **Run until 1 month from today** (uma semana antes do prazo chega um e-mail lembrando). É só isso (sem isso o site gratuito pausa; os dados não se perdem).
 - A escala do dia é gerada sozinha quando alguém abre o **Painel** ou a **Escala**.
 - **Cópia de segurança:** aba **Files** → pasta `cfap-dados` → baixe o arquivo `db.sqlite3` de vez em quando
   (ele tem tudo: alunos, escalas, alterações). Os brasões ficam em `cfap-dados/arquivos`.

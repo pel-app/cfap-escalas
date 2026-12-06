@@ -86,3 +86,8 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - Dados da página: na página, Ajustes › "Baixar cópia dos dados" (`exportarTudo`, formato `cfap-escalas-pagina`);
   aqui, Importar › Dados da página (`core/dados_pagina.py`). Não substitui dias já existentes; não duplica alterações.
 - `gerar_dia` reserva os sobreavisos de ontem para a própria função (outra função não pode pegá-los antes).
+- **A página verde também roda no Django** (app `pagina`): `/` entrega `pagina-online/escala.html` com a ponte
+  `static/pagina/ponte.js` (imita `window.claude.use` db/user/artifact; dados em `pagina.DocPagina`, link público em `/publico/`).
+  Bibliotecas e fontes ficam em `static/pagina/libs` e `fontes.css` (os endereços cdnjs/Google são trocados ao entregar).
+  Cores do brasão do CFAP em `static/pagina/tema-cfap.css` (vale para a página e para o sistema completo, agora em `/painel/`).
+  Mudou a página no claude.ai? Copie a versão nova para `pagina-online/escala.html` e o site passa a usá-la.

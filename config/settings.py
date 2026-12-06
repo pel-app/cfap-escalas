@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "escalas",     # funções e escala de serviço dos alunos
     "materiais",   # inventário e cautela de material
     "acessos",     # vínculo usuário↔pessoa, delegações, troca de senha
+    "pagina",      # a página verde (escala) rodando aqui, sem o claude.ai
 ]
 
 MIDDLEWARE = [
@@ -98,6 +99,8 @@ DATABASES = {
         "ENGINE": "django.db.backends.sqlite3",
         # CFAP_DB_PATH: onde fica o arquivo do banco (no servidor online, fora da pasta do código)
         "NAME": os.environ.get("CFAP_DB_PATH") or BASE_DIR / "db.sqlite3",
+        # várias telas abertas gravando ao mesmo tempo: espera a vez em vez de dar erro
+        "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
     }
 }
 
@@ -110,7 +113,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # --- Login -----------------------------------------------------------------
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "painel"
+LOGIN_REDIRECT_URL = "pagina"
 LOGOUT_REDIRECT_URL = "login"
 
 # A sessão expira após 12 horas e ao fechar o navegador (computadores compartilhados).

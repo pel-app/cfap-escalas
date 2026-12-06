@@ -14,8 +14,8 @@ def manifesto(request):
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#25381f",
-        "theme_color": "#25381f",
+        "background_color": "#0b1f7e",
+        "theme_color": "#0b1f7e",
         "icons": [
             {"src": static("app/icone-192.png"), "sizes": "192x192", "type": "image/png"},
             {"src": static("app/icone-512.png"), "sizes": "512x512", "type": "image/png"},
