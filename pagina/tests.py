@@ -126,3 +126,38 @@ class SistemaCfapTest(TestCase):
     @_ovr(CFAP_CHAVE_SISTEMA="")
     def test_sem_chave_desligado(self):
         self.assertEqual(self._post({"alteracoes": []}).status_code, 503)
+
+
+class SistemaTesteTest(TestCase):
+    """Tela separada /sistema-cfap-teste/: o que for registrado vai sozinho para as alterações da escala."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+        from .models import DocPagina
+        DocPagina.objects.create(col="cfap", ident="alunos", dados={"lista": [[1018, "SILVA", 1]]}, versao=1)
+        self.client.force_login(User.objects.create_superuser("adm", password="x-segura-123"))
+
+    def lista(self):
+        from .models import DocPagina
+        return DocPagina.objects.get(col="cfap", ident="impedimentos").dados["lista"]
+
+    def test_registra_e_apaga(self):
+        url = "/sistema-cfap-teste/"
+        self.assertContains(self.client.get(url), "Registrar alteração")
+        r = self.client.post(url, {"acao": "registrar", "numero": "1018", "tipo": "DM", "inicio": "2026-12-06",
+                                   "dias": "3", "por": "Xerife 10º pel"}, follow=True)
+        self.assertContains(r, "Já está na escala")
+        i = self.lista()[0]
+        self.assertEqual((i["n"], i["tipo"], i["ini"], i["fim"], i["origem"], i["por"]),
+                         (1018, "DM", "2026-12-06", "2026-12-08", "sistema", "Xerife 10º pel"))
+        self.client.post(url, {"acao": "apagar", "id": i["id"]})
+        self.assertEqual(self.lista(), [])
+
+    def test_aluno_desconhecido(self):
+        r = self.client.post("/sistema-cfap-teste/", {"acao": "registrar", "numero": "9999", "tipo": "DM",
+                                                      "inicio": "2026-12-06"}, follow=True)
+        self.assertContains(r, "aluno cadastrado")
+
+    def test_some_quando_ligado(self):
+        with self.settings(CFAP_SISTEMA_LIGADO=True):
+            self.assertEqual(self.client.get("/sistema-cfap-teste/").status_code, 404)

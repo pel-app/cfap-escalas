@@ -149,9 +149,7 @@ cancelar à mão. Guarda o estado só no navegador (localStorage `cfap-simulador
 registrado_por,cancelada}]`, `xerifes{pel:n}`, `oficiais{oficial,adjunto}`, `monitores[]`, `ocorrencias[{nome,situacao,por}]`).
 Numeração padrão = alunos de teste (40 por pelotão, 601…3040); aceita a cópia dos dados das Escalas para usar a lista real.
 
-**Teste automático (dentro da própria página):** menu "🧪 Sistema do CFAP (teste)" (computador: no topo; celular: Mais) abre `#sistema` (`vSistema`). O quadro "De onde vêm as alterações" (`vXerifes`) não aparece mais.
-Ali se registra como xerife (quem registra, nº, tipo, início, dias/término, detalhe) e grava direto em `cfap/impedimentos`
-com `origem:"sistema"`, `teste:1`, id `sis-teste-…` (`registrarAlteracoes`, ações `sis-registrar`/`sis-apagar`): aparece
-sozinho na aba Alterações (mesmo banco, `onSnapshot`), sem arquivo. O simulador separado acima não grava aqui (cada página
-tem o seu banco); a recepção por arquivo/colar foi tirada da tela a pedido do usuário (o código `lerArquivoSistema`/
-`receberSistema` continua no arquivo, sem botão). Documento de alterações (`#alt-arq`) entra como alteração real (sem "exemplo").
+**Teste automático:** fica **fora** desta página, no site: `https://<site>/sistema-cfap-teste/` (`pagina/sistema_teste.py`,
+template `templates/pagina/sistema_teste.html`). Grava com `sistema_cfap.aplicar` (origem "sistema", id `sis-teste-…`) e a
+página vê sozinha (a ponte busca o que mudou). Um artifact do claude.ai não pode mandar dados ao site: o claude.ai bloqueia
+(`connect-src 'self'`). A tela `#sistema` e o item 🧪 do menu foram tirados da página. Documento de alterações (`#alt-arq`) entra como alteração real (sem "exemplo").

@@ -1141,8 +1141,8 @@ function navMontar(){
       <a href="#documento" data-v="documento ajustes escala"><span class="ico" aria-hidden="true">▤</span>Escala</a>
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
       <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Monitores e oficiais</a>
-      <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>${window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap ? "" : '<a class="so-pc" href="#sistema" data-v="sistema"><span class="ico" aria-hidden="true">🧪</span>Sistema do CFAP (teste)</a>'}
-      <a class="so-cel" href="#mais" data-v="mais servico alunos sistema"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
+      <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
+      <a class="so-cel" href="#mais" data-v="mais servico alunos"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
   }
   if (NAV==="B"){
@@ -1167,7 +1167,6 @@ function itensMenu(tudo){
     + (NAV==="A" ? "" : it("#escala","📋","Lista das escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
     + it("#servico","🗂","Monitores e oficiais","Enviar o documento da escala dos monitores e dos oficiais")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
-    + (window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap ? "" : it("#sistema","🧪","Sistema do CFAP (teste)","Registrar como xerife: aparece sozinho em Alterações"))
     + (NAV==="A" ? "" : it("#ajustes","⚙","Configurações","Assinatura, escalante, dispositivo, brasões, cópia dos dados"));
 }
 function vMais(){
@@ -1526,13 +1525,13 @@ const main = $("#main");
 function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
 function setView(){
   const h = location.hash.replace("#","");
-  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","sistema","servico","ajustes","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
+  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","servico","ajustes","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
   navMarcar();
   document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===ui.view ? "page":"false"));
   render();
 }
 function render(){
-  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, sistema:vSistema, servico:vServico, ajustes:vAjustes, mais:vMais}[ui.view];
+  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, mais:vMais}[ui.view];
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
@@ -1764,28 +1763,6 @@ async function registrarAlteracoes(lista){
   const limite = addDias(hoje(), -60); S.imp = S.imp.filter(i=>i.fim >= limite);  // guarda só os últimos 60 dias
   await salvarImp();
   return afetados;
-}
-/* ===== Sistema do CFAP (TESTE): faz o papel do sistema dos xerifes. Grava direto nas alterações desta página
-   (origem "sistema"), então aparece sozinho na aba Alterações e tira o aluno da escala, igual ao sistema real. ===== */
-function vSistema(){
-  const d = hoje(), por = (()=>{ try { return localStorage.getItem("cfap-sis-por")||""; } catch(_){ return ""; } })();
-  const lista = S.imp.filter(doSistema).sort((a,b)=>(b.em||"")<(a.em||"")?-1:1);
-  return `<div class="pagehead"><h1>Sistema do CFAP <span class="pill warn">teste</span></h1><a class="btn ghost" href="#alteracoes">Ver em Alterações ›</a></div>
-  <p class="hint">Esta tela faz o papel do <b>sistema do CFAP</b>, onde os xerifes registram as alterações. O que for registrado aqui <b>aparece sozinho</b> na aba Alterações e tira o aluno da escala, sem enviar arquivo.</p>
-  ${podeEscrever ? `<section class="panel destaque"><h2>Registrar alteração (como xerife)</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-    <div class="field"><label for="s-por">Quem registra</label><input id="s-por" value="${esc(por)}" placeholder="Ex.: Xerife 10º pel" autocomplete="off"></div>
-    <div class="field"><label for="s-n">Nº do aluno</label><input id="s-n" inputmode="numeric" list="lista-al" autocomplete="off" placeholder="1018"></div>
-    <div class="field"><label for="s-t">Tipo</label><select id="s-t">${TIPOS_IMP.map(t=>`<option value="${esc(t.t)}">${esc(t.nome)}</option>`).join("")}</select></div>
-    <div class="field"><label for="s-ini">Início</label><input type="date" id="s-ini" value="${d}" data-chg="sis-dias"></div>
-    <div class="field"><label for="s-dias">Quantos dias</label><input type="number" id="s-dias" min="1" max="365" value="1" data-chg="sis-dias"></div>
-    <div class="field"><label for="s-fim">Término (último dia)</label><input type="date" id="s-fim" value="${d}"></div>
-    <div class="field"><label for="s-det">Detalhe</label><input id="s-det" placeholder="Opcional" autocomplete="off"></div>
-    <button class="btn" data-act="sis-registrar" style="grid-column:1/-1">Registrar no sistema do CFAP</button></div></section>` : ""}
-  <section class="panel"><div class="ph"><h2>Registradas no sistema do CFAP</h2><span class="muted">${lista.length}</span></div>
-    ${lista.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Período</th><th>Quem registrou</th><th></th></tr></thead><tbody>
-      ${lista.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td data-rot="Tipo"><span class="pill crit">${esc(i.tipo)}</span> ${esc(i.det||"")}</td><td class="num" data-rot="Período">${fmt(i.ini)} a ${fmt(i.fim)}</td>
-        <td data-rot="Quem registrou">${esc(i.por||"—")}</td><td>${podeEscrever ? `<button class="btn ghost sm danger" data-act="sis-apagar" data-id="${esc(i.id)}" data-confirm>Apagar no sistema</button>` : ""}</td></tr>`).join("")}
-      </tbody></table></div>` : `<p class="muted" style="margin:0">Nada registrado ainda.</p>`}</section>`;
 }
 function vImp(){
   const dis = podeEscrever ? "" : " disabled", d = ui.data;
@@ -2019,13 +1996,6 @@ document.addEventListener("click", async ev=>{
       else if (!ini || !fim || fim < ini) flash("O término precisa ser igual ou depois do início.", "crit");
       else { const afet = await registrarAlteracoes([{n, tipo:$("#i-t").value, det:$("#i-det").value.trim(), ini, fim}]);
         flash(afet.length ? `Alteração registrada. Atenção: ${afet.join(", ")} já estava escalado. Abra a escala e use “Substituir”.` : `Alteração registrada. ${nomeAl(n)} não pode ser escalado de ${fmt(ini)} a ${fmt(fim)}.`, afet.length?"warn":""); } }
-    else if (act==="sis-registrar"){ const n = parseInt(($("#s-n").value||"").replace(/\D/g,""),10), ini = $("#s-ini").value, fim = $("#s-fim").value, por = $("#s-por").value.trim();
-      try { localStorage.setItem("cfap-sis-por", por); } catch(_){}
-      if (!aluno(n)) flash("Informe o número de um aluno cadastrado.", "crit");
-      else if (!ini || !fim || fim < ini) flash("O término precisa ser igual ou depois do início.", "crit");
-      else { const afet = await registrarAlteracoes([{n, tipo:$("#s-t").value, det:$("#s-det").value.trim(), ini, fim, origem:"sistema", por}]);
-        flash(`Registrado no sistema do CFAP. Já está na aba Alterações: ${nomeAl(n)} fora da escala de ${fmt(ini)} a ${fmt(fim)}.` + (afet.length ? ` Atenção: ${afet.join(", ")} já estava escalado — use “Substituir”.` : ""), afet.length?"warn":""); } }
-    else if (act==="sis-apagar"){ S.imp = S.imp.filter(x=>x.id!==b.dataset.id); await salvarImp(); flash("Apagada no sistema do CFAP; saiu também da aba Alterações."); }
     else if (act==="alt-modelo"){ const t = MODELO_XERIFE;
       const ok = () => flash("Modelo copiado. Cole no grupo dos xerifes.");
       try { await navigator.clipboard.writeText(t); ok(); }
@@ -2073,7 +2043,6 @@ document.addEventListener("change", async ev=>{
   else if (k==="manut"){ const e = S.escalas[ui.data]; e.manut[+el.dataset.i].p = el.value ? +el.value : null; e.situacao = "rascunho"; await salvarEscala(e).catch(()=>{}); }
   else if (k==="arquivo" && el.files[0]){ await lerArquivo(el.files[0]); }
   else if (k==="marca" && ui.previa){ ui.previa.lista[+el.dataset.i].marcado = el.checked; }
-  else if (k==="sis-dias"){ const ini = $("#s-ini").value, n = Math.max(1, parseInt($("#s-dias").value,10)||1); if (ini) $("#s-fim").value = addDias(ini, n-1); }
   else if (k==="alt-dias"){ const ini = $("#i-ini").value, n = Math.max(1, parseInt($("#i-dias").value,10)||1); if (ini) $("#i-fim").value = addDias(ini, n-1); }
   else if (k==="alt-marca" && ui.altPrevia){ ui.altPrevia[+el.dataset.i].marcado = el.checked; }
   else if (k==="alt-campo" && ui.altPrevia){ ui.altPrevia[+el.dataset.i][el.dataset.k] = el.value; }

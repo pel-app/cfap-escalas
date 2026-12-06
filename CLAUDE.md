@@ -94,7 +94,9 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   com `Authorization: Bearer CFAP_CHAVE_SISTEMA` (`pagina/sistema_cfap.py`, guia `LIGAR-SISTEMA-CFAP.md`). Ativar no servidor:
   `python3.13 preparar_servidor.py ligar-sistema-cfap` (cria a chave e `CFAP_SISTEMA_LIGADO=1`). O lançamento aqui (documento e
   à mão) fica sempre na tela; alterações com `origem:"sistema"` (id `sis-…`) não se apagam aqui.
-  Teste: menu "Sistema do CFAP (teste)" (`#sistema`; no celular em Mais) grava direto e aparece sozinho em Alterações.
+  Teste: tela SEPARADA no site, `/sistema-cfap-teste/` (`pagina/sistema_teste.py`, login do site), grava pelo mesmo
+  caminho do sistema real (`sistema_cfap.aplicar`) e aparece sozinho na escala; some (404) quando ligado.
+  Artifact do claude.ai NÃO consegue enviar dados para o site (CSP connect-src 'self' — testado), por isso o teste fica no site.
   O quadro "De onde vêm as alterações" foi tirado da aba Alterações a pedido do usuário.
 - `gerar_dia` reserva os sobreavisos de ontem para a própria função (outra função não pode pegá-los antes).
 - **A página verde também roda no Django** (app `pagina`): `/` entrega `pagina-online/escala.html` com a ponte

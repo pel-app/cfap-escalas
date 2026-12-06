@@ -100,6 +100,36 @@ def _converter(x):
     return ident, imp
 
 
+def aplicar(itens, completo=False):
+    """Grava as alterações [(id, alteração ou None para apagar)] em cfap/impedimentos (a página vê sozinha)."""
+    with transaction.atomic():
+        doc = DocPagina.objects.select_for_update().filter(col="cfap", ident="impedimentos").first()
+        lista = list(((doc.dados or {}).get("lista") or []) if doc and doc.dados else [])
+        pos = {i.get("id"): k for k, i in enumerate(lista)}
+        novas = atualizadas = apagadas = 0
+        for ident, imp in itens:
+            if imp is None:
+                if ident in pos:
+                    lista[pos[ident]] = None
+                    apagadas += 1
+            elif ident in pos and lista[pos[ident]] is not None:
+                lista[pos[ident]] = imp
+                atualizadas += 1
+            else:
+                pos[ident] = len(lista)
+                lista.append(imp)
+                novas += 1
+        if completo:
+            vieram = {ident for ident, imp in itens if imp is not None}
+            for k, i in enumerate(lista):
+                if i and i.get("origem") == "sistema" and i.get("id") not in vieram:
+                    lista[k] = None
+                    apagadas += 1
+        lista = [i for i in lista if i]
+        _gravar("cfap", "impedimentos", {"lista": lista}, None)
+    return {"novas": novas, "atualizadas": atualizadas, "apagadas": apagadas}
+
+
 def _chave_ok(request):
     chave = getattr(settings, "CFAP_CHAVE_SISTEMA", "")
     if not chave:
@@ -133,29 +163,5 @@ def receber_alteracoes(request):
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         return JsonResponse({"erro": f"dados inválidos: {e}"}, status=400)
 
-    with transaction.atomic():
-        doc = DocPagina.objects.select_for_update().filter(col="cfap", ident="impedimentos").first()
-        lista = list(((doc.dados or {}).get("lista") or []) if doc and doc.dados else [])
-        pos = {i.get("id"): k for k, i in enumerate(lista)}
-        novas = atualizadas = apagadas = 0
-        for ident, imp in itens:
-            if imp is None:
-                if ident in pos:
-                    lista[pos[ident]] = None
-                    apagadas += 1
-            elif ident in pos and lista[pos[ident]] is not None:
-                lista[pos[ident]] = imp
-                atualizadas += 1
-            else:
-                pos[ident] = len(lista)
-                lista.append(imp)
-                novas += 1
-        if corpo.get("completo"):
-            vieram = {ident for ident, imp in itens if imp is not None}
-            for k, i in enumerate(lista):
-                if i and i.get("origem") == "sistema" and i.get("id") not in vieram:
-                    lista[k] = None
-                    apagadas += 1
-        lista = [i for i in lista if i]
-        _gravar("cfap", "impedimentos", {"lista": lista}, None)
-    return JsonResponse({"ok": True, "novas": novas, "atualizadas": atualizadas, "apagadas": apagadas})
+    r = aplicar(itens, bool(corpo.get("completo")))
+    return JsonResponse({"ok": True, **r})
