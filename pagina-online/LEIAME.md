@@ -49,6 +49,10 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
   (Oficial de Dia e Adjunto) e dos **monitores**; a página lê datas e nomes com posto/graduação (`parseServico`),
   mostra para conferir/corrigir e guarda em `cfap/servico` (`{oficiais:{data:{oficial,adjunto}}, monitores:{data:[nomes]}, docs}`).
 - O Oficial de Dia e o Adjunto entram sozinhos no documento da escala quando o campo da escala está vazio (`servDia`).
+- **Lista dos oficiais** (`cfap/servico.listaOf`, no lugar do antigo quadro "Escala dos oficiais"): igual à dos monitores
+  (mesmo código, `LISTAS` + `data-l`/`data-mon-arq`/`data-mon-form` com a chave da lista). O usuário só sobe a LISTA; quem é
+  Oficial de Dia em cada dia vai ser um rodízio (regra a combinar). Os dados antigos `oficiais` por dia continuam valendo no
+  documento (`servDia`), mas não há mais tela para lançá-los; o Início avisa "Lista dos oficiais não enviada".
 - **Lista dos monitores** (no lugar do antigo quadro "Escala dos monitores"): o usuário envia um documento com a LISTA
   (não a escala). `parseMonitores` lê um nome por linha (tira numeração, matrícula, telefone, cabeçalhos; guarda "GRADE A/B"
   se vier), mostra para conferir; com lista já guardada oferece "Trocar a lista" ou "Juntar". Também: acrescentar à mão,

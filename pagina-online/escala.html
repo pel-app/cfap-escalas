@@ -562,7 +562,7 @@ const copia = o => JSON.parse(JSON.stringify(o));  // os dados recebidos vêm co
 
 /* ===================== estado ===================== */
 let db = null, downloads = null, podeEscrever = true;
-const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}, lista:[]}, xer:{dias:{}}, pronto:{alunos:false, escalas:false} };
+const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}, lista:[], listaOf:[]}, xer:{dias:{}}, pronto:{alunos:false, escalas:false} };
 const ui = { view:"escala", data:hoje(), flash:null, previa:null, destaque:false, filtro:"", esc:null, busca2:"", altPrevia:null };
 
 function aluno(n){ return S.alunosMap.get(n); }
@@ -1329,8 +1329,7 @@ function vInicio(){
     al.push(["crit", vs.length===1 ? `1 aluno com alteração escalado em ${fmt(x)}` : `${vs.length} alunos com alteração escalados em ${fmt(x)}`,
       `AL ${nomes.slice(0,4).join(", ")}${nomes.length>4?" …":""}`, "Trocar", "#documento", x]); });
   const eAm = S.escalas[am]; if (eAm && eAm.situacao!=="publicada") al.push(["warn", `Escala de amanhã (${fmt(am)}) ainda em rascunho`, "Confira e toque em “Marcar como publicada”.", "Abrir", "#documento", am]);
-  const semOf = semana.slice(0,4).filter(x=>!((S.escalas[x]||{}).oficial || servDia(x).oficial));
-  if (semOf.length) al.push(["warn", `Sem Oficial de Dia: ${semOf.map(fmt).join(", ")}`, "Envie a escala dos oficiais.", "Enviar", "#servico"]);
+  if (!(S.serv.listaOf||[]).length) al.push(["warn", "Lista dos oficiais não enviada", "Envie o documento com a lista dos oficiais.", "Enviar", "#servico"]);
   if (!(S.serv.lista||[]).length) al.push(["warn", "Lista dos monitores não enviada", "Envie o documento com a lista dos monitores.", "Enviar", "#servico"]);
   const ic = {crit:"!", warn:"!", ok:"✓"};
   h += `<div class="db-linha"><section class="panel"><div class="ph"><h2>Precisa de atenção</h2>${al.length ? `<span class="pill ${al.some(a=>a[0]==="crit")?"crit":"warn"}">${al.length}</span>` : ""}</div>
@@ -1456,7 +1455,11 @@ async function textoServico(file){
   const dt = v => v instanceof Date ? `${pad(v.getDate())}/${pad(v.getMonth()+1)}/${v.getFullYear()}` : String(v==null?"":v).trim();
   return wb.SheetNames.map(n=>window.XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:""}).map(l=>l.map(dt).join(" | ")).join("\n")).join("\n");
 }
-// Lista dos monitores (um por linha; aceita PDF, Word, planilha ou texto colado)
+// Listas de pessoal (uma pessoa por linha; aceita PDF, Word, planilha ou texto colado). A escala/rodízio sai depois destas listas.
+const LISTAS = {
+  listaOf: {tit:"Lista dos oficiais", quem:"oficial", Quem:"Oficial", plural:"oficial(is)", ex:"CAP QOPM FULANO", sub:"Quem entra no rodízio de Oficial de Dia. O rodízio vai ser feito a partir desta lista."},
+  lista: {tit:"Lista dos monitores", quem:"monitor", Quem:"Monitor", plural:"monitor(es)", ex:"2º SGT PM FULANO", sub:"Quem pode ser escalado como monitor. A escala dos monitores vai ser feita a partir desta lista."}
+};
 function parseMonitores(texto){
   const out = [], visto = new Set();
   String(texto||"").split(/\r?\n/).forEach(l0=>{
@@ -1476,17 +1479,17 @@ function parseMonitores(texto){
 }
 function vServico(){
   const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje();
-  let h = `<div class="pagehead"><div><h1>Monitores e oficiais</h1><p class="dash-sub">Envie o documento e confira antes de guardar.</p></div></div>`;
+  let h = `<div class="pagehead"><div><h1>Monitores e oficiais</h1><p class="dash-sub">Envie as listas (documento ou à mão). As escalas vão ser feitas a partir delas.</p></div></div>`;
   if (p && p.tipo==="lista"){
-    const ja = (S.serv.lista||[]).length, n = p.linhas.filter(x=>x.marcado && x.nome.trim()).length;
-    return h + `<section class="panel destaque"><h2>Conferir: lista dos monitores <span class="pill info">${esc(p.nome)}</span></h2>
+    const K = LISTAS[p.chave], ja = (S.serv[p.chave]||[]).length, n = p.linhas.filter(x=>x.marcado && x.nome.trim()).length;
+    return h + `<section class="panel destaque"><h2>Conferir: ${K.tit.toLowerCase()} <span class="pill info">${esc(p.nome)}</span></h2>
       <p class="hint">${p.linhas.length ? "Confira e corrija os nomes. Só os marcados são guardados." : "Não encontrei nomes neste documento. Escreva abaixo ou mande o documento para ajustarmos a leitura."}</p>
-      <div class="tblwrap"><table class="tbl"><thead><tr><th></th><th>Monitor (posto/graduação e nome)</th></tr></thead><tbody>
+      <div class="tblwrap"><table class="tbl"><thead><tr><th>Guardar</th><th>${K.Quem} (posto/graduação e nome)</th></tr></thead><tbody>
       ${p.linhas.map((x,i)=>`<tr><td><input type="checkbox" data-mon-campo="marcado" data-i="${i}"${x.marcado?" checked":""} aria-label="Guardar"></td>
-        <td><input value="${esc(x.nome)}" data-mon-campo="nome" data-i="${i}" aria-label="Monitor" style="width:100%"></td></tr>`).join("")}
+        <td><input value="${esc(x.nome)}" data-mon-campo="nome" data-i="${i}" aria-label="${K.Quem}" style="width:100%"></td></tr>`).join("")}
       </tbody></table></div>
       <div class="toolbar">${ja ? `<button class="btn grande" data-act="mon-guardar" data-modo="trocar">Trocar a lista por estes ${n}</button><button class="btn ghost" data-act="mon-guardar" data-modo="juntar">Juntar aos ${ja} da lista</button>`
-        : `<button class="btn grande" data-act="mon-guardar" data-modo="trocar">Guardar ${n} monitor(es)</button>`}
+        : `<button class="btn grande" data-act="mon-guardar" data-modo="trocar">Guardar ${n} ${K.plural}</button>`}
         <button class="btn ghost" data-act="mon-linha">+ Acrescentar</button><button class="btn ghost" data-act="mon-cancelar">Cancelar</button></div>
       ${p.texto ? `<details class="recolhe"><summary>Texto lido do documento</summary><pre style="white-space:pre-wrap;font-size:.8rem;max-height:240px;overflow:auto">${esc(String(p.texto).slice(0,6000))}</pre></details>` : ""}</section>`;
   }
@@ -1503,33 +1506,20 @@ function vServico(){
       <div class="toolbar"><button class="btn grande" data-serv="guardar">Guardar ${p.linhas.filter(x=>x.marcado).length} dia(s)</button><button class="btn ghost" data-serv="linha">+ Acrescentar dia</button><button class="btn ghost" data-serv="cancelar">Cancelar</button></div>
       <details class="recolhe"><summary>Texto lido do documento</summary><pre style="white-space:pre-wrap;font-size:.8rem;max-height:240px;overflow:auto">${esc(String(p.texto||"").slice(0,6000))}</pre></details></section>`;
   }
-  const painel = (tipo, tit, sub) => {
-    const x = (S.serv.docs||{})[tipo], dados = tipo==="oficiais" ? S.serv.oficiais||{} : S.serv.monitores||{};
-    const dias = Object.keys(dados).filter(d=>d>=addDias(base,-1)).sort().slice(0,14);
-    return `<section class="panel"><div class="ph"><h2>${tit}</h2>${x ? `<span class="pill ok">${esc(x.nome)} · ${fmt(String(x.em).slice(0,10))}</span>` : '<span class="pill warn">não enviado</span>'}</div>
-      <p class="hint" style="margin:0">${sub}</p>
-      ${podeEscrever ? `<label class="drop-alt"><span class="btn">Enviar documento</span><input type="file" data-serv-arq="${tipo}" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
-        <span class="muted" style="font-size:.85rem">PDF, Word ou planilha</span><button class="btn ghost sm" data-serv="manual" data-tipo="${tipo}">ou preencher à mão</button></label>` : ""}
-      ${dias.length ? `<div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Data</th><th>${tipo==="oficiais" ? "Oficial de Dia" : "Monitores"}</th>${tipo==="oficiais" ? "<th>Adjunto</th>" : ""}<th></th></tr></thead><tbody>
-        ${dias.map(d=>`<tr><th class="num">${DIAS_C[parse(d).getDay()]} ${fmt(d)}</th>${tipo==="oficiais" ? `<td>${esc(dados[d].oficial||"—")}</td><td>${esc(dados[d].adjunto||"—")}</td>` : `<td>${esc((dados[d]||[]).join(" · "))}</td>`}
-          <td>${podeEscrever ? `<button class="btn ghost sm danger" data-serv="apagar" data-tipo="${tipo}" data-d="${d}" aria-label="Apagar ${fmt(d)}">✕</button>` : ""}</td></tr>`).join("")}
-      </tbody></table></div>` : `<p class="muted" style="margin:0">Nada guardado para os próximos dias.</p>`}</section>`;
-  };
-  const L = S.serv.lista || [], xl = (S.serv.docs||{}).lista;
-  const lista = `<section class="panel"><div class="ph"><h2>Lista dos monitores</h2>${L.length ? `<span class="pill ok">${L.length} monitor(es)</span>` : '<span class="pill warn">não enviada</span>'}</div>
-      <p class="hint" style="margin:0">Quem pode ser escalado como monitor. A escala dos monitores vai ser feita a partir desta lista.</p>
-      ${podeEscrever ? `<label class="drop-alt"><span class="btn">Enviar lista</span><input type="file" data-mon-arq accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
+  const lista = chave => { const K = LISTAS[chave], L = S.serv[chave] || [], xl = (S.serv.docs||{})[chave];
+    return `<section class="panel"><div class="ph"><h2>${K.tit}</h2>${L.length ? `<span class="pill ok">${L.length} ${K.plural}</span>` : '<span class="pill warn">não enviada</span>'}</div>
+      <p class="hint" style="margin:0">${K.sub}</p>
+      ${podeEscrever ? `<label class="drop-alt"><span class="btn">Enviar lista</span><input type="file" data-mon-arq="${chave}" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
         <span class="muted" style="font-size:.85rem">PDF, Word ou planilha</span></label>
-        <form class="toolbar" data-mon-form style="margin:0"><input id="mon-novo" placeholder="Ex.: 2º SGT PM FULANO" aria-label="Novo monitor" style="flex:1;min-width:0"><button class="btn ghost" type="submit">+ Acrescentar</button></form>` : ""}
-      ${L.length ? `<div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Nº</th><th>Monitor</th><th></th></tr></thead><tbody>
+        <form class="toolbar" data-mon-form="${chave}" style="margin:0"><input id="novo-${chave}" placeholder="Ex.: ${K.ex}" aria-label="Novo ${K.quem}" style="flex:1;min-width:0"><button class="btn ghost" type="submit">+ Acrescentar</button></form>` : ""}
+      ${L.length ? `<div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Nº</th><th>${K.Quem}</th><th></th></tr></thead><tbody>
         ${L.map((m,i)=>`<tr><td class="num">${i+1}</td><td>${esc(m.nome)}${m.grade ? ` <span class="pill info">${esc(m.grade)}</span>` : ""}</td>
-          <td>${podeEscrever ? `<button class="btn ghost sm danger" data-act="mon-rm" data-i="${i}" data-confirm aria-label="Apagar ${esc(m.nome)}">✕</button>` : ""}</td></tr>`).join("")}
+          <td>${podeEscrever ? `<button class="btn ghost sm danger" data-act="mon-rm" data-l="${chave}" data-i="${i}" data-confirm aria-label="Apagar ${esc(m.nome)}">✕</button>` : ""}</td></tr>`).join("")}
       </tbody></table></div>
       ${xl ? `<p class="muted" style="margin:0;font-size:.85rem">Última lista: ${esc(xl.nome)} · ${fmt(String(xl.em).slice(0,10))}</p>` : ""}
-      ${podeEscrever ? `<div><button class="btn ghost sm danger" data-act="mon-apagar-tudo" data-confirm>Apagar a lista toda</button></div>` : ""}`
-      : `<p class="muted" style="margin:0">Nenhum monitor na lista.</p>`}</section>`;
-  h += `<div class="cols2">${painel("oficiais", "Escala dos oficiais", "Oficial de Dia e Adjunto de cada dia. Entram sozinhos no documento da escala (se o campo da escala estiver vazio).")}
-    ${lista}</div>`;
+      ${podeEscrever ? `<div><button class="btn ghost sm danger" data-act="mon-apagar-tudo" data-l="${chave}" data-confirm>Apagar a lista toda</button></div>` : ""}`
+      : `<p class="muted" style="margin:0">Nenhum ${K.quem} na lista.</p>`}</section>`; };
+  h += `<div class="cols2">${lista("listaOf")}${lista("lista")}</div>`;
   return h;
 }
 document.addEventListener("change", async ev=>{
@@ -1546,9 +1536,9 @@ document.addEventListener("change", async ev=>{
     o.por = el.value.trim().toUpperCase(); try { await salvarServ(); } catch(_){ flash("Não foi possível guardar. Tente de novo.", "crit"); }
     render(); return;
   }
-  if (el.dataset && el.dataset.monArq != null && el.files && el.files[0]){
+  if (el.dataset && el.dataset.monArq && el.files && el.files[0]){
     const f = el.files[0];
-    try { const texto = await textoServico(f); ui.servPrevia = {tipo: "lista", nome: f.name, texto, linhas: parseMonitores(texto)}; }
+    try { const texto = await textoServico(f); ui.servPrevia = {tipo: "lista", chave: LISTAS[el.dataset.monArq] ? el.dataset.monArq : "lista", nome: f.name, texto, linhas: parseMonitores(texto)}; }
     catch(err){ flash(`Não foi possível ler “${f.name}”.`, "crit"); }
     el.value = ""; render(); return;
   }
@@ -1573,12 +1563,13 @@ document.addEventListener("change", async ev=>{
 document.addEventListener("submit", async ev=>{
   if (!ev.target.matches || !ev.target.matches("[data-mon-form]")) return;
   ev.preventDefault();
-  const inp = $("#mon-novo"), nome = ((inp&&inp.value)||"").trim().toUpperCase().replace(/\s+/g," "); if (!nome) return;
-  const L = S.serv.lista = S.serv.lista || [];
+  const ch = LISTAS[ev.target.dataset.monForm] ? ev.target.dataset.monForm : "lista";
+  const inp = $("#novo-"+ch), nome = ((inp&&inp.value)||"").trim().toUpperCase().replace(/\s+/g," "); if (!nome) return;
+  const L = S.serv[ch] = S.serv[ch] || [];
   if (L.some(m=>m.nome===nome)){ flash(`${nome} já está na lista.`, "warn"); render(); return; }
   L.push({nome, grade: ""});
   try { await salvarServ(); flash(`${nome} entrou na lista.`); } catch(_){ L.pop(); flash("Não foi possível guardar. Tente de novo.", "crit"); }
-  render(); setTimeout(()=>{ const i = $("#mon-novo"); if (i) i.focus(); }, 0);
+  render(); setTimeout(()=>{ const i = $("#novo-"+ch); if (i) i.focus(); }, 0);
 });
 document.addEventListener("click", async ev=>{
   const b = ev.target.closest && ev.target.closest("[data-serv]"); if (!b) return;
@@ -2096,17 +2087,17 @@ document.addEventListener("click", async ev=>{
       const novos = ui.servPrevia.linhas.filter(x=>x.marcado && x.nome.trim()).map(x=>({nome: x.nome.trim(), grade: x.grade||""}));
       if (!novos.length){ flash("Nenhum nome marcado.", "warn"); }
       else {
-        const antes = S.serv.lista || [], L = b.dataset.modo==="juntar" ? [...antes] : [];
+        const ch = ui.servPrevia.chave || "lista", K = LISTAS[ch], antes = S.serv[ch] || [], L = b.dataset.modo==="juntar" ? [...antes] : [];
         novos.forEach(m=>{ if (!L.some(x=>x.nome===m.nome)) L.push(m); });
-        S.serv.lista = L; S.serv.docs = S.serv.docs || {}; S.serv.docs.lista = {nome: ui.servPrevia.nome, em: new Date().toISOString()};
+        S.serv[ch] = L; S.serv.docs = S.serv.docs || {}; S.serv.docs[ch] = {nome: ui.servPrevia.nome, em: new Date().toISOString()};
         ui.servPrevia = null;
-        try { await salvarServ(); flash(`Lista dos monitores guardada: ${L.length} monitor(es).`); } catch(_){ S.serv.lista = antes; flash("Não foi possível guardar. Tente de novo.", "crit"); }
+        try { await salvarServ(); flash(`${K.tit} guardada: ${L.length} ${K.plural}.`); } catch(_){ S.serv[ch] = antes; flash("Não foi possível guardar. Tente de novo.", "crit"); }
       }
     }
-    else if (act==="mon-rm"){ const L = S.serv.lista || [], m = L.splice(+b.dataset.i, 1)[0];
+    else if (act==="mon-rm"){ const ch = LISTAS[b.dataset.l] ? b.dataset.l : "lista", L = S.serv[ch] || [], m = L.splice(+b.dataset.i, 1)[0];
       try { await salvarServ(); if (m) flash(`${m.nome} saiu da lista.`); } catch(_){ if (m) L.splice(+b.dataset.i, 0, m); flash("Não foi possível guardar. Tente de novo.", "crit"); } }
-    else if (act==="mon-apagar-tudo"){ const antes = S.serv.lista || []; S.serv.lista = [];
-      try { await salvarServ(); flash("A lista dos monitores foi apagada."); } catch(_){ S.serv.lista = antes; flash("Não foi possível apagar. Tente de novo.", "crit"); } }
+    else if (act==="mon-apagar-tudo"){ const ch = LISTAS[b.dataset.l] ? b.dataset.l : "lista", antes = S.serv[ch] || []; S.serv[ch] = [];
+      try { await salvarServ(); flash(`${LISTAS[ch].tit}: apagada.`); } catch(_){ S.serv[ch] = antes; flash("Não foi possível apagar. Tente de novo.", "crit"); } }
     else if (act==="apagar-alunos"){ S.alunos = []; await salvarAlunos(); flash("Todos os alunos foram apagados."); }
     else if (act==="apagar-escalas"){ const ids = Object.keys(S.escalas); S.escalas = {}; if (db) for (const d of ids) await db.collection("escalas").doc(d).delete(); flash("Todas as escalas foram apagadas."); }
   } catch(err){ console.error(err);
@@ -3123,7 +3114,7 @@ setView();
   db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
   db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
-  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : []}; renderSeguro(); }, ()=>{});
+  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : []}; renderSeguro(); }, ()=>{});
   db.doc("cfap/xerifes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.xer = {dias: v.dias||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
   db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
