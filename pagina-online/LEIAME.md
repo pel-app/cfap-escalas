@@ -13,8 +13,16 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
 
 ## Navegação e Início (painel)
 
-- A página **sempre abre no Início** (`vInicio`): painel com a escala de hoje, alunos, alterações de hoje, próximos 7 dias,
-  Oficial de Dia e monitores de serviço, serviço de hoje, alterações por tipo e "de onde vêm os dados".
+- A página **sempre abre no Início** (`vInicio`, CSS `.db-*`), só com o que ajuda a ver rápido (mistura das ideias A+B+C
+  escolhida pelo usuário):
+  1. números: efetivo pronto hoje (ativos − com alteração), com alteração hoje (comparado a ontem), voltam amanhã
+     (alterações que terminam hoje), escalas prontas nos próximos 7 dias;
+  2. **Precisa de atenção** (avisos com botão): escala não gerada nos próximos dias, alunos com alteração escalados
+     (agrupados por dia), escala de amanhã em rascunho, dias sem Oficial de Dia ou sem monitores;
+     ao lado, gráfico das alterações nos últimos 14 dias e por tipo;
+  3. **Semana**: 7 dias com situação, Oficial de Dia, monitores, dispositivo, quantos saem e voltam;
+  4. **Companhias**: prontos/total, com alteração, rodízio do Aluno de Dia nesta volta e o próximo Aluno de Dia.
+  A escala de hoje não aparece no Início (pedido do usuário).
 - **Computador:** todas as abas no topo (Início, Escala, Alterações, Lista das escalas, Monitores e oficiais, Alunos, Ajustes).
   **Celular:** barra embaixo com Início, Escala, Alterações e Mais (o resto fica no Mais). CSS `.so-pc`/`.so-cel` em `.nav3`.
 - Quem abre o link sem login (versão pública) não vê a barra: só a escala.

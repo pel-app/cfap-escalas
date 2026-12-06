@@ -297,6 +297,49 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .proto .seg{display:inline-flex;border:1px solid #ffe7b0;border-radius:7px;overflow:hidden}
 .proto .seg button{all:unset;cursor:pointer;padding:3px 12px;font-weight:600}
 .proto .seg button[aria-pressed="true"]{background:#ffe7b0;color:#5b3d00}
+
+/* ===== Início (painel) ===== */
+.db-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.db-kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit;border-left:4px solid var(--accent)}
+.db-kpi:hover{box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.db-kpi.warn{border-left-color:var(--warn)}.db-kpi.ok{border-left-color:var(--ok)}
+.db-kpi .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.db-kpi .val{font-family:var(--font-d);font-size:2.1rem;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.db-kpi .val small,.db-cia .val small{font-size:.5em;color:var(--muted);font-weight:600}
+.db-kpi .sub{font-size:.82rem;color:var(--muted)}
+.db-linha{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
+.db-als{display:flex;flex-direction:column}
+.db-al{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.db-al:last-child{border-bottom:0}.db-al>span:nth-child(2){flex:1;min-width:0}
+.db-al b{display:block;font-weight:600;overflow-wrap:anywhere}.db-al small{display:block;color:var(--muted);font-size:.8rem}
+.db-ic{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:.85rem;flex:none}
+.db-ic.crit{background:var(--crit)}.db-ic.warn{background:var(--warn)}.db-ic.ok{background:var(--ok)}
+.db-graf{width:100%;height:auto;display:block}
+.db-graf .grade line{stroke:var(--line)}.db-graf text{font-size:10px;fill:var(--muted)}
+.db-graf polyline{fill:none;stroke:var(--info);stroke-width:2;stroke-linejoin:round}
+.db-graf .pt{fill:transparent}.db-graf .pt:last-of-type{fill:var(--info);stroke:var(--surface);stroke-width:2}
+.db-graf .pt:hover{fill:var(--info);r:4}
+.db-graf .rot{fill:var(--fg);font-weight:700;font-size:11px}
+.db-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.db-dia{border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px;font-size:.8rem;text-decoration:none;color:inherit;background:var(--surface)}
+.db-dia:hover{border-color:var(--accent)}.db-dia.hoje{border:2px solid var(--accent)}
+.db-dia .d{font-family:var(--font-m);font-size:.75rem;font-weight:600;text-transform:uppercase}
+.db-dia .pill{align-self:flex-start}
+.ev{border-left:3px solid var(--line);padding-left:6px;overflow-wrap:anywhere;line-height:1.3}
+.ev.of{border-color:var(--cfap-ouro,#c9a400)}.ev.vazio{color:var(--muted)}.ev.sai{border-color:var(--crit)}.ev.volta{border-color:var(--ok)}
+.db-leg{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
+.db-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.db-leg i.of{background:var(--cfap-ouro,#c9a400)}.db-leg i.sai{background:var(--crit)}.db-leg i.volta{background:var(--ok)}
+.db-cias{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.db-cia{border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.db-cia.alerta{border-top-color:var(--crit)}
+.db-cia .val{font-family:var(--font-d);font-size:1.8rem;font-weight:700;line-height:1.05}
+.db-cia .barra{grid-template-columns:1fr 3em;margin:4px 0 0}
+.db-prox{border-top:1px solid var(--line);padding-top:6px;margin-top:4px}.db-prox b{display:block}
+.db-fontes{max-width:none}
+@media (max-width:860px){.db-linha{grid-template-columns:minmax(0,1fr)}.db-cal{grid-template-columns:repeat(2,minmax(0,1fr))}.db-cal .db-dia.hoje{grid-column:1/-1}}
+@media (max-width:640px){.db-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.db-kpi{padding:8px 10px}.db-kpi .val{font-size:1.6rem}
+  .db-cias{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.db-cia{padding:8px 10px}}
 /* ===== cores do brasão do CFAP (iguais ao site) ===== */
 :root{
   --cfap-azul:#0b1f7e;--cfap-vermelho:#d0101b;--cfap-ouro:#f2c921;
@@ -1070,58 +1113,89 @@ document.addEventListener("change", async ev=>{
 /* ===================== Início: painel geral ===================== */
 function vInicio(){
   if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
-  const d = hoje(), w = parse(d).getDay(), e = S.escalas[d], sv = servDia(d);
-  const alt = S.imp.filter(i=>i.ini<=d && d<=i.fim), altFut = S.imp.filter(i=>i.ini>d);
-  const disp = e ? dispositivoDaEscala(e) : dispositivoDo(d);
-  const prox = Array.from({length:7}, (_,k)=>addDias(d,k));
-  const geradas = prox.filter(x=>S.escalas[x]).length;
-  const sit = !e ? ["crit","Não gerada"] : e.situacao==="publicada" ? ["ok","Publicada"] : ["warn","Rascunho"];
-  const of = (e && e.oficial) || sv.oficial, adj = (e && e.adjunto) || sv.adjunto;
-  let h = `<div class="pagehead"><div><h1>Início</h1><p class="dash-sub">${DIAS[w].charAt(0)+DIAS[w].slice(1).toLowerCase()}, ${fmtLongo(d)} · resumo do CFAP</p></div>
-    <div class="toolbar"><a class="btn" href="#documento">Abrir a escala de hoje</a></div></div>`;
+  const d = hoje(), w = parse(d).getDay(), am = addDias(d,1);
+  const nomeDia = x => { const s = DIAS[parse(x).getDay()]; return s.charAt(0)+s.slice(1).toLowerCase(); };
+  let h = `<div class="pagehead"><div><h1>Início</h1><p class="dash-sub">${nomeDia(d)}, ${fmtLongo(d)} · visão rápida do CFAP</p></div></div>`;
   if (!S.ativos.length) return h + vazioAlunos();
-  const tile = (cls, lbl, val, sub, href) => `<a class="tile ${cls}" href="${href}" style="text-decoration:none;color:inherit"><span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
-  h += `<div class="tiles">
-    ${tile(sit[0], "Escala de hoje", sit[1], e ? (disp ? `Dispositivo ${disp}` : MODELOS[e.modelo].nome.split(" (")[0]) : "toque para gerar", "#documento")}
-    ${tile("info", "Alunos", S.ativos.length, `${S.cias.length} companhias · ${S.ativos.length - alt.length} disponíveis hoje`, "#alunos")}
-    ${tile(alt.length ? "warn" : "ok", "Com alteração hoje", alt.length, altFut.length ? `${altFut.length} começam nos próximos dias` : "fora da escala até voltar", "#alteracoes")}
-    ${tile(geradas===7 ? "ok" : "warn", "Próximos 7 dias", `${geradas}/7`, "escalas já geradas", "#escala")}
-    ${tile(of ? "ok" : "warn", "Oficial de Dia", of ? esc(of) : "—", adj ? `Adjunto: ${esc(adj)}` : "envie a escala dos oficiais", "#servico")}
-    ${tile(sv.monitores.length ? "ok" : "warn", "Monitores de serviço", sv.monitores.length || "—", sv.monitores.length ? esc(sv.monitores.slice(0,2).join(" · ")) + (sv.monitores.length>2 ? "…" : "") : "envie a escala dos monitores", "#servico")}
+  const cobre = x => S.imp.filter(i=>i.ini<=x && x<=i.fim);
+  const total = S.ativos.length, altH = cobre(d), altO = cobre(addDias(d,-1));
+  const pronto = total - new Set(altH.map(i=>i.n)).size, pct = Math.round(pronto/total*100);
+  const voltam = S.imp.filter(i=>i.fim===d), saemAm = S.imp.filter(i=>i.ini===am);
+  const semana = Array.from({length:7}, (_,k)=>addDias(d,k));
+  const prontas = semana.filter(x=>S.escalas[x]).length;
+  const dif = altH.length - altO.length;
+  // ---- números principais
+  const kpi = (lbl, val, sub, cls, href) => `<a class="db-kpi ${cls||""}" href="${href}"><span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
+  h += `<div class="db-kpis">
+    ${kpi("Efetivo pronto hoje", `${pronto}<small> / ${total}</small>`, `${pct}% disponíveis`, "", "#alunos")}
+    ${kpi("Com alteração hoje", altH.length, dif ? `${dif>0?"▲":"▼"} ${Math.abs(dif)} ${dif>0?"a mais":"a menos"} que ontem` : "igual a ontem", altH.length ? "warn" : "", "#alteracoes")}
+    ${kpi("Voltam amanhã", voltam.length, saemAm.length ? `${saemAm.length} saem amanhã` : "entram na escala de amanhã", "", "#alteracoes")}
+    ${kpi("Escalas prontas", `${prontas}<small> / 7</small>`, "próximos 7 dias", prontas===7 ? "ok" : "warn", "#escala")}
   </div>`;
-  // serviço de hoje
-  const vs = (e && e.vagas) || [];
-  const nome = v => v && v.n ? esc(nomeAl(v.n)) : '<span class="muted">—</span>';
-  const aux = vs.find(v=>v.f==="aux" && v.t==="tit"), auxS = vs.find(v=>v.f==="aux" && v.t==="sob");
-  h += `<div class="cols2"><section class="panel"><div class="ph"><h2>Serviço de hoje</h2><a class="btn ghost sm" href="#documento">Ver documento</a></div>
-    ${e ? `<div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Função</th><th>Titular</th><th>Sobreaviso</th></tr></thead><tbody>
-      ${aux ? `<tr><th>Auxiliar ao Oficial de Dia</th><td>${nome(aux)}</td><td>${nome(auxS)}</td></tr>` : ""}
-      ${S.cias.map(c=>{ const t = vs.find(v=>v.f==="adia" && v.cia===c.nome && v.t==="tit"), so = vs.find(v=>v.f==="adia" && v.cia===c.nome && v.t==="sob");
-        return t ? `<tr><th>Aluno de Dia · ${esc(c.nome)}</th><td>${nome(t)}</td><td>${nome(so)}</td></tr>` : ""; }).join("")}
-    </tbody></table></div>` : `<div class="empty"><p>A escala de hoje ainda não foi gerada.</p><a class="btn" href="#documento">Gerar agora</a></div>`}</section>`;
-  // alterações por tipo
-  const porTipo = {}; alt.forEach(i=>{ porTipo[i.tipo] = (porTipo[i.tipo]||0) + 1; });
-  const maxT = Math.max(1, ...Object.values(porTipo));
-  h += `<section class="panel"><div class="ph"><h2>Alterações de hoje</h2><a class="btn ghost sm" href="#alteracoes">Ver todas</a></div>
-    ${alt.length ? Object.entries(porTipo).sort((a,b)=>b[1]-a[1]).map(([t,q])=>`<div class="barra"><span>${esc(t)}</span><span class="trilho"><span style="width:${Math.round(q/maxT*100)}%"></span></span><span class="q">${q}</span></div>`).join("")
-      + `<p class="hint" style="margin-top:6px">${alt.slice(0,6).map(i=>esc(nomeAl(i.n))+` (até ${fmt(i.fim)})`).join(" · ")}${alt.length>6 ? " …" : ""}</p>`
-      : `<p class="muted" style="margin:0">Nenhum aluno com alteração hoje.</p>`}</section></div>`;
-  // semana
-  h += `<section class="panel"><div class="ph"><h2>Próximos dias</h2><a class="btn ghost sm" href="#escala">Lista das escalas</a></div><div class="semana7">
-    ${prox.map(x=>{ const ex = S.escalas[x], dx = ex ? dispositivoDaEscala(ex) : dispositivoDo(x), o = (ex && ex.oficial) || servDia(x).oficial;
-      const p = !ex ? '<span class="pill mute">não gerada</span>' : ex.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
-      return `<a href="#documento" data-act="ir" data-d="${x}"${x===d?' class="hoje"':""}><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}</span>${p}<small>${dx ? "Dispositivo "+dx : "—"}</small><small title="Oficial de Dia">${o ? esc(o) : "Of. de Dia: —"}</small></a>`; }).join("")}
+  // ---- precisa de atenção
+  const al = [], ant = Math.max(1, +S.cfg.diasAntecedencia || 3);
+  semana.slice(0, ant+1).forEach(x=>{ if (!S.escalas[x]) al.push(["crit", `Escala de ${nomeDia(x).split("-")[0].toLowerCase()} (${fmt(x)}) ainda não gerada`, "Abra o dia para gerar.", "Abrir", "#documento", x]); });
+  semana.forEach(x=>{ const e = S.escalas[x]; if (!e) return;
+    const vs = (e.vagas||[]).filter(v=>v.n && impedimento(v.n, x)); if (!vs.length) return;
+    const nomes = vs.map(v=>{ const i = impedimento(v.n, x); return `${v.n} (${i.tipo})`; });
+    al.push(["crit", vs.length===1 ? `1 aluno com alteração escalado em ${fmt(x)}` : `${vs.length} alunos com alteração escalados em ${fmt(x)}`,
+      `AL ${nomes.slice(0,4).join(", ")}${nomes.length>4?" …":""}`, "Trocar", "#documento", x]); });
+  const eAm = S.escalas[am]; if (eAm && eAm.situacao!=="publicada") al.push(["warn", `Escala de amanhã (${fmt(am)}) ainda em rascunho`, "Confira e marque como publicada.", "Revisar", "#documento", am]);
+  const semOf = semana.slice(0,4).filter(x=>!((S.escalas[x]||{}).oficial || servDia(x).oficial));
+  if (semOf.length) al.push(["warn", `Sem Oficial de Dia: ${semOf.map(fmt).join(", ")}`, "Envie a escala dos oficiais.", "Enviar", "#servico"]);
+  const semMon = semana.slice(0,4).filter(x=>!servDia(x).monitores.length);
+  if (semMon.length) al.push(["warn", `Sem monitores: ${semMon.map(fmt).join(", ")}`, "Envie a escala dos monitores.", "Enviar", "#servico"]);
+  const ic = {crit:"!", warn:"!", ok:"✓"};
+  h += `<div class="db-linha"><section class="panel"><div class="ph"><h2>Precisa de atenção</h2>${al.length ? `<span class="pill ${al.some(a=>a[0]==="crit")?"crit":"warn"}">${al.length}</span>` : ""}</div>
+    ${al.length ? `<div class="db-als">${al.slice(0,6).map(a=>`<div class="db-al"><span class="db-ic ${a[0]}" aria-hidden="true">${ic[a[0]]}</span><span><b>${esc(a[1])}</b>${a[2]?`<small>${esc(a[2])}</small>`:""}</span>
+      <a class="btn ghost sm" href="${a[4]}"${a[5]?` data-act="ir" data-d="${a[5]}"`:""}>${a[3]}</a></div>`).join("")}</div>${al.length>6?`<p class="hint">+ ${al.length-6} aviso(s)</p>`:""}`
+      : `<div class="db-al"><span class="db-ic ok" aria-hidden="true">✓</span><span><b>Tudo em dia</b><small>Escalas geradas, oficiais e monitores lançados, ninguém com alteração escalado.</small></span></div>`}</section>`;
+  // ---- alterações: 14 dias + por tipo
+  const dias14 = Array.from({length:14}, (_,k)=>addDias(d,k-13)), q14 = dias14.map(x=>cobre(x).length);
+  const mx = Math.max(4, ...q14), top = Math.ceil(mx/4)*4, W = 420, H = 120, L = 28, R = 12, T = 14, B = 22;
+  const X = k => L + k*(W-L-R)/13, Y = v => T + (1 - v/top)*(H-T-B);
+  const pts = q14.map((v,k)=>`${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const porTipo = {}; altH.forEach(i=>{ porTipo[i.tipo] = (porTipo[i.tipo]||0)+1; });
+  const tipos = Object.entries(porTipo).sort((a,b)=>b[1]-a[1]).slice(0,4), mT = Math.max(1, ...tipos.map(t=>t[1]));
+  h += `<section class="panel"><div class="ph"><h2>Alterações · 14 dias</h2><a class="btn ghost sm" href="#alteracoes">Ver todas</a></div>
+    <svg class="db-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alunos com alteração por dia, de ${fmt(dias14[0])} a ${fmt(d)}: ${q14.join(", ")}">
+      <g class="grade">${[0, top/2, top].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-6}" y="${Y(v)+3}" text-anchor="end">${v}</text>`).join("")}</g>
+      <g class="eixo"><text x="${X(0)}" y="${H-5}">${fmt(dias14[0])}</text><text x="${X(13)}" y="${H-5}" text-anchor="end">hoje</text></g>
+      <polyline points="${pts}"/>
+      ${q14.map((v,k)=>`<circle class="pt" cx="${X(k)}" cy="${Y(v)}" r="${k===13?4.5:9}"><title>${fmt(dias14[k])}: ${v} com alteração</title></circle>`).join("")}
+      <text class="rot" x="${X(13)-6}" y="${Y(q14[13])-8}" text-anchor="end">${q14[13]}</text>
+    </svg>
+    ${tipos.length ? tipos.map(([t,q])=>`<div class="barra"><span>${esc(t)}</span><span class="trilho"><span style="width:${Math.round(q/mT*100)}%"></span></span><span class="q">${q}</span></div>`).join("") : `<p class="muted" style="margin:0">Nenhuma alteração hoje.</p>`}
+  </section></div>`;
+  // ---- agenda da semana
+  h += `<section class="panel"><div class="ph"><h2>Semana</h2><a class="btn ghost sm" href="#escala">Lista das escalas</a></div><div class="db-cal">
+    ${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
+      const st = !e ? '<span class="pill mute">não gerada</span>' : e.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
+      const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>i.fim===addDias(x,-1)).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
+      return `<a class="db-dia${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}${x===d?" · hoje":""}</span>${st}
+        <span class="ev of${of?"":" vazio"}">${of ? esc(of) : "Of. Dia: —"}</span>
+        <span class="ev">${sv.monitores.length ? esc(sv.monitores.join(", ")) : "Monitores: —"}</span>
+        ${dx ? `<span class="ev">Dispositivo ${dx}</span>` : ""}
+        ${sa ? `<span class="ev sai">Saem ${sa}</span>` : ""}${vo ? `<span class="ev volta">Voltam ${vo}</span>` : ""}</a>`; }).join("")}
+  </div><div class="db-leg"><span><i class="of"></i>Oficial de Dia</span><span><i class="sai"></i>Começam alteração</span><span><i class="volta"></i>Voltam da alteração</span></div></section>`;
+  // ---- companhias
+  const ultimo = semana.filter(x=>S.escalas[x] && x>d)[0];
+  h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted" style="font-size:.82rem">rodízio do Aluno de Dia nesta volta</span></div><div class="db-cias">
+    ${S.cias.map(c=>{ const al = S.ativos.filter(a=>{ const p = pelDe(a.n); return p>=c.de && p<=c.ate; });
+      const alt = new Set(altH.filter(i=>{ const p = pelDe(i.n); return p>=c.de && p<=c.ate; }).map(i=>i.n)).size;
+      const cnt = new Map(); Object.values(S.escalas).forEach(e=>(e.vagas||[]).forEach(v=>{ if (v.f==="adia" && v.t==="tit" && v.n && v.cia===c.nome) cnt.set(v.n,(cnt.get(v.n)||0)+1); }));
+      const cs = al.map(a=>cnt.get(a.n)||0), mn = cs.length ? Math.min(...cs) : 0, feitos = cs.filter(v=>v>mn).length, rp = al.length ? Math.round(feitos/al.length*100) : 0;
+      const prox = ultimo && (S.escalas[ultimo].vagas||[]).find(v=>v.f==="adia" && v.t==="tit" && v.cia===c.nome);
+      const pctA = al.length ? alt/al.length : 0;
+      return `<div class="db-cia${pctA>=0.08?" alerta":""}"><div class="ph"><b>${esc(c.nome)}</b>${pctA>=0.08?'<span class="pill crit">atenção</span>':""}</div>
+        <span class="val">${al.length-alt}<small> / ${al.length}</small></span><small class="muted">prontos · ${alt} com alteração</small>
+        <div class="barra"><span class="trilho"><span style="width:${rp}%"></span></span><span class="q">${rp}%</span></div>
+        <small class="muted">volta ${mn+1}: ${feitos} de ${al.length} já tiraram</small>
+        ${prox && prox.n ? `<small class="db-prox"><b>Aluno de Dia ${fmt(ultimo)}</b>${esc(nomeAl(prox.n))}</small>` : ""}</div>`; }).join("")}
   </div></section>`;
-  // de onde vêm os dados
-  const doc = t => { const x = (S.serv.docs||{})[t]; return x ? `<span class="pill ok">enviado ${fmt(String(x.em).slice(0,10))}</span>` : '<span class="pill warn">não enviado</span>'; };
-  h += `<div class="cols2"><section class="panel"><h2>Vem do sistema do CFAP</h2>
-      <div class="fonte"><span class="ic" aria-hidden="true">👥</span><span><b>Alunos e FP</b><small>Cadastro e situação de cada aluno</small></span><span class="pill warn">ligação em preparação</span></div>
-      <div class="fonte"><span class="ic" aria-hidden="true">✚</span><span><b>Alterações</b><small>Registradas por xerifes, monitores e quem tem login</small></span><span class="pill warn">ligação em preparação</span></div>
-      <p class="hint" style="margin:6px 0 0">Até a ligação, estes dados são os lançados aqui na escala.</p></section>
-    <section class="panel"><h2>Vem por documento enviado aqui</h2>
-      <div class="fonte"><span class="ic" aria-hidden="true">🎖</span><span><b>Escala dos oficiais</b><small>Oficial de Dia e Adjunto de cada dia</small></span>${doc("oficiais")}</div>
-      <div class="fonte"><span class="ic" aria-hidden="true">🗂</span><span><b>Escala dos monitores</b><small>Monitores de serviço de cada dia</small></span>${doc("monitores")}</div>
-      <div class="toolbar" style="margin-top:6px"><a class="btn ghost sm" href="#servico">Enviar documento</a></div></section></div>`;
+  // ---- de onde vêm os dados (uma linha)
+  const doc = t => { const x = (S.serv.docs||{})[t]; return x ? `enviada ${fmt(String(x.em).slice(0,10))}` : "não enviada"; };
+  h += `<p class="hint db-fontes">Alunos, FP e alterações: <b>sistema do CFAP</b> (ligação em preparação) · Oficiais: <a href="#servico">${doc("oficiais")}</a> · Monitores: <a href="#servico">${doc("monitores")}</a></p>`;
   return h;
 }
 
