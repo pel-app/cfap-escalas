@@ -80,7 +80,6 @@ def pagina(request):
     ponte = (
         f'<link rel="manifest" href="{reverse("manifesto")}"><meta name="theme-color" content="#0b1f7e">'
         f'<link rel="icon" href="{static("app/favicon-32.png")}"><link rel="apple-touch-icon" href="{static("app/apple-touch-icon.png")}">'
-        f'<link rel="stylesheet" href="{static("pagina/tema-cfap.css")}">'
         f"<script>window.CFAP_PONTE={json.dumps(cfg)};</script>"
         f'<script src="{static("pagina/ponte.js")}"></script>\n'
     )

@@ -19,6 +19,12 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
   **Celular:** barra embaixo com Início, Escala, Alterações e Mais (o resto fica no Mais). CSS `.so-pc`/`.so-cel` em `.nav3`.
 - Quem abre o link sem login (versão pública) não vê a barra: só a escala.
 
+## Cores (iguais no claude.ai e no site)
+
+- As cores do brasão do CFAP (azul #0b1f7e, vermelho #d0101b, dourado #f2c921) e o brasão no topo ficam **dentro da
+  própria página** (final do `<style id="estilo">`). Assim o artefato e o site do sistema Python ficam iguais.
+  Mudou as cores? Mude aqui e também em `static/pagina/tema-cfap.css` (usado pelas telas antigas do sistema).
+
 ## Monitores e oficiais (por documento)
 
 - Aba **Monitores e oficiais** (`vServico`): envia o documento (PDF, Word, planilha) da escala dos **oficiais**
