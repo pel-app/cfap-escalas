@@ -1394,7 +1394,7 @@ function vCompanhia(){
   if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
   if (!ui.ciaAberta){ try { ui.ciaAberta = localStorage.getItem("cfap-cia"); } catch(_){} }
   const c = S.cias.find(x=>x.nome===ui.ciaAberta) || S.cias[0];
-  if (!c) return `<section class="panel"><p class="muted" style="margin:0">Nenhuma companhia cadastrada. <a href="#ajustes">Escala › Configurações</a></p></section>`;
+  if (!c) return `<section class="panel"><p class="muted" style="margin:0">Nenhuma companhia cadastrada. <a href="#ajustes">Escala › Configurações da escala</a></p></section>`;
   const d = hoje(), r = resumoCia(c, d), xd = S.xer.dias || {};
   const pels = Array.from({length:c.ate-c.de+1}, (_,k)=>c.de+k);
   const diasX = Object.keys(xd).filter(x=>x<d && pels.some(p=>xd[x][p])).sort().reverse();
@@ -2001,7 +2001,7 @@ document.addEventListener("click", async ev=>{
       else { const a = aluno(n); if (a){ a.g = g; a.a = 1; } else S.alunos.push({n, g, a:1}); await salvarAlunos(); flash(`${nomeAl(n)} ${a?"atualizado":"cadastrado"} (${pelDe(n)}º pelotão).`); } }
     else if (act==="desligar"){ const a = aluno(+b.dataset.n); a.a = a.a===0 ? 1 : 0; await salvarAlunos(); flash(`${nomeAl(a.n)} ${a.a===0?"desligado: sai das próximas escalas":"reativado"}.`); }
     else if (act==="exportar-tudo"){ await exportarTudo(); }
-    else if (act==="ficticios"){ S.alunos = alunosFicticios(); await salvarAlunos(); flash("1.000 alunos fictícios carregados para teste (marcados “TESTE”). Apague em Escala › Configurações quando subir a lista real."); geracaoAutomatica(); }
+    else if (act==="ficticios"){ S.alunos = alunosFicticios(); await salvarAlunos(); flash("1.000 alunos fictícios carregados para teste (marcados “TESTE”). Apague em Escala › Configurações da escala quando subir a lista real."); geracaoAutomatica(); }
     else if (act==="imp"){ const n = parseInt(($("#i-n").value||"").replace(/\D/g,""),10), ini = $("#i-ini").value, fim = $("#i-fim").value;
       if (!aluno(n)) flash("Informe o número de um aluno cadastrado.", "crit");
       else if (!ini || !fim || fim < ini) flash("O término precisa ser igual ou depois do início.", "crit");
@@ -2345,7 +2345,7 @@ function vDocumento(){
     return h + `<section class="panel destaque"><h2>Ainda não há escala para ${fmtLongo(d)}</h2>
       <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
         <div class="field"><label for="g-mod">Modelo</label><select id="g-mod">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===modeloPadrao(d)?" selected":""}>${esc(m.nome)}</option>`).join("")}</select></div>
-        <div class="toolbar"><button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button><a class="btn ghost" href="#ajustes">⚙ Configurações</a></div></div>
+        <div class="toolbar"><button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button><a class="btn ghost" href="#ajustes">⚙ Configurações da escala</a></div></div>
       <p class="hint">Ela sai no mesmo formato da última escala do mesmo tipo de dia, com os alunos do rodízio.</p></section>`;
   }
   const doc = e.doc || {}, G = montarGrade(e), temFormato = Object.keys(formatoDoc(doc)).length > 0;
@@ -2355,7 +2355,7 @@ function vDocumento(){
     : doc.definidoEm && temFormato ? '<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>'
     : `<span class="pill ok">Padrão (${esc(MODELOS[e.modelo].nome)})</span>`;
   h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill warn">Rascunho</span>'}
-    <span style="flex:1"></span><a class="btn ghost" href="#ajustes" title="Assinatura, escalante, dispositivo, brasões, cópia dos dados">⚙ Configurações</a><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
+    <span style="flex:1"></span><a class="btn ghost" href="#ajustes" title="Assinatura, escalante, dispositivo, brasões, cópia dos dados">⚙ Configurações da escala</a><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
   h += painelPDF(d);
   if (podeEscrever){
     h += `<div class="ed-barra" role="toolbar" aria-label="Ferramentas de edição">
