@@ -1812,8 +1812,7 @@ function vImp(){
       <p class="hint">O término é o último dia em que ele <b>não</b> pode ser escalado. Depois dele, ainda tem <b>mais um dia</b> fora da escala. Ex.: DM de 3 dias a partir de 06/12 vai até 08/12; 09/12 é o dia a mais e ele volta à escala em 10/12, entrando na frente para cumprir o serviço que perdeu. Não lance diagnóstico ou CID.</p></section>
     <section class="panel"><h2>Colar as alterações do dia</h2>
       <div class="field"><label for="alt-txt">Uma por linha</label><textarea id="alt-txt" rows="6" placeholder="1018 DM até 02/12&#10;AL SD PM 602 MANON fora do CFAP 01/12 a 05/12&#10;1520 licença 3 dias&#10;2030 missão curso externo"></textarea></div>
-      <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div>
-      <p class="hint">Pode colar <b>direto do grupo do WhatsApp</b> (selecione as mensagens › Copiar): data, hora e nome de quem mandou são ignorados. Sem data, vale para ${fmt(d)}. Aceita “até 02/12”, “01/12 a 05/12”, “3 dias”, “amanhã” e vários números na mesma linha. Você confere tudo antes de registrar.</p></section></div></section>`;
+      <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div></section></div></section>`;
   const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
   h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
     ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
