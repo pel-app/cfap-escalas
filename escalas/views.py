@@ -15,6 +15,7 @@ from core.utils import DIAS_SEMANA, contexto_data, data_da_tela
 
 from . import regras
 from .documento import CORES, CORES_TEXTO, POSICOES
+from .nomes import nome_base
 from .models import EscalaDia, Funcao, Manutencao, ModeloEscala, SecaoGuardada, Servico
 
 NOMES_DIA = ["SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA", "QUINTA-FEIRA", "SEXTA-FEIRA", "SÁBADO", "DOMINGO"]
@@ -111,7 +112,7 @@ def documento(request):
 
 
 def nome_arquivo(data, extensao):
-    return f"ESCALA DE SERVICO INTERNO CFP - {data:%d.%m.%y} ({NOMES_DIA[data.weekday()]}).{extensao}"
+    return f"{nome_base(data)}.{extensao}"
 
 
 @login_required

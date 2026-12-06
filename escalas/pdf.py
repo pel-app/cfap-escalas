@@ -175,7 +175,8 @@ def _desenhar(c, data, escala, secoes, cfg, k):
 
 def escala_pdf(data, escala, secoes, cfg, dia_nome):
     """PDF de uma página. Se o conteúdo não couber, reduz tudo um pouco e tenta de novo."""
-    titulo = f"ESCALA DE SERVICO INTERNO CFP - {data:%d.%m.%y} ({dia_nome})"
+    from .nomes import nome_base
+    titulo = nome_base(data)
     k = 1  # tamanhos iguais aos do original
     while True:
         saida = io.BytesIO()

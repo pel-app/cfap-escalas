@@ -87,3 +87,9 @@ Mais › Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa al
 ## Trocar os alunos de teste pela lista real
 - Ao subir a lista real (Mais › Alunos), aparece a opção "Tirar os N alunos de teste…" (marcada). Ela tira os alunos
   "(TESTE)" que não estão na lista, as alterações deles, e refaz as escalas **não publicadas** de hoje em diante.
+
+## Nome do arquivo do PDF
+
+Mesmo padrão dos arquivos assinados no gov.br: `ESCALA DE SERVICO INTERNO CFP 2026.27 - 06.12.26 (DOMINGO).pdf`
+(turma tirada de Ajustes › Turma, sem acentos). Depois de assinado vira
+`ESCALA_DE_SERVICO_INTERNO_CFP_2026.27_-_06.12.26_%28DOMINGO%29_assinado.pdf`. No Python: `escalas/nomes.py`.
