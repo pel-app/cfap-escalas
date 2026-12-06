@@ -420,6 +420,7 @@ a.db-cia{color:inherit;text-decoration:none;cursor:pointer}a.db-cia:hover{border
 #cfg-sis:hover{filter:brightness(1.15)}#cfg-sis[aria-current="page"]{background:var(--cfap-ouro,#f2c921);color:#141a33}
 @media (max-width:799px){#cfg-sis{width:40px;padding:0;justify-content:center}.cfg-sis-txt{display:none}}
 .top .wrap{padding-right:max(64px,env(safe-area-inset-right,0px))}@media (min-width:800px){.top .wrap{padding-right:250px}}
+.cols3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
 .col-pilha{display:flex;flex-direction:column;gap:12px;min-width:0}.col-pilha>.panel{margin:0}
 details.rod{background:var(--card,#fff);border:1px solid var(--line,#dfe3ee);border-radius:14px;padding:12px 16px}
 .esc-atalhos{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
@@ -564,7 +565,7 @@ const copia = o => JSON.parse(JSON.stringify(o));  // os dados recebidos vêm co
 
 /* ===================== estado ===================== */
 let db = null, downloads = null, podeEscrever = true;
-const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}, lista:[], listaOf:[]}, xer:{dias:{}}, pronto:{alunos:false, escalas:false} };
+const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}, lista:[], listaOf:[], listaAdj:[]}, xer:{dias:{}}, pronto:{alunos:false, escalas:false} };
 const ui = { view:"escala", data:hoje(), flash:null, previa:null, destaque:false, filtro:"", esc:null, busca2:"", altPrevia:null };
 
 function aluno(n){ return S.alunosMap.get(n); }
@@ -836,8 +837,9 @@ async function salvarServ(){ if (db) await db.doc("cfap/servico").set(S.serv); }
 async function salvarXer(){ if (db) await db.doc("cfap/xerifes").set(S.xer); }
 // Oficial de Dia / Adjunto / monitores do dia vindos dos documentos enviados em “Monitores e oficiais”
 // Rodízio dos oficiais e monitores (configurado em Monitores e oficiais › Rodízio). O que foi lançado à mão para o dia vale mais.
-const ROD_PADRAO = {of: {modo:"ordem", inicio:"", primeiro:0, dias:"todos", adjunto:"nao"}, mon: {modo:"ordem", inicio:"", primeiro:0, dias:"todos", porDia:1, gradeInicio:"A"}};
-function rodCfg(q){ const r = ((S.serv.rodizio||{})[q]) || {}, doc = ((S.serv.docs||{})[q==="of" ? "listaOf" : "lista"]) || {};
+const ROD_KEY = {of:"listaOf", adj:"listaAdj", mon:"lista"};
+const ROD_PADRAO = {of: {modo:"ordem", inicio:"", primeiro:0, dias:"todos"}, adj: {modo:"ordem", inicio:"", primeiro:0, dias:"todos"}, mon: {modo:"ordem", inicio:"", primeiro:0, dias:"todos", porDia:1, gradeInicio:"A"}};
+function rodCfg(q){ const r = ((S.serv.rodizio||{})[q]) || {}, doc = ((S.serv.docs||{})[ROD_KEY[q]]) || {};
   return {...ROD_PADRAO[q], ...r, inicio: r.inicio || String(doc.em||"").slice(0,10) || "2026-12-07"}; }   // sem data escolhida: o dia em que a lista foi enviada (não muda sozinho)
 function rodConta(dia, filtro){ const w = parse(dia).getDay(); return filtro==="uteis" ? (w!==0 && w!==6) : filtro==="fds" ? (w===0 || w===6) : true; }
 function rodPasso(a, b, filtro){   // quantos dias que contam de a até b (a conta como 0)
@@ -848,13 +850,12 @@ function rodPasso(a, b, filtro){   // quantos dias que contam de a até b (a con
   return n;
 }
 const rodMod = (i, n) => ((i % n) + n) % n;
-function rodOficial(d){
-  const c = rodCfg("of"), L = S.serv.listaOf || [];
-  if (c.modo==="nao" || !L.length || !rodConta(d, c.dias)) return {oficial:"", adjunto:""};
-  const i = rodMod((+c.primeiro||0) + rodPasso(c.inicio, d, c.dias), L.length);
-  const adj = c.adjunto==="oficiais" && L.length > 1 ? L[rodMod(i+1, L.length)].nome : c.adjunto==="monitores" ? (rodMonitores(d)[0] || "") : "";
-  return {oficial: L[i].nome, adjunto: adj};
+function rodUm(q, d){   // um por dia, na ordem da lista (Oficial de Dia e Adjunto)
+  const c = rodCfg(q), L = S.serv[ROD_KEY[q]] || [];
+  if (c.modo==="nao" || !L.length || !rodConta(d, c.dias)) return "";
+  return L[rodMod((+c.primeiro||0) + rodPasso(c.inicio, d, c.dias), L.length)].nome;
 }
+function rodOficial(d){ return {oficial: rodUm("of", d), adjunto: rodUm("adj", d)}; }
 function rodMonitores(d){
   const c = rodCfg("mon"), L = S.serv.lista || [];
   if (c.modo==="nao" || !L.length || !rodConta(d, c.dias)) return [];
@@ -1362,6 +1363,7 @@ function vInicio(){
       `AL ${nomes.slice(0,4).join(", ")}${nomes.length>4?" …":""}`, "Trocar", "#documento", x]); });
   const eAm = S.escalas[am]; if (eAm && eAm.situacao!=="publicada") al.push(["warn", `Escala de amanhã (${fmt(am)}) ainda em rascunho`, "Confira e toque em “Marcar como publicada”.", "Abrir", "#documento", am]);
   if (!(S.serv.listaOf||[]).length) al.push(["warn", "Lista dos oficiais não enviada", "Envie o documento com a lista dos oficiais.", "Enviar", "#servico"]);
+  if (!(S.serv.listaAdj||[]).length) al.push(["warn", "Lista dos adjuntos não enviada", "Envie o documento com a lista dos adjuntos.", "Enviar", "#servico"]);
   if (!(S.serv.lista||[]).length) al.push(["warn", "Lista dos monitores não enviada", "Envie o documento com a lista dos monitores.", "Enviar", "#servico"]);
   const ic = {crit:"!", warn:"!", ok:"✓"};
   h += `<div class="db-linha"><section class="panel"><div class="ph"><h2>Precisa de atenção</h2>${al.length ? `<span class="pill ${al.some(a=>a[0]==="crit")?"crit":"warn"}">${al.length}</span>` : ""}</div>
@@ -1490,6 +1492,7 @@ async function textoServico(file){
 // Listas de pessoal (uma pessoa por linha; aceita PDF, Word, planilha ou texto colado). A escala/rodízio sai depois destas listas.
 const LISTAS = {
   listaOf: {tit:"Lista dos oficiais", quem:"oficial", Quem:"Oficial", plural:"oficial(is)", ex:"CAP QOPM FULANO", sub:"Quem entra no rodízio de Oficial de Dia. O rodízio vai ser feito a partir desta lista."},
+  listaAdj: {tit:"Lista dos adjuntos", quem:"adjunto", Quem:"Adjunto", plural:"adjunto(s)", ex:"1º SGT PM FULANO", sub:"Militares escalados como Adjunto ao Oficial de Dia. O rodízio do Adjunto vai ser feito a partir desta lista."},
   lista: {tit:"Lista dos monitores", quem:"monitor", Quem:"Monitor", plural:"monitor(es)", ex:"2º SGT PM FULANO", sub:"Quem pode ser escalado como monitor. A escala dos monitores vai ser feita a partir desta lista."}
 };
 function parseMonitores(texto){
@@ -1552,29 +1555,29 @@ function vServico(){
       ${podeEscrever ? `<div><button class="btn ghost sm danger" data-act="mon-apagar-tudo" data-l="${chave}" data-confirm>Apagar a lista toda</button></div>` : ""}`
       : `<p class="muted" style="margin:0">Nenhum ${K.quem} na lista.</p>`}</section>`; };
   const rod = q => {
-    const c = rodCfg(q), of = q==="of", L = (of ? S.serv.listaOf : S.serv.lista) || [], dis = podeEscrever ? "" : " disabled";
+    const c = rodCfg(q), of = q!=="mon", L = S.serv[ROD_KEY[q]] || [], dis = podeEscrever ? "" : " disabled";
     const sel = (campo, ops, rot) => `<div class="field"><label>${rot}</label><select data-rod="${q}.${campo}"${dis}>${ops.map(([v,t])=>`<option value="${v}"${String(c[campo])===String(v)?" selected":""}>${esc(t)}</option>`).join("")}</select></div>`;
     const dias = sel("dias", [["todos","Todos os dias"],["uteis","Só dias úteis (seg a sex)"],["fds","Só sábado e domingo"]], "Em quais dias");
     const quem = L.length ? sel("primeiro", L.map((m,i)=>[i, `${i+1}. ${m.nome}`]), `Quem começa (no dia ${fmt(c.inicio)})`) : "";
     const ini = `<div class="field"><label>A partir de</label><input type="date" value="${c.inicio}" data-rod="${q}.inicio"${dis}></div>`;
     const temGrade = L.some(m=>m.grade);
     const campos = of
-      ? sel("modo", [["ordem","Um por dia, na ordem da lista"],["nao","Não usar (preencho na escala)"]], "Como escalar o Oficial de Dia")
-        + (c.modo==="nao" ? "" : ini + quem + dias + sel("adjunto", [["nao","Não usar (preencho na escala)"],["oficiais","O seguinte da lista dos oficiais"],["monitores","O 1º monitor do dia"]], "Adjunto"))
+      ? sel("modo", [["ordem","Um por dia, na ordem da lista"],["nao","Não usar (preencho na escala)"]], q==="of" ? "Como escalar o Oficial de Dia" : "Como escalar o Adjunto")
+        + (c.modo==="nao" ? "" : ini + quem + dias)
       : sel("modo", [["ordem","Na ordem da lista"],["grade","Por grade (A num dia, B no outro)"],["nao","Não usar"]], "Como escalar os monitores")
         + (c.modo==="nao" ? "" : ini + (c.modo==="grade" ? sel("gradeInicio", [["A","Grade A"],["B","Grade B"]], `Grade no dia ${fmt(c.inicio)}`)
           : quem + `<div class="field"><label>Quantos por dia</label><input type="number" min="1" max="20" value="${+c.porDia||1}" data-rod="mon.porDia"${dis}></div>`) + dias);
-    const prox = Array.from({length:7}, (_,i)=>addDias(hoje(), i)).map(d=>{ const v = of ? rodOficial(d) : {m: rodMonitores(d)};
-      const t = of ? (v.oficial ? v.oficial + (v.adjunto ? ` · Adj.: ${v.adjunto}` : "") : "—") : (v.m.length ? v.m.join(" · ") : "—");
+    const prox = Array.from({length:7}, (_,i)=>addDias(hoje(), i)).map(d=>{
+      const t = of ? (rodUm(q, d) || "—") : (rodMonitores(d).join(" · ") || "—");
       return `<tr><th class="num">${DIAS_C[parse(d).getDay()]} ${fmt(d)}</th><td>${esc(t)}</td></tr>`; }).join("");
     const aviso = !L.length ? `<p class="muted" style="margin:0">Envie a lista para ver o rodízio.</p>`
       : (!of && c.modo==="grade" && !temGrade) ? `<p class="hint" style="margin:0">Ninguém da lista tem grade A ou B. Mande a lista com a grade de cada um (ex.: “GRADE A”).</p>` : "";
-    return `<details class="recolhe rod"${ui.rodAberto===q ? " open" : ""} data-rod-box="${q}"><summary><b>⚙ Rodízio ${of ? "do Oficial de Dia" : "dos monitores"}</b></summary>
+    return `<details class="recolhe rod"${ui.rodAberto===q ? " open" : ""} data-rod-box="${q}"><summary><b>⚙ Rodízio ${q==="of" ? "do Oficial de Dia" : q==="adj" ? "do Adjunto" : "dos monitores"}</b></summary>
       <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${campos}</div>${aviso}
       ${L.length && c.modo!=="nao" ? `<p class="muted" style="margin:8px 0 4px;font-size:.85rem">Próximos dias (entra sozinho na escala; o que você mudar na escala vale mais):</p>
       <div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}</details>`;
   };
-  h += `<div class="cols2"><div class="col-pilha">${lista("listaOf")}${rod("of")}</div><div class="col-pilha">${lista("lista")}${rod("mon")}</div></div>`;
+  h += `<div class="cols3"><div class="col-pilha">${lista("listaOf")}${rod("of")}</div><div class="col-pilha">${lista("listaAdj")}${rod("adj")}</div><div class="col-pilha">${lista("lista")}${rod("mon")}</div></div>`;
   return h;
 }
 document.addEventListener("change", async ev=>{
@@ -3179,7 +3182,7 @@ setView();
   db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
   db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
-  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : [], rodizio: v.rodizio || {}}; renderSeguro(); }, ()=>{});
+  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : [], listaAdj: Array.isArray(v.listaAdj) ? v.listaAdj : [], rodizio: v.rodizio || {}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/xerifes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.xer = {dias: v.dias||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
   db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });

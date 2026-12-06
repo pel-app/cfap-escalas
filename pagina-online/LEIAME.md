@@ -55,8 +55,9 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
   documento (`servDia`), mas não há mais tela para lançá-los; o Início avisa "Lista dos oficiais não enviada".
 - **Rodízio** (abaixo de cada lista, "⚙ Rodízio do Oficial de Dia" / "⚙ Rodízio dos monitores"; `cfap/servico.rodizio`
   `{of:{modo,inicio,primeiro,dias,adjunto}, mon:{modo,inicio,primeiro,dias,porDia,gradeInicio}}`, funções `rodCfg`,
-  `rodPasso`, `rodOficial`, `rodMonitores`). Oficial: um por dia na ordem da lista (ou "não usar"); Adjunto: não usar /
-  o seguinte da lista dos oficiais / o 1º monitor do dia. Monitores: ordem da lista com N por dia, por grade (A/B
+  `rodPasso`, `rodOficial`, `rodMonitores`). Oficial e Adjunto: um por dia na ordem da sua lista (ou "não usar") — `rodUm(q,d)`.
+  O **Adjunto tem lista própria** (`cfap/servico.listaAdj`, "Lista dos adjuntos", pedido do usuário) e rodízio próprio
+  (`rodizio.adj`); `ROD_KEY` liga of/adj/mon às listas. Monitores: ordem da lista com N por dia, por grade (A/B
   alternando) ou não usar. Em quais dias: todos / só úteis / só sáb e dom. Sem "A partir de" escolhido, vale o dia em que
   a lista foi enviada (não anda sozinho). `servDia` usa o rodízio quando não há nada lançado à mão para o dia; o que se
   muda no documento da escala vale mais. Regras provisórias: ajustar quando o usuário explicar o rodízio real.
