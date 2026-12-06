@@ -399,7 +399,7 @@ footer.wrap{display:none}
 .db-st{font:inherit;font-size:.82rem;border:0;border-right:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 11px;cursor:pointer;min-height:36px}
 .db-st:last-child{border-right:0}.db-st.on.presente{background:var(--ok);color:#fff}.db-st.on.faltou{background:var(--crit);color:#fff}.db-st.on.subst{background:var(--cfap-ouro,#f2c921);color:#141a33}
 .db-por{flex:1 1 100%;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px}
-button.db-cia{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+a.db-cia{color:inherit;text-decoration:none;cursor:pointer}a.db-cia:hover{border-color:var(--accent)}
 .db-cia .ph{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .db-cia.aberta{outline:2px solid var(--accent);outline-offset:1px}
 .db-abre{color:var(--accent);font-weight:600;margin-top:4px}
@@ -1137,7 +1137,7 @@ function navMontar(){
   if (NAV) document.body.classList.add("nav-"+NAV);
   if (NAV==="A"){
     const n = document.createElement("nav"); n.className = "nav3"; n.setAttribute("aria-label","Seções");
-    n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio"><span class="ico" aria-hidden="true">⌂</span>Início</a>
+    n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
       <a href="#documento" data-v="documento"><span class="ico" aria-hidden="true">▤</span>Escala</a>
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
       <a class="so-pc" href="#escala" data-v="escala"><span class="ico" aria-hidden="true">📋</span>Lista das escalas</a>
@@ -1238,7 +1238,7 @@ function vInicio(){
   const faltou = equipe.filter(x=>stE(x[1])==="faltou").length, subst = equipe.filter(x=>stE(x[1])==="subst").length;
   const eqSub = !equipe.length ? "escala não enviada" : [faltou ? `${faltou} faltou` : "", subst ? `${subst} substituído${subst>1?"s":""}` : ""].filter(Boolean).join(" · ") || "todos presentes";
   // ---- números principais
-  const anel = (p, r=26, w=7) => { const c = 2*Math.PI*r; return `<svg class="db-anel" viewBox="0 0 ${2*r+w} ${2*r+w}" aria-hidden="true"><circle cx="${r+w/2}" cy="${r+w/2}" r="${r}" class="tr" stroke-width="${w}"/><circle cx="${r+w/2}" cy="${r+w/2}" r="${r}" class="vl" stroke-width="${w}" stroke-dasharray="${(c*p/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${r+w/2} ${r+w/2})"/></svg>`; };
+  const anel = anelSvg;
   const kpi = (lbl, val, sub, cls, href, extra) => `<a class="db-kpi ${cls||""}" href="${href}">${extra||""}<span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
   h += `<section class="db-hero">${topo}<div class="db-kpis">
     ${kpi("Efetivo hoje", `${noCfap}<small> / ${total}</small>`, "alunos no CFAP hoje", "anel", "#alunos", `<span class="db-anelbox">${anel(pct)}<b>${pct}%</b></span>`)}
@@ -1302,38 +1302,56 @@ function vInicio(){
         ${dx ? `<span class="ev">Dispositivo ${dx}</span>` : ""}
         ${sa ? `<span class="ev sai">Afastamentos ${sa}</span>` : ""}${vo ? `<span class="ev volta">Retornos ${vo}</span>` : ""}</span></a>`; }).join("")}
   </div><div class="db-leg"><span><i class="of"></i>Oficial de Dia</span><span><i class="sai"></i>Afastamentos: alunos que saem para DM, licença, férias, missão…</span><span><i class="volta"></i>Retornos: alunos que voltam ao CFAP</span></div></section>`;
-  // ---- companhias (toque abre os pelotões)
-  const adiaHoje = c => eH && (eH.vagas||[]).find(v=>v.f==="adia" && v.t==="tit" && v.cia===c.nome && v.n);
-  const xd = S.xer.dias || {};
+  // ---- companhias (toque abre a tela da companhia)
   h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted" style="font-size:.82rem">toque numa companhia para ver os pelotões<span class="so-cel-txt"> · arraste para o lado</span></span></div><div class="db-cias">
-    ${S.cias.map(c=>{ const al = S.ativos.filter(a=>{ const p = pelDe(a.n); return p>=c.de && p<=c.ate; });
-      const alt = al.filter(a=>foraH.has(a.n)).length, pc = al.length ? Math.round((al.length-alt)/al.length*100) : 0;
-      const ad = adiaHoje(c), ab = ui.ciaAberta===c.nome, pctA = al.length ? alt/al.length : 0;
-      return `<button class="db-cia${pctA>=0.08?" alerta":""}${ab?" aberta":""}" data-act="cia" data-c="${esc(c.nome)}" aria-expanded="${ab}"><span class="ph"><b>${esc(c.nome)}</b>${pctA>=0.08?'<span class="pill crit">atenção</span>':""}</span>
-        <span class="db-cia-num"><span class="db-anelbox pq">${anel(pc, 18, 6)}<b>${pc}%</b></span>
-        <span><span class="val">${al.length-alt}<small> / ${al.length}</small></span><small class="muted">no CFAP · ${alt} com alteração</small></span></span>
-        <small class="db-prox"><b>Aluno de Dia hoje</b>${ad ? esc(nomeAl(ad.n)) : eH ? "—" : "escala de hoje não gerada"}</small>
-        <small class="db-abre">${ab ? "Fechar pelotões ▴" : `Ver pelotões (${c.ate-c.de+1}) ▾`}</small></button>`; }).join("")}
-  </div>`;
-  const cA = S.cias.find(c=>c.nome===ui.ciaAberta);
-  if (cA){
-    const pels = Array.from({length:cA.ate-cA.de+1}, (_,k)=>cA.de+k);
-    const diasX = Object.keys(xd).filter(x=>x<d && pels.some(p=>xd[x][p])).sort().reverse();
-    const ad = adiaHoje(cA);
-    h += `<div class="db-pels-box"><div class="ph"><h3>${esc(cA.nome)} · pelotões</h3><button class="btn ghost sm" data-act="cia" data-c="${esc(cA.nome)}">Fechar</button></div><div class="db-pels">
-      ${pels.map(p=>{ const al = S.ativos.filter(a=>pelDe(a.n)===p), alt = al.filter(a=>foraH.has(a.n)), xn = (xd[d]||{})[p];
-        return `<div class="db-pel${ad && pelDe(ad.n)===p ? " adia" : ""}"><div class="ph"><b>${p}º Pelotão</b>${ad && pelDe(ad.n)===p ? '<span class="pill ok">Aluno de Dia</span>' : ""}</div>
-          <span><b class="val">${al.length-alt.length}</b><small class="muted"> / ${al.length} no CFAP${alt.length ? ` · ${alt.length} com alteração` : ""}</small></span>
-          ${alt.length ? `<small class="muted">${alt.slice(0,3).map(a=>`${a.n} (${esc(impedimento(a.n,d).tipo)})`).join(", ")}${alt.length>3?" …":""}</small>` : ""}
-          <label class="db-xer"><span>Xerife hoje</span>${podeEscrever ? `<input inputmode="numeric" data-xerife="${p}" value="${xn||""}" placeholder="nº do aluno" aria-label="Xerife do ${p}º pelotão hoje">` : `<b>${xn || "—"}</b>`}</label>
-          ${xn ? `<small>${esc(nomeAl(xn))}</small>` : ""}</div>`; }).join("")}
-    </div>
-    <h3 class="db-sub">Registro de xerifes</h3>
+    ${S.cias.map(c=>{ const r = resumoCia(c, d), pctA = r.al.length ? r.alt.length/r.al.length : 0;
+      return `<a class="db-cia${pctA>=0.08?" alerta":""}" href="#companhia" data-act="cia" data-c="${esc(c.nome)}"><span class="ph"><b>${esc(c.nome)}</b>${pctA>=0.08?'<span class="pill crit">atenção</span>':""}</span>
+        <span class="db-cia-num"><span class="db-anelbox pq">${anel(r.pc, 18, 6)}<b>${r.pc}%</b></span>
+        <span><span class="val">${r.al.length-r.alt.length}<small> / ${r.al.length}</small></span><small class="muted">no CFAP · ${r.alt.length} com alteração</small></span></span>
+        <small class="db-prox"><b>Aluno de Dia hoje</b>${r.ad ? esc(nomeAl(r.ad.n)) : S.escalas[d] ? "—" : "escala de hoje não gerada"}</small>
+        <small class="db-abre">Ver pelotões (${c.ate-c.de+1}) ›</small></a>`; }).join("")}
+  </div></section>`;
+  return h;
+}
+
+/* ===================== Companhia: tela própria (aberta pelo Início) ===================== */
+const anelSvg = (p, r=26, w=7) => { const c = 2*Math.PI*r; return `<svg class="db-anel" viewBox="0 0 ${2*r+w} ${2*r+w}" aria-hidden="true"><circle cx="${r+w/2}" cy="${r+w/2}" r="${r}" class="tr" stroke-width="${w}"/><circle cx="${r+w/2}" cy="${r+w/2}" r="${r}" class="vl" stroke-width="${w}" stroke-dasharray="${(c*p/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${r+w/2} ${r+w/2})"/></svg>`; };
+function resumoCia(c, d){
+  const ativosN = new Set(S.ativos.map(a=>a.n));
+  const fora = new Set(S.imp.filter(i=>i.ini<=d && d<=i.fim && ativosN.has(i.n)).map(i=>i.n));
+  const al = S.ativos.filter(a=>{ const p = pelDe(a.n); return p>=c.de && p<=c.ate; }), alt = al.filter(a=>fora.has(a.n));
+  const e = S.escalas[d], ad = e && (e.vagas||[]).find(v=>v.f==="adia" && v.t==="tit" && v.cia===c.nome && v.n);
+  return {al, alt, fora, ad, pc: al.length ? Math.round((al.length-alt.length)/al.length*100) : 0};
+}
+function vCompanhia(){
+  if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
+  if (!ui.ciaAberta){ try { ui.ciaAberta = localStorage.getItem("cfap-cia"); } catch(_){} }
+  const c = S.cias.find(x=>x.nome===ui.ciaAberta) || S.cias[0];
+  if (!c) return `<section class="panel"><p class="muted" style="margin:0">Nenhuma companhia cadastrada. <a href="#ajustes">Ajustes</a></p></section>`;
+  const d = hoje(), r = resumoCia(c, d), xd = S.xer.dias || {};
+  const pels = Array.from({length:c.ate-c.de+1}, (_,k)=>c.de+k);
+  const diasX = Object.keys(xd).filter(x=>x<d && pels.some(p=>xd[x][p])).sort().reverse();
+  let h = `<div class="pagehead"><div><a class="btn ghost sm" href="#inicio">‹ Início</a><h1 style="margin-top:8px">${esc(c.nome)}</h1>
+    <p class="dash-sub">${c.de}º ao ${c.ate}º pelotão · ${fmtLongo(d)}</p></div>
+    <div class="toolbar">${S.cias.map(x=>`<a class="btn ${x.nome===c.nome?"":"ghost"} sm" href="#companhia" data-act="cia" data-c="${esc(x.nome)}">${esc(x.nome)}</a>`).join("")}</div></div>`;
+  h += `<section class="db-hero"><div class="db-kpis">
+    <a class="db-kpi anel" href="#alunos"><span class="db-anelbox">${anelSvg(r.pc)}<b>${r.pc}%</b></span><span class="lbl">Efetivo hoje</span><span class="val">${r.al.length-r.alt.length}<small> / ${r.al.length}</small></span><span class="sub">alunos no CFAP hoje</span></a>
+    <a class="db-kpi${r.alt.length?" warn":""}" href="#alteracoes"><span class="lbl">Alterações hoje</span><span class="val">${r.alt.length}</span><span class="sub">${r.alt.length ? "alunos fora hoje" : "ninguém com alteração"}</span></a>
+    <a class="db-kpi" href="#documento" data-act="ir" data-d="${d}"><span class="lbl">Aluno de Dia hoje</span><span class="val" style="font-size:1.3rem">${r.ad ? r.ad.n : "—"}</span><span class="sub">${r.ad ? esc(nomeAl(r.ad.n)) : S.escalas[d] ? "não escalado" : "escala de hoje não gerada"}</span></a>
+    <span class="db-kpi"><span class="lbl">Xerifes informados</span><span class="val">${pels.filter(p=>(xd[d]||{})[p]).length}<small> / ${pels.length}</small></span><span class="sub">pelotões hoje</span></span>
+  </div></section>`;
+  h += `<section class="panel"><div class="ph"><h2>Pelotões</h2></div><div class="db-pels">
+    ${pels.map(p=>{ const al = r.al.filter(a=>pelDe(a.n)===p), alt = al.filter(a=>r.fora.has(a.n)), xn = (xd[d]||{})[p], eAd = r.ad && pelDe(r.ad.n)===p;
+      return `<div class="db-pel${eAd ? " adia" : ""}"><div class="ph"><b>${p}º Pelotão</b>${eAd ? '<span class="pill ok">Aluno de Dia</span>' : ""}</div>
+        <span><b class="val">${al.length-alt.length}</b><small class="muted"> / ${al.length} no CFAP${alt.length ? ` · ${alt.length} com alteração` : ""}</small></span>
+        ${alt.length ? `<small class="muted">${alt.map(a=>`${a.n} (${esc(impedimento(a.n,d).tipo)})`).join(", ")}</small>` : ""}
+        <label class="db-xer"><span>Xerife hoje</span>${podeEscrever ? `<input inputmode="numeric" data-xerife="${p}" value="${xn||""}" placeholder="nº do aluno" aria-label="Xerife do ${p}º pelotão hoje">` : `<b>${xn || "—"}</b>`}</label>
+        ${xn ? `<small>${esc(nomeAl(xn))}</small>` : ""}</div>`; }).join("")}
+  </div></section>`;
+  h += `<section class="panel"><div class="ph"><h2>Registro de xerifes</h2></div>
     ${diasX.length ? `<div class="db-reg"><table><thead><tr><th>Dia</th>${pels.map(p=>`<th>${p}º</th>`).join("")}</tr></thead><tbody>
-      ${diasX.slice(0,30).map(x=>`<tr><td>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</td>${pels.map(p=>{ const n = xd[x][p]; return `<td${n?` title="${esc(nomeAl(n))}"`:""}>${n || "—"}</td>`; }).join("")}</tr>`).join("")}
-    </tbody></table></div>` : `<p class="muted" style="margin:0">O registro começa hoje: cada dia em que o xerife for informado fica guardado aqui.</p>`}</div>`;
-  }
-  h += `</section>`;
+      ${diasX.slice(0,60).map(x=>`<tr><td>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</td>${pels.map(p=>{ const n = xd[x][p]; return `<td${n?` title="${esc(nomeAl(n))}"`:""}>${n || "—"}</td>`; }).join("")}</tr>`).join("")}
+    </tbody></table></div>` : `<p class="muted" style="margin:0">O registro começa hoje: cada dia em que o xerife for informado fica guardado aqui.</p>`}</section>`;
   return h;
 }
 
@@ -1457,13 +1475,13 @@ const main = $("#main");
 function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
 function setView(){
   const h = location.hash.replace("#","");
-  ui.view = ["inicio","escala","documento","alunos","alteracoes","servico","ajustes","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
+  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","servico","ajustes","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
   navMarcar();
   document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===ui.view ? "page":"false"));
   render();
 }
 function render(){
-  const v = {inicio:vInicio, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, mais:vMais}[ui.view];
+  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, mais:vMais}[ui.view];
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
@@ -1864,7 +1882,7 @@ document.addEventListener("click", async ev=>{
     if (act==="dia"){ ui.data = addDias(ui.data, +b.dataset.n); }
     else if (act==="hoje"){ ui.data = hoje(); }
     else if (act==="ir"){ ui.data = b.dataset.d; }
-    else if (act==="cia"){ ui.ciaAberta = ui.ciaAberta===b.dataset.c ? null : b.dataset.c; }
+    else if (act==="cia"){ ui.ciaAberta = b.dataset.c; try { localStorage.setItem("cfap-cia", b.dataset.c); } catch(_){} window.scrollTo(0,0); }
     else if (act==="ocorr"){ const d = hoje(), oc = S.serv.ocorr = S.serv.ocorr || {}, o = oc[d] = oc[d] || {}, nome = b.dataset.nome;
       if (b.dataset.s==="presente") delete o[nome]; else o[nome] = {...(o[nome]||{}), s: b.dataset.s};
       if (!Object.keys(o).length) delete oc[d];

@@ -24,8 +24,10 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
      (+ quem assumiu). Guardado em `cfap/servico` → `ocorr[data][nome] = {s:"faltou"|"subst", por}`; presente = sem registro;
   4. **Semana**: 7 dias com situação, Oficial de Dia, monitores, dispositivo, **Afastamentos** (alteração começa no dia)
      e **Retornos** (alteração terminou na véspera). Tocar no dia abre a escala;
-  5. **Companhias**: no CFAP/total, com alteração e o **Aluno de Dia de hoje**. Tocar na companhia abre os **pelotões**
-     (efetivo, com alteração, Aluno de Dia, **xerife de hoje**) e o **registro de xerifes** (dias anteriores).
+  5. **Companhias**: no CFAP/total, com alteração e o **Aluno de Dia de hoje**. Tocar em qualquer parte do cartão abre a
+     **tela própria da companhia** (`#companhia`, `vCompanhia`; botão "‹ Início" e botões para trocar de companhia; lembra a
+     última aberta): números da companhia, **pelotões** (efetivo, com alteração, Aluno de Dia, **xerife de hoje**) e o
+     **registro de xerifes** (dias anteriores).
      Xerifes em `cfap/xerifes` → `dias[data][pelotão] = nº do aluno` (registro começou em 06/12/2026; depois virá do
      sistema do CFAP onde os xerifes lançam as alterações).
   A escala de hoje não aparece no Início (pedido do usuário). Sem faixa "Sistema do CFAP" e sem o rodapé.
