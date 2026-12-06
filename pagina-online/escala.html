@@ -1175,15 +1175,19 @@ function vMais(){
   return `<div class="pagehead"><h1>Mais</h1></div><div class="lista-mais">${itensMenu(false)}</div>
     <p class="hint">O dia a dia fica em <b>Escala</b> e <b>Alterações</b>. Aqui fica o que se usa de vez em quando.</p>`;
 }
+const ligadoCfap = () => !!(window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap);
+const doSistema = i => i.origem === "sistema";
+const pillOrigem = i => doSistema(i) ? ` <span class="pill info" title="${i.por ? "Registrado por "+esc(i.por)+" no sistema do CFAP" : "Registrado no sistema do CFAP"}">sistema do CFAP</span>` : "";
 function vXerifes(){
-  return `<section class="panel xerifes"><div class="ph"><b>De onde vêm as alterações</b><span class="pill warn">ligação em preparação</span></div>
+  const lig = ligadoCfap(), nS = S.imp.filter(doSistema).length;
+  return `<section class="panel xerifes"><div class="ph"><b>De onde vêm as alterações</b>${lig ? '<span class="pill ok">ligado ao sistema do CFAP</span>' : '<span class="pill warn">ligação em preparação</span>'}</div>
     <div class="fluxo">
       <div class="passo"><b>Quem registra</b><small>Xerifes, monitores, oficiais e qualquer pessoa com login no sistema do CFAP</small></div><span class="seta" aria-hidden="true">→</span>
       <div class="passo"><b>Sistema do CFAP</b><small>Alunos, FP e alterações (DM, licença, férias, missão, fora do CFAP…)</small></div><span class="seta" aria-hidden="true">→</span>
       <div class="passo"><b>Esta escala</b><small>Recebe sozinha e tira o aluno da escala do primeiro ao último dia</small></div>
     </div>
-    <p class="hint" style="margin:0">Depois de ligado, <b>ninguém precisa lançar alteração aqui</b>: o que for registrado no sistema do CFAP aparece nesta tela. Aqui só entram por documento a <a href="#servico">escala dos monitores e dos oficiais</a>.</p>
-    ${podeEscrever ? `<details class="recolhe"><summary><b>Até a ligação: lançar por documento</b></summary>
+    <p class="hint" style="margin:0">${lig ? `As alterações <b>são lançadas pelos xerifes no sistema do CFAP</b> e aparecem aqui sozinhas (${nS} recebida(s)). Para corrigir ou apagar, é lá no sistema do CFAP.` : `Depois de ligado, <b>ninguém precisa lançar alteração aqui</b>: o que for registrado no sistema do CFAP aparece nesta tela.`} Aqui só entram por documento a <a href="#servico">escala dos monitores e dos oficiais</a>.</p>
+    ${podeEscrever && !lig ? `<details class="recolhe"><summary><b>Até a ligação: lançar por documento</b></summary>
       <label class="drop-alt"><span class="btn">Enviar documento de alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
       <span class="muted" style="font-size:.85rem">PDF, Word ou planilha. Entra marcado como <b>exemplo</b>.</span></label></details>` : ""}
     ${S.imp.some(i=>i.ex) && podeEscrever ? `<div><button class="btn ghost sm danger" data-act="apagar-exemplos" data-confirm>Apagar as alterações de exemplo (${S.imp.filter(i=>i.ex).length})</button></div>` : ""}</section>`;
@@ -1733,7 +1737,7 @@ function vImp(){
       </tbody></table></div></section>`;
   }
   h += vXerifes();
-  if (podeEscrever) h += `<details class="panel recolhe"><summary><b>Lançar aqui à mão (provisório, até ligar o sistema do CFAP)</b></summary><div class="cols2">
+  if (podeEscrever && !ligadoCfap()) h += `<details class="panel recolhe"><summary><b>Lançar aqui à mão (provisório, até ligar o sistema do CFAP)</b></summary><div class="cols2">
     <section class="panel"><h2>Lançar uma alteração</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="field"><label for="i-n">Nº do aluno</label><input id="i-n" inputmode="numeric" list="lista-al" autocomplete="off" placeholder="1018"></div>
       <div class="field"><label for="i-t">Tipo</label><select id="i-t">${TIPOS_IMP.map(t=>`<option value="${esc(t.t)}">${esc(t.nome)}</option>`).join("")}</select></div>
@@ -1750,9 +1754,9 @@ function vImp(){
   const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
   h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
     ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
-      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span>${i.ex?' <span class="pill ex">exemplo</span>':""} ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td>${v?`<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>`:'<span class="pill ok">Fora da escala</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</section>`;
+      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span>${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)} ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td>${v?`<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>`:'<span class="pill ok">Fora da escala</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</section>`;
   const futuras = S.imp.filter(i=>voltaEm(i)>hoje()).sort((a,b)=>a.ini<b.ini?-1:1);
-  h += `<section class="panel"><h2>Todas as alterações em curso e futuras</h2>${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}${i.ex?' <span class="pill ex">exemplo</span>':""}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td class="toolbar">${podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button><button class="btn ghost sm danger" data-act="rm-imp" data-id="${esc(i.id)}" data-confirm>Apagar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</section>`;
+  h += `<section class="panel"><h2>Todas as alterações em curso e futuras</h2>${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td class="toolbar">${doSistema(i) ? '<small class="muted">corrigir no sistema do CFAP</small>' : podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button><button class="btn ghost sm danger" data-act="rm-imp" data-id="${esc(i.id)}" data-confirm>Apagar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</section>`;
   return h;
 }
 function vAjustes(){

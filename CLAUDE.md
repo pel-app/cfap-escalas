@@ -89,6 +89,10 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   O service worker guarda telas visitadas para consulta offline; sem login, o cache é apagado.
 - Dados da página: na página, Ajustes › "Baixar cópia dos dados" (`exportarTudo`, formato `cfap-escalas-pagina`);
   aqui, Importar › Dados da página (`core/dados_pagina.py`). Não substitui dias já existentes; não duplica alterações.
+- **Alterações vêm do sistema do CFAP** (os xerifes registram lá; este sistema só recebe): `POST /api/sistema-cfap/alteracoes/`
+  com `Authorization: Bearer CFAP_CHAVE_SISTEMA` (`pagina/sistema_cfap.py`, guia `LIGAR-SISTEMA-CFAP.md`). Ativar no servidor:
+  `python3.13 preparar_servidor.py ligar-sistema-cfap` (cria a chave e `CFAP_SISTEMA_LIGADO=1`). Ligado, a página esconde o
+  lançamento à mão; alterações com `origem:"sistema"` (id `sis-…`) não se apagam aqui.
 - `gerar_dia` reserva os sobreavisos de ontem para a própria função (outra função não pode pegá-los antes).
 - **A página verde também roda no Django** (app `pagina`): `/` entrega `pagina-online/escala.html` com a ponte
   `static/pagina/ponte.js` (imita `window.claude.use` db/user/artifact; dados em `pagina.DocPagina`, link público em `/publico/`).

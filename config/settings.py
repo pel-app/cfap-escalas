@@ -122,6 +122,12 @@ _dias = int(os.environ.get("CFAP_SESSAO_DIAS", "0") or 0)
 SESSION_COOKIE_AGE = _dias * 24 * 60 * 60 if _dias else 12 * 60 * 60
 SESSION_EXPIRE_AT_BROWSER_CLOSE = not _dias
 
+# Ligação com o sistema do CFAP (de lá vêm as alterações dos alunos; ver LIGAR-SISTEMA-CFAP.md).
+# CFAP_CHAVE_SISTEMA: chave secreta que o sistema do CFAP usa para mandar as alterações para cá.
+CFAP_CHAVE_SISTEMA = os.environ.get("CFAP_CHAVE_SISTEMA", "").strip()
+# Ligado = o lançamento à mão some da tela de Alterações (tudo vem do sistema do CFAP).
+CFAP_SISTEMA_LIGADO = os.environ.get("CFAP_SISTEMA_LIGADO", "1" if CFAP_CHAVE_SISTEMA else "0") == "1"
+
 # --- Idioma e fuso ---------------------------------------------------------
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"

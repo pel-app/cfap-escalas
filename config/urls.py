@@ -14,6 +14,7 @@ from escalas import views as escalas
 from materiais import views as materiais
 from monitores import views as monitores
 from pagina import views as pagina
+from pagina import sistema_cfap
 
 admin.site.site_header = "CFAP · Administração"
 admin.site.site_title = "CFAP"
@@ -42,6 +43,7 @@ urlpatterns = [
     path("pagina/api/trava/", pagina.api_trava, name="pagina_api_trava"),
     path("pagina/api/publicar/", pagina.api_publicar, name="pagina_api_publicar"),
     path("pagina/api/importar/", pagina.api_importar, name="pagina_api_importar"),
+    path("api/sistema-cfap/alteracoes/", sistema_cfap.receber_alteracoes, name="sistema_cfap_alteracoes"),
 
     # Painel do dia (sistema completo: monitores, material, relatórios)
     path("painel/", core.painel, name="painel"),

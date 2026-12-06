@@ -10,6 +10,7 @@ Não apaga nada: os dados (banco e brasões) ficam em ~/cfap-dados, fora da past
 
 import getpass
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -107,7 +108,31 @@ from config.wsgi import application  # noqa
 ==========================================================================""")
 
 
+def ligar_sistema_cfap():
+    """Cria a chave da ligação com o sistema do CFAP e mostra o que passar para quem cuida de lá."""
+    criar_env()
+    texto = ENV.read_text(encoding="utf-8")
+    m = re.search(r"^CFAP_CHAVE_SISTEMA=(\S+)", texto, re.M)
+    chave = m.group(1) if m else secrets.token_urlsafe(32)
+    if not m:
+        texto = texto.rstrip("\n") + "\n# ligação com o sistema do CFAP (as alterações vêm de lá)\n" \
+                f"CFAP_CHAVE_SISTEMA={chave}\nCFAP_SISTEMA_LIGADO=1\n"
+        ENV.write_text(texto, encoding="utf-8")
+    usuario, dominio = recarregar()
+    print(f"""
+==========================================================================
+ Ligação com o sistema do CFAP PRONTA. Passe para quem cuida do sistema do CFAP:
+   Endereço: https://{dominio}/api/sistema-cfap/alteracoes/
+   Chave:    {chave}
+   Como mandar: guia LIGAR-SISTEMA-CFAP.md (no GitHub do projeto)
+ Guarde a chave em segredo. A partir de agora a tela Alterações só mostra
+ o que vem do sistema do CFAP (o lançamento à mão some).
+==========================================================================""")
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "ligar-sistema-cfap":
+        return ligar_sistema_cfap()
     atualizar = len(sys.argv) > 1 and sys.argv[1] == "atualizar"
     print("Preparando o sistema de escalas do CFAP…")
     criar_env()

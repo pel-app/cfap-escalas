@@ -74,3 +74,55 @@ class ImportarServicoTest(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(DocPagina.objects.get(col="cfap", ident="servico").dados["oficiais"]["2026-12-07"]["oficial"], "CAP PM SILVA")
         self.assertEqual(DocPagina.objects.get(col="cfap", ident="xerifes").dados["dias"]["2026-12-06"]["21"], 2103)
+
+
+from django.test import override_settings as _ovr
+
+
+@_ovr(CFAP_CHAVE_SISTEMA="chave-teste")
+class SistemaCfapTest(TestCase):
+    url = "/api/sistema-cfap/alteracoes/"
+
+    def _post(self, corpo, chave="chave-teste"):
+        return self.client.post(self.url, data=json.dumps(corpo), content_type="application/json",
+                                HTTP_AUTHORIZATION=f"Bearer {chave}")
+
+    def _lista(self):
+        from .models import DocPagina
+        return DocPagina.objects.get(col="cfap", ident="impedimentos").dados["lista"]
+
+    def test_chave_errada_recusa(self):
+        self.assertEqual(self._post({"alteracoes": []}, chave="errada").status_code, 401)
+
+    def test_recebe_atualiza_e_cancela(self):
+        from .models import DocPagina
+        DocPagina.objects.create(col="cfap", ident="impedimentos", versao=1,
+                                 dados={"lista": [{"id": "m1", "n": 2101, "tipo": "DM", "ini": "2026-12-01", "fim": "2026-12-02"}]})
+        r = self._post({"alteracoes": [{"id": 7, "numero": "1018", "tipo": "dispensa médica", "inicio": "06/12/2026", "dias": 3,
+                                        "registrado_por": "AL 1001"}]})
+        self.assertEqual(r.json()["novas"], 1)
+        l = self._lista()
+        self.assertEqual(len(l), 2)
+        self.assertEqual(l[1], {"id": "sis-7", "n": 1018, "tipo": "DM", "det": "", "ini": "2026-12-06", "fim": "2026-12-08",
+                                "origem": "sistema", "por": "AL 1001"})
+        r = self._post({"id": 7, "numero": 1018, "tipo": "Férias", "inicio": "2026-12-06", "fim": "2026-12-20"})
+        self.assertEqual(r.json()["atualizadas"], 1)
+        self.assertEqual(self._lista()[1]["tipo"], "Férias")
+        r = self._post([{"id": 7, "cancelada": True}])
+        self.assertEqual(r.json()["apagadas"], 1)
+        self.assertEqual([i["id"] for i in self._lista()], ["m1"])   # a lançada à mão continua
+
+    def test_lista_completa_apaga_as_que_sairam(self):
+        self._post({"alteracoes": [{"id": 1, "numero": 1018, "tipo": "DM", "inicio": "2026-12-06"},
+                                   {"id": 2, "numero": 1019, "tipo": "Licença", "inicio": "2026-12-06"}]})
+        r = self._post({"completo": True, "alteracoes": [{"id": 2, "numero": 1019, "tipo": "Licença", "inicio": "2026-12-06"}]})
+        self.assertEqual([i["id"] for i in self._lista()], ["sis-2"])
+        self.assertEqual(r.json()["apagadas"], 1)
+
+    def test_dados_errados(self):
+        self.assertEqual(self._post({"id": 1, "tipo": "DM", "inicio": "2026-12-06"}).status_code, 400)
+        self.assertEqual(self.client.get(self.url, HTTP_AUTHORIZATION="Bearer chave-teste").json()["ok"], True)
+
+    @_ovr(CFAP_CHAVE_SISTEMA="")
+    def test_sem_chave_desligado(self):
+        self.assertEqual(self._post({"alteracoes": []}).status_code, 503)

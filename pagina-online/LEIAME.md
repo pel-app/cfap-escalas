@@ -129,3 +129,10 @@ Mesmo padrão dos arquivos assinados no gov.br: `ESCALA DE SERVICO INTERNO CFP 2
 ## Conferir o dispositivo
 
 Retirado a pedido do usuário (06/12/2026): o PDF da escala sai sem o “CONFERIR” e sem link. Não recoloque sem ele pedir.
+
+## Alterações vindas do sistema do CFAP
+
+As alterações são registradas pelos xerifes no sistema do CFAP e chegam pelo sistema Python
+(`/api/sistema-cfap/alteracoes/`, ver `LIGAR-SISTEMA-CFAP.md`). Na página: `ligadoCfap()` (lê `CFAP_PONTE.sistemaCfap`)
+esconde o lançamento à mão e o envio de documento; `doSistema(i)` (`origem:"sistema"`) mostra a etiqueta
+"sistema do CFAP" e tira os botões Voltou hoje/Apagar dessas alterações. No claude.ai não há ligação (continua o provisório).
