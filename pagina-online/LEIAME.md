@@ -59,3 +59,13 @@ O PDF sai da mesma grade (`montarGrade` → `corpoPDF`). O formato (`e.doc`) val
 ## Cópia dos dados / sistema próprio
 Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa alunos, alterações, escalas, ajustes e brasões.
 É o arquivo que o sistema em Python importa (Importar › Dados da página online) para funcionar sem o Claude.
+
+## Alterações pelo WhatsApp dos xerifes
+- Aba **Alterações** › "Colar as alterações do dia": cole as mensagens copiadas direto do grupo do WhatsApp.
+  Data, hora e nome de quem mandou são ignorados; aceita vários números na mesma linha, "hoje", "amanhã", "3 dias".
+- Botão **Copiar modelo para os xerifes**: texto pronto com o formato para mandar no grupo.
+- Mesma leitura no sistema Python (`alunos/alteracoes.py:ler_lista`).
+
+## Trocar os alunos de teste pela lista real
+- Ao subir a lista real (aba Alunos), aparece a opção "Tirar os N alunos de teste…" (marcada). Ela tira os alunos
+  "(TESTE)" que não estão na lista, as alterações deles, e refaz as escalas **não publicadas** de hoje em diante.

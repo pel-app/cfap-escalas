@@ -40,6 +40,23 @@ class AlteracoesTest(TestCase):
         self.assertTrue(l[4]["erro"])
         self.assertTrue(l[5]["erro"])
 
+    def test_colado_do_whatsapp(self):
+        texto = ("[01/12/2026 08:15:22] Xerife 21º Pel: 2101 DM 01/12 a 03/12\n"
+                 "[01/12/2026 08:16] Xerife 21º Pel: *2102* fora do CFAP 02/12\n"
+                 "01/12/2026 09:02 - Xerife 22º: 2201 e 2202 DM hoje\n"
+                 "01/12/2026 09:03 - Xerife 22º: <Mídia oculta>\n"
+                 "01/12/2026 09:05 - Xerife 23º: 2301 licença 3 dias (casamento)\n"
+                 "2401 missão amanhã")
+        l = ler_lista(texto, HOJE, self.ativos)
+        self.assertEqual([x["numero"] for x in l], [2101, 2102, 2201, 2202, 2301, 2401])
+        self.assertEqual((l[0]["tipo"], l[0]["inicio"], l[0]["fim"]), ("dispensa_medica", HOJE, date(2026, 12, 3)))
+        self.assertEqual((l[1]["tipo"], l[1]["inicio"], l[1]["fim"]), ("fora_cfap", date(2026, 12, 2), date(2026, 12, 2)))
+        self.assertEqual((l[2]["tipo"], l[3]["tipo"], l[3]["fim"]), ("dispensa_medica", "dispensa_medica", HOJE))
+        self.assertEqual((l[4]["tipo"], l[4]["fim"], l[4]["detalhe"]), ("licenca", date(2026, 12, 3), "CASAMENTO"))
+        self.assertEqual((l[5]["tipo"], l[5]["inicio"]), ("missao", date(2026, 12, 2)))
+        self.assertFalse(any("XERIFE" in x["detalhe"] for x in l))
+        self.assertFalse(any(x["erro"] for x in l))
+
     def test_quantos_dias_e_pode_a_partir_de(self):
         self.client.post(reverse("impedimento_registrar"), {
             "data": HOJE.isoformat(), "numero": "1001", "tipo": "dispensa_medica", "inicio": HOJE.isoformat(), "dias": "3"})

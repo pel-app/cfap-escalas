@@ -7,11 +7,15 @@ Uma alteração por linha. Exemplos que o sistema entende:
     1205 fora do CFAP 01/12 a 05/12
     705 licença 3 dias
     2210 missão curso de tiro 03/12
+    2103 e 2104 DM amanhã
+    [06/12/2026 08:15] Xerife 21º Pel: 2101 DM 06/12 a 08/12      (copiado do WhatsApp)
+    06/12/2026 08:15 - Xerife 21º Pel: 2101 DM 06/12 a 08/12        (WhatsApp no Android)
 
-- O número do aluno (3 a 5 dígitos) é obrigatório.
+- O número do aluno (3 a 5 dígitos) é obrigatório; vários números na mesma linha = mesma alteração para todos.
+- Copiado do WhatsApp: data, hora e nome de quem mandou são ignorados; "<Mídia oculta>" e avisos do grupo também.
 - Tipo: DM/dispensa/atestado, fora, licença, férias, missão/curso/evento, baixa/hospital, luto/núpcias.
 - Datas: "01/12 a 05/12" (período), "até 02/12" (de hoje até lá), "03/12" (só esse dia),
-  "3 dias" (a partir da data da tela). Sem data = só o dia da tela.
+  "3 dias" (a partir da data da tela), "amanhã". Sem data = só o dia da tela.
 - O que sobrar vira o "detalhe" (ex.: "CURSO DE TIRO"). Nunca lance diagnóstico ou CID.
 """
 
@@ -27,13 +31,18 @@ TIPOS_RECONHECIDOS = [
     ("baixa", re.compile(r"BAIXA|HOSPITAL|INTERNA", re.I)),
     ("luto", re.compile(r"LUTO|N[ÚU]PCIAS|NOJO|GALA", re.I)),
 ]
-RX_NUMERO = re.compile(r"(?:AL\.?\s*SD\.?\s*PM\.?\s*)?\b(\d{3,5})\b", re.I)
+RX_NUMERO = re.compile(r"(?<!\d)(\d{3,5})(?!\d)")
+# prefixo do WhatsApp: "[06/12/2026 08:15:22] Nome: " (iPhone) ou "06/12/2026 08:15 - Nome: " (Android)
+RX_ZAP = re.compile(r"^\s*\[?\d{1,2}/\d{1,2}/\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\]?\s*(?:[-–]\s*)?(?:[^:\n]{1,60}:\s+)?", re.I)
+RX_AVISO = re.compile(r"m[íi]dia oculta|omitted|imagem|figurinha|apagou|deleted|criou o grupo|adicionou|entrou usando|saiu$", re.I)
+RX_AMANHA = re.compile(r"(?<![A-Za-zÀ-ú])amanh[ãa](?![A-Za-zÀ-ú])", re.I)
 RX_DATA = re.compile(r"(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?")
 RX_DIAS = re.compile(r"(\d+)\s*DIAS?\b", re.I)
 PALAVRAS_FORA = {
     "AL", "SD", "PM", "ATÉ", "ATE", "A", "DE", "DO", "DA", "DIA", "DIAS", "E", "DM", "FORA", "CFAP", "LICENÇA", "LICENCA",
     "FÉRIAS", "FERIAS", "MISSÃO", "MISSAO", "DISPENSA", "MÉDICA", "MEDICA", "BAIXA", "HOSPITALAR", "LUTO", "NÚPCIAS",
-    "NUPCIAS", "ATESTADO", "OUTRO", "-", "–",
+    "NUPCIAS", "ATESTADO", "OUTRO", "-", "–", "HOJE", "AMANHÃ", "AMANHA", "PEL", "PELOTÃO", "PELOTAO", "O", "OS", "AO", "EM",
+    "COM", "NO", "NA",
 }
 
 
@@ -59,16 +68,18 @@ def ler_lista(texto, base, alunos_por_numero):
     alunos_por_numero: {numero: Aluno} dos alunos ativos."""
     out = []
     for bruta in (texto or "").splitlines():
-        linha = bruta.strip()
-        if not linha:
+        linha = re.sub(r"(?<!\w)_+|_+(?!\w)", "", re.sub(r"[*~]", "", RX_ZAP.sub("", bruta))).strip()  # tira *negrito* e _itálico_
+        if not linha or RX_AVISO.search(linha):
             continue
-        m_num = RX_NUMERO.search(RX_DATA.sub(" ", linha))
-        if not m_num:
+        datas = [d for d in (_data(*m.groups(), base) for m in RX_DATA.finditer(linha)) if d]
+        if not datas and RX_AMANHA.search(linha):
+            datas = [base + timedelta(days=1)]
+        sem_datas = re.sub(r"\d+\s*[ºª°]", " ", re.sub(r"\d{1,2}:\d{2}", " ", RX_DIAS.sub(" ", RX_DATA.sub(" ", linha))))
+        numeros = list(dict.fromkeys(int(m.group(1)) for m in RX_NUMERO.finditer(sem_datas)))
+        if not numeros:
             out.append({"linha": linha, "erro": "Número do aluno não encontrado"})
             continue
-        numero = int(m_num.group(1))
         tipo = next((t for t, rx in TIPOS_RECONHECIDOS if rx.search(linha)), "outro")
-        datas = [d for d in (_data(*m.groups(), base) for m in RX_DATA.finditer(linha)) if d]
         inicio = fim = base
         if len(datas) >= 2:
             inicio, fim = datas[0], datas[1]
@@ -82,17 +93,19 @@ def ler_lista(texto, base, alunos_por_numero):
             fim = periodo_por_dias(inicio, m_dias.group(1))
         if fim < inicio:
             fim = inicio
-
-        aluno = alunos_por_numero.get(numero)
-        do_nome = set(aluno.nome_guerra.upper().split()) if aluno else set()
-        resto = RX_DIAS.sub(" ", RX_DATA.sub(" ", linha))
-        palavras = [re.sub(r"\d+", "", w) for w in re.split(r"[\s,;:]+", resto) if w.upper() not in do_nome]
+        do_nome = set()
+        for n in numeros:
+            if alunos_por_numero.get(n):
+                do_nome |= set(alunos_por_numero[n].nome_guerra.upper().split())
+        palavras = [re.sub(r"\d+", "", w) for w in re.split(r"[\s,;:()]+", sem_datas) if w.upper() not in do_nome]
         palavras = [w for w in palavras if w and w.upper() not in PALAVRAS_FORA]
         detalhe = " ".join(palavras).upper()[:80]
-        out.append({
-            "linha": linha, "numero": numero, "aluno": aluno, "tipo": tipo,
-            "detalhe": detalhe if len(detalhe) > 2 else "",
-            "inicio": inicio, "fim": fim,
-            "erro": "" if aluno else "Aluno não cadastrado (ou desligado)",
-        })
+        for numero in numeros:
+            aluno = alunos_por_numero.get(numero)
+            out.append({
+                "linha": linha, "numero": numero, "aluno": aluno, "tipo": tipo,
+                "detalhe": detalhe if len(detalhe) > 2 else "",
+                "inicio": inicio, "fim": fim,
+                "erro": "" if aluno else "Aluno não cadastrado (ou desligado)",
+            })
     return out

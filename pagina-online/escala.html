@@ -1044,6 +1044,9 @@ function vPrevia(){
   const p = ui.previa, novos = p.lista.filter(x=>x.sit==="novo").length, alt = p.lista.filter(x=>x.sit==="alterado").length;
   return `<section class="panel destaque"><h2>Conferir alunos encontrados</h2>
     <p class="hint">Origem: ${esc(p.origem)}. Encontrados <b>${p.lista.length}</b>: <b>${novos}</b> novos e <b>${alt}</b> com nome diferente do cadastro. Corrija o que precisar, desmarque o que não deve entrar e salve.</p>
+    ${(()=>{ const naLista = new Set(p.lista.map(x=>x.n)), nT = S.alunos.filter(a=>/\(TESTE\)/.test(a.g) && !naLista.has(a.n)).length;
+      return nT ? `<label class="hint" style="display:flex;gap:8px;align-items:flex-start;color:var(--fg)"><input type="checkbox" id="tirar-teste" checked style="margin-top:4px">
+        <span>Tirar os <b>${nT}</b> alunos de teste (“TESTE”) que não estão nesta lista e refazer as escalas <b>ainda não publicadas</b> de hoje em diante, já com os alunos reais. Escalas publicadas, ajustes e formato do documento ficam como estão.</span></label>` : ""; })()}
     <div class="toolbar"><button class="btn grande" data-act="salvar-previa">Salvar alunos marcados</button><button class="btn ghost" data-act="cancelar-previa">Cancelar</button></div>
     <div class="tblwrap"><table class="tbl"><thead><tr><th><input type="checkbox" data-chg="todos" checked aria-label="Marcar todos"></th><th>Nº</th><th>Nome de guerra</th><th>Pelotão</th><th>Situação</th></tr></thead><tbody>
     ${p.lista.map((x,i)=>`<tr><td><input type="checkbox" data-chg="marca" data-i="${i}"${x.marcado?" checked":""} aria-label="Importar ${x.n}"></td><td class="num">${x.n}</td>
@@ -1051,33 +1054,52 @@ function vPrevia(){
       <td>${x.sit==="novo"?'<span class="pill ok">Novo</span>':x.sit==="alterado"?`<span class="pill warn">Cadastrado como ${esc(x.atual)}</span>`:'<span class="pill mute">Já cadastrado</span>'}</td></tr>`).join("")}
     </tbody></table></div></section>`;
 }
-// Lê alterações coladas: "1018 DM até 02/12", "AL SD PM 602 MANON fora do CFAP 01/12 a 05/12", "1520 licença 3 dias"
 function lerData(dd, mm, aa, base){
   const b = parse(base); let y = aa ? (+aa < 100 ? 2000 + +aa : +aa) : b.getFullYear();
   if (!aa && +mm < b.getMonth()+1-6) y++;
   return `${y}-${pad(+mm)}-${pad(+dd)}`;
 }
+// Lê alterações coladas, inclusive copiadas do WhatsApp (o xerife manda no grupo, aqui se cola tudo de uma vez):
+// "1018 DM até 02/12", "AL SD PM 602 MANON fora do CFAP 01/12 a 05/12", "1520 licença 3 dias", "2101 e 2102 DM hoje"
+// "[06/12/2026 08:15] Xerife 21º: 2101 DM 03/12 a 05/12"  ou  "06/12/2026 08:15 - Xerife 21º: 2101 DM amanhã"
+const RX_ZAP = /^\s*\[?\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\]?\s*(?:[-–]\s*)?(?:[^:\n]{1,60}:\s+)?/i;
+const RX_DATA = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g;
+const MODELO_XERIFE = `*Alterações do pelotão — como mandar*
+Uma linha por aluno: número, motivo e dias.
+2101 DM 06/12 a 08/12
+2107 fora do CFAP 06/12
+2115 licença 07/12 a 13/12
+2120 missão amanhã
+2103 e 2104 DM hoje
+Motivos: DM, fora do CFAP, licença, férias, missão, baixa hospitalar, luto/núpcias.
+Sem data = hoje. Não escrever diagnóstico nem CID.`;
 function parseAlteracoes(texto, base){
   const out = [];
   texto.split(/\n+/).forEach(l0=>{
-    const l = l0.trim(); if (!l) return;
-    const mN = l.match(/(?:AL\.?\s*SD\.?\s*PM\.?\s*)?(\d{3,5})/i); if (!mN) return;
-    const n = +mN[1];
+    let l = l0.replace(RX_ZAP, "").replace(/[*~]/g, "").replace(/(^|\s)_+|_+(?=\s|$)/g, "$1").trim();   // tira data/hora/nome do WhatsApp, *negrito* e _itálico_
+    if (!l || /m[íi]dia oculta|omitted|imagem|figurinha|apagou|deleted|criou o grupo|adicionou|entrou usando|saiu$/i.test(l)) return;
+    const datas = [...l.matchAll(RX_DATA)].map(m=>lerData(m[1],m[2],m[3],base));
+    if (!datas.length){                                                   // "hoje" / "amanhã"
+      if (/(^|[^a-zà-ú])amanh[ãa](?![a-zà-ú])/i.test(l)) datas.push(addDias(base, 1)); else if (/\bhoje\b/i.test(l) && /AT[ÉE]/i.test(l)) datas.push(base);
+    }
+    const semDatas = l.replace(RX_DATA, " ").replace(/\d+\s*DIAS?/ig, " ").replace(/\d{1,2}:\d{2}/g, " ").replace(/\d+\s*[ºª°]/g, " ");
+    const nums = [...new Set([...semDatas.matchAll(/(?:^|[^\d])(\d{3,5})(?!\d)/g)].map(m=>+m[1]))];
+    if (!nums.length) return;
     const tipo = (TIPOS_IMP.find(t=>t.rx.test(l)) || TIPOS_IMP[TIPOS_IMP.length-1]).t;
-    const datas = [...l.matchAll(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g)].map(m=>lerData(m[1],m[2],m[3],base));
     let ini = base, fim = base;
     if (datas.length >= 2){ ini = datas[0]; fim = datas[1]; }
     else if (datas.length === 1){ if (/AT[ÉE]/i.test(l)) fim = datas[0]; else { ini = datas[0]; fim = datas[0]; } }
     const mD = l.match(/(\d+)\s*DIAS?/i); if (mD && datas.length < 2) fim = addDias(ini, Math.max(1,+mD[1]) - 1);
     if (fim < ini) fim = ini;
-    // detalhe = o que sobra depois de tirar número, nome, datas, tipo e palavras de ligação
-    const a = aluno(n);
     const fora = new Set(["AL","SD","PM","ATÉ","ATE","A","DE","DO","DA","DIA","DIAS","E","DM","FORA","CFAP","LICENÇA","LICENCA","FÉRIAS","FERIAS",
-      "MISSÃO","MISSAO","DISPENSA","MÉDICA","MEDICA","BAIXA","HOSPITALAR","LUTO","NÚPCIAS","NUPCIAS","ATESTADO","OUTRO","-","–"]);
-    const doNome = new Set(a ? a.g.split(/\s+/) : []);
-    const det = l.replace(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g," ").replace(/\d+\s*DIAS?/ig," ").replace(/\d+/g," ")
-      .split(/[\s,;:]+/).filter(w=>w && !fora.has(w.toUpperCase()) && !doNome.has(w.toUpperCase())).join(" ");
-    out.push({n, tipo, ini, fim, det: det.length > 2 ? det.slice(0,80).toUpperCase() : "", ok: !!a, marcado: !!a});
+      "MISSÃO","MISSAO","DISPENSA","MÉDICA","MEDICA","BAIXA","HOSPITALAR","LUTO","NÚPCIAS","NUPCIAS","ATESTADO","OUTRO","-","–","HOJE","AMANHÃ","AMANHA","PEL","PELOTÃO","PELOTAO","O","OS","AO","EM","COM","NO","NA"]);
+    nums.forEach(n=>{
+      const a = aluno(n), doNome = new Set();
+      nums.forEach(x=>{ const b = aluno(x); if (b) b.g.split(/\s+/).forEach(w=>doNome.add(w)); });
+      // detalhe = o que sobra depois de tirar números, nomes, datas, tipo e palavras de ligação
+      const det = semDatas.replace(/\d+/g," ").split(/[\s,;:()]+/).filter(w=>w && !fora.has(w.toUpperCase()) && !doNome.has(w.toUpperCase())).join(" ");
+      out.push({n, tipo, ini, fim, det: det.length > 2 ? det.slice(0,80).toUpperCase() : "", ok: !!a, marcado: !!a});
+    });
   });
   return out;
 }
@@ -1123,8 +1145,8 @@ function vImp(){
       <p class="hint">O término é o último dia em que ele <b>não</b> pode ser escalado. Ex.: DM de 3 dias a partir de 29/11 vai até 01/12 e ele volta à escala em 02/12. Não lance diagnóstico ou CID.</p></section>
     <section class="panel"><h2>Colar as alterações do dia</h2>
       <div class="field"><label for="alt-txt">Uma por linha</label><textarea id="alt-txt" rows="6" placeholder="1018 DM até 02/12&#10;AL SD PM 602 MANON fora do CFAP 01/12 a 05/12&#10;1520 licença 3 dias&#10;2030 missão curso externo"></textarea></div>
-      <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button></div>
-      <p class="hint">Sem data, vale para o dia escolhido acima (${fmt(d)}). Aceita “até 02/12”, “01/12 a 05/12” e “3 dias”. Você confere tudo antes de registrar.</p></section></div>`;
+      <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div>
+      <p class="hint">Pode colar <b>direto do grupo do WhatsApp</b> (selecione as mensagens › Copiar): data, hora e nome de quem mandou são ignorados. Sem data, vale para ${fmt(d)}. Aceita “até 02/12”, “01/12 a 05/12”, “3 dias”, “amanhã” e vários números na mesma linha. Você confere tudo antes de registrar.</p></section></div>`;
   const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
   h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
     ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
@@ -1219,11 +1241,26 @@ async function substituir(ds){
 }
 async function salvarPrevia(){
   const p = ui.previa; if (!p) return;
-  let novos = 0, atual = 0;
+  const tirarTeste = !!($("#tirar-teste") && $("#tirar-teste").checked);
+  let novos = 0, atual = 0, tirados = 0, refeitas = 0;
   p.lista.filter(x=>x.marcado).forEach(x=>{ const g = x.g.trim().toUpperCase(); if (!g) return; const a = aluno(x.n);
     if (a){ a.g = g; a.a = 1; atual++; } else { S.alunos.push({n:x.n, g, a:1}); novos++; } reindex(); });
   ui.previa = null;
-  try { await salvarAlunos(); flash(`Alunos salvos: ${novos} incluído(s), ${atual} atualizado(s). Total: ${S.ativos.length} ativos.`); geracaoAutomatica(); }
+  try {
+    // lista real chegando: sai quem é de teste e as escalas ainda não publicadas são refeitas com os alunos reais
+    if (tirarTeste){
+      const naLista = new Set(p.lista.filter(x=>x.marcado).map(x=>x.n));
+      const fora = new Set(S.alunos.filter(a=>/\(TESTE\)/.test(a.g) && !naLista.has(a.n)).map(a=>a.n));
+      S.alunos = S.alunos.filter(a=>!fora.has(a.n)); reindex(); tirados = fora.size;
+      const nImp = S.imp.length; S.imp = S.imp.filter(i=>!fora.has(i.n)); if (S.imp.length !== nImp) await salvarImp();
+      const refazer = Object.keys(S.escalas).filter(d=>d >= hoje() && S.escalas[d].situacao !== "publicada");
+      for (const d of refazer){ delete S.escalas[d]; if (db) await db.collection("escalas").doc(d).delete(); }
+      refeitas = refazer.length;
+    }
+    await salvarAlunos();
+    flash(`Alunos salvos: ${novos} incluído(s), ${atual} atualizado(s)${tirados ? `, ${tirados} de teste retirado(s)` : ""}. Total: ${S.ativos.length} ativos.` +
+      (refeitas ? (S.cfg.auto ? ` As escalas ainda não publicadas de hoje em diante (${refeitas}) foram refeitas com os alunos reais.` : ` ${refeitas} escala(s) ainda não publicada(s) foram retiradas: gere de novo na aba Escala.`) : ""));
+    await geracaoAutomatica(); }
   catch(err){ flash("Não foi possível salvar a lista. Confira se você tem permissão para editar esta página.", "crit"); }
   render();
 }
@@ -1290,6 +1327,10 @@ document.addEventListener("click", async ev=>{
       else if (!ini || !fim || fim < ini) flash("O término precisa ser igual ou depois do início.", "crit");
       else { const afet = await registrarAlteracoes([{n, tipo:$("#i-t").value, det:$("#i-det").value.trim(), ini, fim}]);
         flash(afet.length ? `Alteração registrada. Atenção: ${afet.join(", ")} já estava escalado. Abra a escala e use “Substituir”.` : `Alteração registrada. ${nomeAl(n)} não pode ser escalado de ${fmt(ini)} a ${fmt(fim)}.`, afet.length?"warn":""); } }
+    else if (act==="alt-modelo"){ const t = MODELO_XERIFE;
+      const ok = () => flash("Modelo copiado. Cole no grupo dos xerifes.");
+      try { await navigator.clipboard.writeText(t); ok(); }
+      catch(_){ const x = $("#alt-txt"); if (x){ x.value = t; x.select(); try { document.execCommand("copy"); ok(); } catch(__){ flash("Selecione o texto na caixa e copie.", "warn"); } } } }
     else if (act==="alt-ler"){ const l = parseAlteracoes(($("#alt-txt")||{}).value||"", ui.data); if (l.length) ui.altPrevia = l; else flash("Nenhuma alteração encontrada. Use uma linha por aluno, começando pelo número.", "warn"); }
     else if (act==="alt-cancelar"){ ui.altPrevia = null; }
     else if (act==="alt-salvar"){ const l = (ui.altPrevia||[]).filter(x=>x.marcado && x.ok && x.fim>=x.ini); ui.altPrevia = null;
