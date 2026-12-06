@@ -1142,7 +1142,8 @@ function navMontar(){
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
       <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Monitores e oficiais</a>
       <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
-      <a class="so-cel" href="#mais" data-v="mais servico alunos"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
+      <a class="so-pc" href="#sistema-cfg" data-v="sistema-cfg"><span class="ico" aria-hidden="true">⚙</span>Configurações do sistema</a>
+      <a class="so-cel" href="#mais" data-v="mais servico alunos sistema-cfg"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
   }
   if (NAV==="B"){
@@ -1167,6 +1168,7 @@ function itensMenu(tudo){
     + (NAV==="A" ? "" : it("#escala","📋","Lista das escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
     + it("#servico","🗂","Monitores e oficiais","Enviar o documento da escala dos monitores e dos oficiais")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
+    + it("#sistema-cfg","⚙","Configurações do sistema","Cópia dos dados, apagar alunos ou escalas")
     + (NAV==="A" ? "" : it("#ajustes","⚙","Configurações","Assinatura, escalante, dispositivo, brasões, cópia dos dados"));
 }
 function vMais(){
@@ -1525,13 +1527,13 @@ const main = $("#main");
 function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
 function setView(){
   const h = location.hash.replace("#","");
-  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","servico","ajustes","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
+  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","servico","ajustes","sistema-cfg","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
   navMarcar();
   document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===ui.view ? "page":"false"));
   render();
 }
 function render(){
-  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, mais:vMais}[ui.view];
+  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, "sistema-cfg":vSistemaCfg, mais:vMais}[ui.view];
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
@@ -1815,7 +1817,7 @@ function vImp(){
 function vAjustes(){
   const c = S.cfg, dis = podeEscrever ? "" : " disabled";
   return `<div class="pagehead"><h1>Configurações da escala</h1><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>
-  <p class="hint">Mudanças de vez em quando: assinatura, escalante, dispositivo, brasões, companhias e cópia dos dados.</p>
+  <p class="hint">Mudanças de vez em quando: assinatura, escalante, dispositivo, brasões e companhias.</p>
   <section class="panel"><h2>Documento da escala</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
     <div class="field" style="grid-column:1/-1"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito)</label><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div>
     <div class="field"><label for="c-tit">Título</label><input id="c-tit" value="${esc(c.titulo)}" data-cfg="titulo"${dis}></div>
@@ -1846,6 +1848,11 @@ function vAjustes(){
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
     <div class="field"><label for="c-dias">Dias de antecedência</label><input id="c-dias" type="number" min="0" max="14" value="${+c.diasAntecedencia||3}" data-cfg="diasAntecedencia"${dis}></div></div>
     <p class="hint">Ao abrir a página, hoje e os próximos dias são gerados se ainda não existirem. Dias já gerados nunca são alterados automaticamente.</p></section>
+`;
+}
+function vSistemaCfg(){
+  return `<div class="pagehead"><h1>Configurações do sistema</h1></div>
+  <p class="hint">Cópia de segurança e limpeza dos dados. Para o documento da escala (assinatura, dispositivo, brasões…), use <b>Escala › Configurações da escala</b>.</p>
   <section class="panel"><h2>Cópia dos dados / sistema próprio</h2>
     <p class="hint">Baixa um arquivo com tudo o que está aqui (alunos, alterações, escalas, ajustes e brasões). Serve de cópia de segurança e para levar os dados ao <b>sistema próprio do CFAP</b> (funciona no celular e no computador, sem o Claude): lá, em <b>Importar › Dados da página</b>, envie este arquivo.</p>
     <div class="toolbar"><button class="btn" data-act="exportar-tudo">Baixar cópia dos dados (.json)</button></div></section>
@@ -1990,7 +1997,7 @@ document.addEventListener("click", async ev=>{
       else { const a = aluno(n); if (a){ a.g = g; a.a = 1; } else S.alunos.push({n, g, a:1}); await salvarAlunos(); flash(`${nomeAl(n)} ${a?"atualizado":"cadastrado"} (${pelDe(n)}º pelotão).`); } }
     else if (act==="desligar"){ const a = aluno(+b.dataset.n); a.a = a.a===0 ? 1 : 0; await salvarAlunos(); flash(`${nomeAl(a.n)} ${a.a===0?"desligado: sai das próximas escalas":"reativado"}.`); }
     else if (act==="exportar-tudo"){ await exportarTudo(); }
-    else if (act==="ficticios"){ S.alunos = alunosFicticios(); await salvarAlunos(); flash("1.000 alunos fictícios carregados para teste (marcados “TESTE”). Apague em Escala › Configurações da escala quando subir a lista real."); geracaoAutomatica(); }
+    else if (act==="ficticios"){ S.alunos = alunosFicticios(); await salvarAlunos(); flash("1.000 alunos fictícios carregados para teste (marcados “TESTE”). Apague em Configurações do sistema quando subir a lista real."); geracaoAutomatica(); }
     else if (act==="imp"){ const n = parseInt(($("#i-n").value||"").replace(/\D/g,""),10), ini = $("#i-ini").value, fim = $("#i-fim").value;
       if (!aluno(n)) flash("Informe o número de um aluno cadastrado.", "crit");
       else if (!ini || !fim || fim < ini) flash("O término precisa ser igual ou depois do início.", "crit");
@@ -2344,7 +2351,7 @@ function vDocumento(){
     : doc.definidoEm && temFormato ? '<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>'
     : `<span class="pill ok">Padrão (${esc(MODELOS[e.modelo].nome)})</span>`;
   h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill warn">Rascunho</span>'}
-    <span style="flex:1"></span><a class="btn ghost" href="#escala" title="Dias gerados, rascunhos e publicadas; trocar aluno">📋 Lista das escalas</a><a class="btn ghost" href="#ajustes" title="Assinatura, escalante, dispositivo, brasões, cópia dos dados">⚙ Configurações da escala</a><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
+    <span style="flex:1"></span><a class="btn ghost" href="#escala" title="Dias gerados, rascunhos e publicadas; trocar aluno">📋 Lista das escalas</a><a class="btn ghost" href="#ajustes" title="Assinatura, escalante, dispositivo, brasões">⚙ Configurações da escala</a><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
   h += painelPDF(d);
   if (podeEscrever){
     h += `<div class="ed-barra" role="toolbar" aria-label="Ferramentas de edição">

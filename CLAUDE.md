@@ -88,7 +88,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   CFAP_DB_PATH, CFAP_ARQUIVOS, CFAP_SESSAO_DIAS). Sem DEBUG: cookies seguros e redireciona para https.
 - App instalável: `core/app.py` (manifest.webmanifest, sw.js na raiz, /offline/), ícones em static/app/.
   O service worker guarda telas visitadas para consulta offline; sem login, o cache é apagado.
-- Dados da página: na página, Escala › Configurações da escala › "Baixar cópia dos dados" (`exportarTudo`, formato `cfap-escalas-pagina`);
+- Dados da página: na página, Configurações do sistema › "Baixar cópia dos dados" (`exportarTudo`, formato `cfap-escalas-pagina`);
   aqui, Importar › Dados da página (`core/dados_pagina.py`). Não substitui dias já existentes; não duplica alterações.
 - **Alterações vêm do sistema do CFAP** (os xerifes registram lá; este sistema só recebe): `POST /api/sistema-cfap/alteracoes/`
   com `Authorization: Bearer CFAP_CHAVE_SISTEMA` (`pagina/sistema_cfap.py`, guia `LIGAR-SISTEMA-CFAP.md`). Ativar no servidor:

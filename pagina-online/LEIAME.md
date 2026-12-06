@@ -33,7 +33,7 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
      sistema do CFAP onde os xerifes lançam as alterações).
   A escala de hoje não aparece no Início (pedido do usuário). Sem faixa "Sistema do CFAP" e sem o rodapé.
   - Topo azul ("Painel do CFAP") só com uma bolinha verde pulsando (dá a ideia de que atualiza sozinho), sem texto nem hora.
-- **Computador:** todas as abas no topo (Início, Escala, Alterações, Monitores e oficiais, Alunos, Sistema do CFAP teste). **Lista das escalas** (`#escala`) virou botão "📋 Lista das escalas" dentro da aba Escala (com "‹ Voltar para a escala"); saiu do Mais. As configurações (antiga aba Ajustes, `#ajustes`) ficam no botão **⚙ Configurações da escala** dentro da aba Escala.
+- **Computador:** todas as abas no topo (Início, Escala, Alterações, Monitores e oficiais, Alunos, Sistema do CFAP teste). **Lista das escalas** (`#escala`) virou botão "📋 Lista das escalas" dentro da aba Escala (com "‹ Voltar para a escala"); saiu do Mais. **Configurações do sistema** (`#sistema-cfg`, `vSistemaCfg`; computador: no topo; celular: Mais) tem a cópia dos dados e apagar alunos/escalas, que saíram das Configurações da escala. As configurações (antiga aba Ajustes, `#ajustes`) ficam no botão **⚙ Configurações da escala** dentro da aba Escala.
   **Celular:** barra embaixo com Início, Escala, Alterações e Mais (o resto fica no Mais). CSS `.so-pc`/`.so-cel` em `.nav3`.
 - Quem abre o link sem login (versão pública) não vê a barra: só a escala.
 
@@ -108,7 +108,7 @@ O PDF sai da mesma grade (`montarGrade` → `corpoPDF`). O formato (`e.doc`) val
   coluna, juntar, separar, mover para cima/baixo, inserir seção, tirar a parte, guardar, apagar seção (`edItensMenu`).
 
 ## Cópia dos dados / sistema próprio
-Escala › Configurações da escala › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa alunos, alterações, escalas, ajustes e brasões.
+Configurações do sistema › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa alunos, alterações, escalas, ajustes e brasões.
 É o arquivo que o sistema em Python importa (Importar › Dados da página online) para funcionar sem o Claude.
 
 ## Alterações pelo WhatsApp dos xerifes
