@@ -414,6 +414,12 @@ a.db-cia{color:inherit;text-decoration:none;cursor:pointer}a.db-cia:hover{border
 .db-reg{overflow-x:auto}.db-reg table{border-collapse:collapse;font-size:.82rem;min-width:100%}
 .db-reg th,.db-reg td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;white-space:nowrap}
 @media (max-width:640px){.db-kpis .db-kpi:last-child{grid-column:1/-1}.db-pels{grid-template-columns:minmax(0,1fr)}.db-st{padding:7px 9px}}
+/* ===== Configurações do sistema: botão fixo no canto superior direito ===== */
+#cfg-sis{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:max(12px,env(safe-area-inset-right,0px));z-index:20;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:999px;background:var(--hdr-bg,#0b1f7e);color:#fff;text-decoration:none;font-weight:600;font-size:.85rem;border:1px solid rgba(255,255,255,.35);box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#cfg-sis span[aria-hidden]{font-size:1.25rem;line-height:1}
+#cfg-sis:hover{filter:brightness(1.15)}#cfg-sis[aria-current="page"]{background:var(--cfap-ouro,#f2c921);color:#141a33}
+@media (max-width:799px){#cfg-sis{width:40px;padding:0;justify-content:center}.cfg-sis-txt{display:none}}
+.top .wrap{padding-right:max(64px,env(safe-area-inset-right,0px))}@media (min-width:800px){.top .wrap{padding-right:250px}}
 /* ===== cores do brasão do CFAP (iguais ao site) ===== */
 :root{
   --cfap-azul:#0b1f7e;--cfap-vermelho:#d0101b;--cfap-ouro:#f2c921;
@@ -1133,8 +1139,12 @@ try { const g = localStorage.getItem("cfap-nav"); if (false && (g==="A" || g==="
 function altHoje(){ const d = hoje(); return S.imp.filter(i=>i.ini<=d && d<=i.fim).length; }
 function navMontar(){
   document.body.classList.remove("nav-A","nav-B");
-  document.querySelectorAll(".nav3,#gaveta,#ham").forEach(x=>x.remove());
+  document.querySelectorAll(".nav3,#gaveta,#ham,#cfg-sis").forEach(x=>x.remove());
   if (NAV) document.body.classList.add("nav-"+NAV);
+  // Configurações do sistema: botão fixo no canto superior direito
+  const cs = document.createElement("a"); cs.id = "cfg-sis"; cs.href = "#sistema-cfg"; cs.title = "Configurações do sistema";
+  cs.setAttribute("aria-label","Configurações do sistema"); cs.innerHTML = '<span aria-hidden="true">⚙</span><span class="cfg-sis-txt">Configurações do sistema</span>';
+  document.body.append(cs);
   if (NAV==="A"){
     const n = document.createElement("nav"); n.className = "nav3"; n.setAttribute("aria-label","Seções");
     n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
@@ -1142,8 +1152,7 @@ function navMontar(){
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
       <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Monitores e oficiais</a>
       <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
-      <a class="so-pc" href="#sistema-cfg" data-v="sistema-cfg"><span class="ico" aria-hidden="true">⚙</span>Configurações do sistema</a>
-      <a class="so-cel" href="#mais" data-v="mais servico alunos sistema-cfg"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
+      <a class="so-cel" href="#mais" data-v="mais servico alunos"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
   }
   if (NAV==="B"){
@@ -1158,7 +1167,7 @@ function navMontar(){
   }
   navMarcar(); navContar();
 }
-function navMarcar(){ document.querySelectorAll(".nav3 a").forEach(a=>a.setAttribute("aria-current", a.dataset.v.split(" ").includes(ui.view) ? "page" : "false")); }
+function navMarcar(){ const cs = document.getElementById("cfg-sis"); if (cs) cs.setAttribute("aria-current", ui.view==="sistema-cfg" ? "page" : "false"); document.querySelectorAll(".nav3 a").forEach(a=>a.setAttribute("aria-current", a.dataset.v.split(" ").includes(ui.view) ? "page" : "false")); }
 function navContar(){ const n = altHoje(); document.querySelectorAll(".nav3 .conta, #ham .conta").forEach(c=>c.textContent = n ? String(n) : ""); }
 function itensMenu(tudo){
   const n = altHoje();
@@ -1168,7 +1177,6 @@ function itensMenu(tudo){
     + (NAV==="A" ? "" : it("#escala","📋","Lista das escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
     + it("#servico","🗂","Monitores e oficiais","Enviar o documento da escala dos monitores e dos oficiais")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
-    + it("#sistema-cfg","⚙","Configurações do sistema","Cópia dos dados, apagar alunos ou escalas")
     + (NAV==="A" ? "" : it("#ajustes","⚙","Configurações","Assinatura, escalante, dispositivo, brasões, cópia dos dados"));
 }
 function vMais(){
