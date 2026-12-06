@@ -33,7 +33,7 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
      sistema do CFAP onde os xerifes lançam as alterações).
   A escala de hoje não aparece no Início (pedido do usuário). Sem faixa "Sistema do CFAP" e sem o rodapé.
   - Topo azul ("Painel do CFAP") só com uma bolinha verde pulsando (dá a ideia de que atualiza sozinho), sem texto nem hora.
-- **Computador:** todas as abas no topo (Início, Escala, Alterações, Lista das escalas, Monitores e oficiais, Alunos, Ajustes).
+- **Computador:** todas as abas no topo (Início, Escala, Alterações, Lista das escalas, Monitores e oficiais, Alunos). As configurações (antiga aba Ajustes, `#ajustes`) ficam no botão **⚙ Configurações** dentro da aba Escala.
   **Celular:** barra embaixo com Início, Escala, Alterações e Mais (o resto fica no Mais). CSS `.so-pc`/`.so-cel` em `.nav3`.
 - Quem abre o link sem login (versão pública) não vê a barra: só a escala.
 
@@ -108,7 +108,7 @@ O PDF sai da mesma grade (`montarGrade` → `corpoPDF`). O formato (`e.doc`) val
   coluna, juntar, separar, mover para cima/baixo, inserir seção, tirar a parte, guardar, apagar seção (`edItensMenu`).
 
 ## Cópia dos dados / sistema próprio
-Mais › Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa alunos, alterações, escalas, ajustes e brasões.
+Escala › Configurações › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa alunos, alterações, escalas, ajustes e brasões.
 É o arquivo que o sistema em Python importa (Importar › Dados da página online) para funcionar sem o Claude.
 
 ## Alterações pelo WhatsApp dos xerifes
@@ -124,7 +124,7 @@ Mais › Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa al
 ## Nome do arquivo do PDF
 
 Mesmo padrão dos arquivos assinados no gov.br: `ESCALA DE SERVICO INTERNO CFP 2026.27 - 06.12.26 (DOMINGO).pdf`
-(turma tirada de Ajustes › Turma, sem acentos). Depois de assinado vira
+(turma tirada de Configurações › Turma, sem acentos). Depois de assinado vira
 `ESCALA_DE_SERVICO_INTERNO_CFP_2026.27_-_06.12.26_%28DOMINGO%29_assinado.pdf`. No Python: `escalas/nomes.py`.
 
 ## Conferir o dispositivo
