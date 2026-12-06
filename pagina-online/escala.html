@@ -190,8 +190,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-tab td.ed-feito{animation:edFeito 1.6s ease-out}
 @keyframes edFeito{0%,35%{box-shadow:inset 0 0 0 9999px rgba(56,161,105,.5)}100%{box-shadow:inset 0 0 0 9999px rgba(56,161,105,0)}}
 .ed-tab tr.ed-oculta td{opacity:.35;text-decoration:line-through}
-.ed-tab tr[data-conferir]>td:last-child{position:relative;padding-right:52px}
-.ed-tab tr[data-conferir]>td:last-child::after{content:"CONFERIR";position:absolute;right:3px;top:50%;transform:translateY(-50%);color:#0046b4;text-decoration:underline;font-size:9.5px;font-weight:700;pointer-events:none}
 .ed-ass{text-align:center;font:10.2px/1.3 Arial,Helvetica,sans-serif;padding:44px 0 6px}
 .ed-ass small{font-size:9px}
 .ed-dialogo{border:1px solid var(--line);border-radius:10px;padding:16px;width:min(640px,94vw);max-height:86vh;background:var(--surface);color:var(--fg)}
@@ -333,9 +331,7 @@ const CONFIG_PADRAO = {
   // assinadas: 30/11 = 3, 01/12 = 2, 02/12 = 1), subindo 1→2→3, fixo por dia da semana ou não usar.
   dispModo:"descendo", dispRefData:"2026-12-02", dispRefN:1,
   dispFixo1:1, dispFixo2:2, dispFixo3:3, dispFixo4:1, dispFixo5:2,
-  dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)",
-  // página com o desenho dos 3 dispositivos; no PDF, a faixa amarela e o aviso abaixo da moldura abrem ela (vazio = não pôr)
-  dispLink:"https://cfapescalas.pythonanywhere.com/dispositivos/"   // abre direto o PDF oficial DISPOSITIVOS CFP-2026
+  dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)"
 };
 // dispositivo de organização da tropa do dia (1, 2 ou 3), ou null (fim de semana / não usar)
 function diasUteisEntre(a, b){   // quantos dias úteis de a até b (negativo se b vem antes)
@@ -351,26 +347,6 @@ function dispositivoDo(data){
   const ref = /^\d{4}-\d{2}-\d{2}$/.test(c.dispRefData||"") ? c.dispRefData : "2026-12-02", n0 = (+c.dispRefN || 1) - 1;
   const k = diasUteisEntre(ref, data) * (c.dispModo==="descendo" ? -1 : 1);
   return ((n0 + k) % 3 + 3) % 3 + 1;
-}
-/* CONFERIR no PDF: liga/desliga, linha escolhida (padrão: faixa amarela do dispositivo) e documento (link) */
-function conferirInfo(e){
-  const c = S.cfg, link = String(c.dispLink || "").trim(), n = dispositivoDaEscala(e);
-  if (c.conferir === false || !n || !/^https?:\/\//.test(link)) return null;
-  return {url: link.replace(/#.*$/, "") + (/claude\.ai\//.test(link) ? "#d" : "#page=") + n, linha: c.conferirLinha || "turma_hdr"};
-}
-function opcoesLinhaConferir(atual){
-  const e = S.escalas[ui.data] && S.escalas[ui.data].modelo === "util" ? S.escalas[ui.data]
-    : Object.values(S.escalas).filter(x=>x.modelo==="util").sort((a,b)=>a.data<b.data?1:-1)[0];
-  let G = []; try { if (e) G = montarGrade(e).filter(l=>!l.oculta && l.cel.some(x=>String(x.t||"").trim())); } catch(_){}
-  const ops = G.map(l=>[l.k, l.k==="turma_hdr" ? "Faixa amarela do dispositivo (padrão)" : l.cel.map(x=>String(x.t||"").trim()).filter(Boolean).join(" · ").replace(/\s+/g," ").slice(0,70)]);
-  if (!ops.some(o=>o[0]==="turma_hdr")) ops.unshift(["turma_hdr", "Faixa amarela do dispositivo (padrão)"]);
-  if (!ops.some(o=>o[0]===atual)) ops.push([atual, "Linha escolhida no documento"]);
-  return ops.map(([k,t])=>`<option value="${esc(k)}"${k===atual?" selected":""}>${esc(t)}</option>`).join("");
-}
-function conferirLinhaEfetiva(e, G){   // a linha escolhida, se existir nesta escala; senão a faixa amarela
-  const ci = conferirInfo(e); if (!ci) return null;
-  const tem = k => G.some(l=>l.k===k && !l.oculta && l.cel.some(x=>String(x.t||"").trim()));
-  return tem(ci.linha) ? ci.linha : (tem("turma_hdr") ? "turma_hdr" : null);
 }
 function dispositivoDaEscala(e){   // gravado na escala ao ser gerada; escalas antigas (de antes do rodízio) eram 3
   return "disp" in e ? e.disp : (e.modelo==="util" ? 3 : null);
@@ -735,29 +711,6 @@ function montarPDF(e, escala){
   doc.rect(X0, Y0, LARG, Y1 - Y0);                       // moldura em volta de tudo
   doc.line(X0, fimTab, X0, Y1); doc.line(X0+LARG, fimTab, X0+LARG, Y1);
   if ((doc.getNumberOfPages() > 1 || Y1 > 287) && k > 0.5) return montarPDF(e, k - 0.05); // sempre numa página
-  // conferir o dispositivo: a faixa amarela e um aviso pequeno abaixo da moldura abrem a página do desenho
-  const ci = conferirInfo(e), Gc = montarGrade(e).filter(l=>!l.oculta), kC = ci && conferirLinhaEfetiva(e, Gc);
-  if (kC){
-    const iDest = Gc.findIndex(l=>l.k===kC);
-    const tab = doc.lastAutoTable, row = tab && tab.body && tab.body[iDest], cels = row ? Object.values(row.cells).filter(c=>(c.rowSpan||1)===1) : [];   // sem as células que descem por várias linhas (ex.: horário)
-    const celD = cels.length ? cels.reduce((a,b)=>b.x > a.x ? b : a) : null;   // a célula mais à direita da linha
-    const celE = cels.length ? cels.reduce((a,b)=>b.x < a.x ? b : a) : null;
-    if (celD){
-      // “CONFERIR” no fim da linha escolhida; a linha inteira é o link
-      doc.setFont("helvetica","bold"); doc.setFontSize(6.6*k); doc.setTextColor(0,70,180);
-      const conteudo = String((celD.raw && celD.raw.content) || celD.text.join(" ") || "").trim();
-      let t = "CONFERIR", tw = doc.getTextWidth(t), tx = celD.x + celD.width - tw - 2.2, ty = celD.y + celD.height/2 + 0.8*k;
-      doc.setFontSize((celD.styles.fontSize || 6) ); const ocupado = conteudo ? doc.getTextWidth(conteudo) : 0;
-      doc.setFontSize(6.6*k);
-      if (ocupado && (celD.width + ocupado)/2 + 1 > celD.width - tw - 2.2){   // não cabe ao lado do texto: pequeno, no canto de cima
-        doc.setFontSize(4.6*k); tw = doc.getTextWidth(t); tx = celD.x + celD.width - tw - 1; ty = celD.y + 1.9*k;
-      }
-      doc.text(t, tx, ty);
-      doc.setDrawColor(0,70,180); doc.setLineWidth(0.18); doc.line(tx, ty + 0.45, tx + tw, ty + 0.45);
-      doc.link(celE.x, celD.y, celD.x + celD.width - celE.x, celD.height, {url: ci.url});
-      doc.setTextColor(0); doc.setDrawColor(0);
-    }
-  }
   doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: cfg.escalante || "CFAP"});
   return doc.output("blob");
 }
@@ -1359,15 +1312,6 @@ function vAjustes(){
     </div>
     <p class="hint">Próximos dias úteis: ${(()=>{ const out = []; let d = hoje(); while (out.length < 8){ const w = parse(d).getDay(); if (w!==0 && w!==6) out.push(`${DIAS_C[w]} ${fmt(d)}: ${dispositivoDo(d) ? "Disp. "+dispositivoDo(d) : "—"}`); d = addDias(d,1); } return out.join(" · "); })()}.
       Vale para as escalas geradas a partir de agora; uma escala já gerada muda ao clicar em <b>Refazer</b> ou é corrigida direto no <b>Documento</b>.</p>
-    <h3 style="margin-top:6px">CONFERIR no PDF</h3>
-    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="d-conf" data-cfg="conferir"${c.conferir!==false?" checked":""}${dis} style="width:auto">Pôr o “CONFERIR” no PDF (o aluno toca e abre o documento)</label>
-    ${c.conferir!==false ? `<div class="form">
-      <div class="field"><label for="d-clinha">Em qual linha</label><select id="d-clinha" data-cfg="conferirLinha"${dis}>${opcoesLinhaConferir(c.conferirLinha||"turma_hdr")}</select></div>
-      <div class="field" style="grid-column:span 2"><label for="d-link">Documento que abre (link)</label><input id="d-link" type="url" value="${esc(c.dispLink||"")}" data-cfg="dispLink" placeholder="vazio = o PDF sai sem o CONFERIR"${dis}></div></div>
-    ${window.CFAP_PONTE && podeEscrever ? `<div class="toolbar"><label class="btn ghost sm">Trocar o documento (enviar PDF)<input type="file" id="d-conf-pdf" accept="application/pdf,.pdf" hidden></label>
-      <button class="btn ghost sm" data-act="conf-pdf-padrao">Voltar ao documento padrão</button>
-      <a class="btn ghost sm" href="/dispositivos/" target="_blank" rel="noopener">Ver o documento</a></div>` : ""}
-    <p class="hint">O “CONFERIR” sai no fim da linha escolhida, nos dias com dispositivo, e abre o documento já na página do dispositivo do dia. Também dá para escolher a linha no <b>Documento</b>: toque na linha › <b>Pôr o CONFERIR nesta linha</b>.${window.CFAP_PONTE ? "" : " Para enviar outro PDF, use o site do CFAP, ou cole aqui o link de outro documento."}</p>` : ""}
   </section>
   <section class="panel"><h2>Geração automática</h2><div class="form">
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
@@ -1506,7 +1450,6 @@ document.addEventListener("click", async ev=>{
       else { const a = aluno(n); if (a){ a.g = g; a.a = 1; } else S.alunos.push({n, g, a:1}); await salvarAlunos(); flash(`${nomeAl(n)} ${a?"atualizado":"cadastrado"} (${pelDe(n)}º pelotão).`); } }
     else if (act==="desligar"){ const a = aluno(+b.dataset.n); a.a = a.a===0 ? 1 : 0; await salvarAlunos(); flash(`${nomeAl(a.n)} ${a.a===0?"desligado: sai das próximas escalas":"reativado"}.`); }
     else if (act==="exportar-tudo"){ await exportarTudo(); }
-    else if (act==="conf-pdf-padrao"){ if (window.cfapConferir){ await window.cfapConferir(null); flash("O CONFERIR voltou a abrir o documento padrão (DISPOSITIVOS CFP-2026)."); } }
     else if (act==="ficticios"){ S.alunos = alunosFicticios(); await salvarAlunos(); flash("1.000 alunos fictícios carregados para teste (marcados “TESTE”). Apague em Ajustes quando subir a lista real."); geracaoAutomatica(); }
     else if (act==="imp"){ const n = parseInt(($("#i-n").value||"").replace(/\D/g,""),10), ini = $("#i-ini").value, fim = $("#i-fim").value;
       if (!aluno(n)) flash("Informe o número de um aluno cadastrado.", "crit");
@@ -1552,14 +1495,6 @@ document.addEventListener("input", ev=>{
 });
 document.addEventListener("change", async ev=>{
   const el = ev.target, k = el.dataset.chg;
-  if (el.id==="d-conf"){ S.cfg.conferir = el.checked; await salvarCfg().catch(()=>{}); flash(el.checked ? "CONFERIR ligado." : "CONFERIR desligado: o PDF sai sem ele."); render(); return; }
-  if (el.id==="d-conf-pdf" && el.files && el.files[0]){
-    const f = el.files[0];
-    if (!/\.pdf$/i.test(f.name) && f.type!=="application/pdf"){ flash("Escolha um arquivo PDF.", "warn"); render(); return; }
-    try { await window.cfapConferir(f); flash(`Pronto: o CONFERIR agora abre “${f.name}”.`); }
-    catch(err){ flash("Não foi possível enviar o PDF: " + (err.message || err), "crit"); }
-    render(); return;
-  }
   if (el.dataset.cfg && el.type==="checkbox"){ S.cfg[el.dataset.cfg] = el.checked; await salvarCfg().catch(()=>{}); return; }
   if (el.dataset.cfg && /^disp/.test(el.dataset.cfg)){ S.cfg[el.dataset.cfg] = /^disp(RefN|Fixo)/.test(el.dataset.cfg) ? +el.value : el.value; await salvarCfg().catch(()=>{}); render(); return; }
   if (k==="data" && el.value){ ui.data = el.value; render(); }
@@ -1897,7 +1832,7 @@ function vDocumento(){
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
     <table class="ed-tab" id="ed-tab"><colgroup>${[19.3,15.3,23.3,23.1,19].map(x=>`<col style="width:${x}%">`).join("")}</colgroup><tbody>
-    ${(()=>{ ui.edConferir = conferirLinhaEfetiva(S.escalas[d] || {}, G); return ""; })()}${G.map((l,ri)=>`<tr data-linha="${esc(l.k)}"${l.k===ui.edConferir ? " data-conferir" : ""} data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${c.c1-c.c0+1}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${esc(c.t).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("")}
+    ${G.map((l,ri)=>`<tr data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${c.c1-c.c0+1}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${esc(c.t).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
     <div class="ed-ass">${esc(S.cfg.assinante||"________________________________")}<br><small>${esc(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
@@ -2156,15 +2091,6 @@ const acoesEd = {
     const j = c.j==null ? x.n : c.j+1; x.cols.splice(j, 0, "NOVA"); x.linhas.forEach(l=>l.splice(j, 0, "—")); x.n++; }, "Coluna incluída."); },
   "mover-cima"(){ const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo, o = ui.edGrade.ordemGrupos, k = o.indexOf(g); if (k>0) edMoverGrupo(g, o[k-1], true); },
   "mover-baixo"(){ const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo, o = ui.edGrade.ordemGrupos, k = o.indexOf(g); if (k>=0 && k<o.length-1) edMoverGrupo(g, o[k+1], false); },
-  "conferir-aqui"(){
-    const tr = ed.sel[0] && ed.sel[0].closest("tr"); if (!tr) return;
-    S.cfg.conferirLinha = tr.dataset.linha; S.cfg.conferir = true; salvarCfg().catch(()=>{});
-    ui.edAviso = "O CONFERIR vai nesta linha (vale para as próximas escalas também)."; render();
-  },
-  "conferir-tirar"(){
-    S.cfg.conferir = false; salvarCfg().catch(()=>{});
-    ui.edAviso = "CONFERIR desligado. Para ligar de novo: Ajustes › Dispositivo."; render();
-  },
   "tirar-secao"(){
     const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo; if (!g) return;
     if (g.startsWith("x")) return acoesEd["apagar-secao"]();
@@ -2251,10 +2177,6 @@ function edItensMenu(){
     else if (c.parte==="coluna") it.push(["inserir-coluna", "Inserir coluna à direita"], ["menos-coluna", "Apagar coluna", 1], ["mais-linha", "Inserir linha"]);
     else if (c.parte==="titulo") it.push(["mais-linha", "Inserir linha"], ["mais-nota", "Inserir linha livre (texto)"]);
   } else if (l.ocultavel) it.push(["apagar-linha", "Apagar linha", 1]);
-  if (podeEscrever && conferirInfo(S.escalas[ui.data] || {}) && !l.secOculta){
-    if (tr.dataset.linha === ui.edConferir) it.push(["conferir-tirar", "Tirar o CONFERIR do PDF", 1]);
-    else it.push(["conferir-aqui", "Pôr o CONFERIR nesta linha"]);
-  }
   if (movel){
     it.push(["—", nomeGrupo(g)]);
     if (k>0) it.push(["mover-cima", "↑ Mover para cima"]);
@@ -2352,7 +2274,7 @@ document.addEventListener("click", ev=>{
   if (a==="pronto" || a==="cancelar-texto"){ const t = ed.sel[0]; if (!t || !t.isContentEditable) return edMenu();
     if (a==="pronto") return t.blur();
     return t.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); }
-  if (["apagar-secao","tirar-secao","conferir-tirar"].includes(a) && edArmar(b, a==="apagar-secao" ? "Clique de novo para apagar" : a==="conferir-tirar" ? "Clique de novo para desligar" : "Clique de novo para tirar")) return;
+  if (["apagar-secao","tirar-secao"].includes(a) && edArmar(b, a==="apagar-secao" ? "Clique de novo para apagar" : "Clique de novo para tirar")) return;
   if (a==="trocar" && c) return edAbrirTroca(c);
   if (a==="texto" && ed.sel[0]){ document.getElementById("ed-menu").remove(); return edEditar(ed.sel[0]); }
   if (acoesEd[a]){ ed.mostrar = true; acoesEd[a](); }

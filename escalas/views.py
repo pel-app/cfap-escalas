@@ -129,8 +129,7 @@ def documento_pdf(request):
         messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
         return voltar(data)
     cfg = Configuracao.atual()
-    link = request.build_absolute_uri(reverse("dispositivos")) if cfg.disp_link_pdf else None
-    conteudo = escala_pdf(data, escala, secoes, cfg, NOMES_DIA[data.weekday()], link_dispositivo=link)
+    conteudo = escala_pdf(data, escala, secoes, cfg, NOMES_DIA[data.weekday()])
     resp = HttpResponse(conteudo, content_type="application/pdf")
     modo = "attachment" if request.GET.get("baixar") else "inline"
     resp["Content-Disposition"] = f'{modo}; filename="{nome_arquivo(data, "pdf")}"'
@@ -789,28 +788,3 @@ def vaga_definir_json(request, servico_id):
     return JsonResponse({"ok": ok, "mensagem": msg or "Aluno trocado."})
 
 
-def dispositivos(request):
-    """O PDF dos 3 dispositivos de organização da tropa, aberto no próprio leitor de PDF do celular.
-    Aberto a qualquer pessoa: o aluno chega pelo link da escala (…/dispositivos/#page=2 abre na página do dispositivo)."""
-    from pathlib import Path
-
-    from django.conf import settings
-    from django.http import FileResponse, Http404
-
-    cfg = Configuracao.atual()
-    if cfg.disp_pdf:
-        try:
-            arquivo = cfg.disp_pdf.open("rb")
-        except Exception:
-            arquivo = None
-    else:
-        arquivo = None
-    if arquivo is None:
-        padrao = Path(settings.BASE_DIR) / "static" / "dispositivos" / "DISPOSITIVOS_CFP-2026.pdf"
-        if not padrao.exists():
-            raise Http404("PDF dos dispositivos não encontrado")
-        arquivo = open(padrao, "rb")
-    nome = Path(cfg.disp_pdf.name).name if cfg.disp_pdf and arquivo is not None and not str(getattr(arquivo, "name", "")).endswith("DISPOSITIVOS_CFP-2026.pdf") else "DISPOSITIVOS CFP-2026.pdf"
-    resp = FileResponse(arquivo, content_type="application/pdf", filename=nome, as_attachment=False)
-    resp["Cache-Control"] = "no-cache"  # trocou o documento? o aluno já vê o novo
-    return resp

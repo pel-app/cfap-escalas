@@ -94,13 +94,6 @@ Mesmo padrão dos arquivos assinados no gov.br: `ESCALA DE SERVICO INTERNO CFP 2
 (turma tirada de Ajustes › Turma, sem acentos). Depois de assinado vira
 `ESCALA_DE_SERVICO_INTERNO_CFP_2026.27_-_06.12.26_%28DOMINGO%29_assinado.pdf`. No Python: `escalas/nomes.py`.
 
-## Conferir o dispositivo (link no PDF)
+## Conferir o dispositivo
 
-O PDF da escala continua com uma página. Nos dias com dispositivo, o “CONFERIR” (azul, no fim da faixa amarela; a faixa
-inteira é o link) abre o **PDF oficial dos dispositivos** ("DISPOSITIVOS CFP-2026"),
-já na página do dispositivo do dia. Na página online: artifact **Dispositivos CFAP**
-(https://claude.ai/artifact/5EyGWpKFDfmeyor7mJid9o; arquivo `pagina-online/dispositivos.html` + o PDF publicado junto,
-`static/dispositivos/DISPOSITIVOS_CFP-2026.pdf`), com `#d1`, `#d2`, `#d3`. Precisa estar compartilhado por link.
-O link fica em Ajustes › Dispositivo (`dispLink`; vazio = sem link).
-No Python: `/dispositivos/` entrega o próprio PDF (sem login), com `#page=N`; Configuração › `disp_link_pdf` e `disp_pdf`
-(trocar o PDF; em branco = o que vem em `static/dispositivos/`).
+Retirado a pedido do usuário (06/12/2026): o PDF da escala sai sem o “CONFERIR” e sem link. Não recoloque sem ele pedir.

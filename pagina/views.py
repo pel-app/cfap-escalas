@@ -32,7 +32,6 @@ COLECOES = {"cfap", "escalas"}
 IDENT_OK = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 CDN = "https://cdnjs.cloudflare.com/ajax/libs/"
 FONTES_GOOGLE = re.compile(r"https://fonts\.googleapis\.com/css2\?[^\"'\\\s]*")
-LINK_DISPOSITIVOS = re.compile(r"https://(?:claude\.ai/(?:code/)?artifact/5EyGWpKFDfmeyor7mJid9o|cfapescalas\.pythonanywhere\.com/dispositivos/)")
 BLOCO_PUBLICO = re.compile(r'(<script type="application/json" id="dados-publicos">)(.*?)(</script>)', re.S)
 LIMITE_JSON = 20 * 1024 * 1024
 
@@ -52,10 +51,9 @@ def _arquivo():
 
 
 def _local(request, html):
-    """Troca bibliotecas, fontes e o link dos dispositivos pelos deste sistema."""
+    """Troca bibliotecas e fontes pelas guardadas neste sistema."""
     html = html.replace(CDN, static("pagina/libs/"))
     html = FONTES_GOOGLE.sub(static("pagina/fontes.css"), html)
-    html = LINK_DISPOSITIVOS.sub(request.build_absolute_uri(reverse("dispositivos")), html)
     return html
 
 
@@ -232,29 +230,3 @@ def api_importar(request):
                 _gravar("escalas", str(data), esc, request.user)
     return JsonResponse({"ok": True, "alunos": len(alunos), "escalas": len(escalas)})
 
-
-@require_POST
-@_api_login
-def api_conferir(request):
-    """Troca o documento que o CONFERIR do PDF abre (/dispositivos/). Sem arquivo: volta ao padrão."""
-    if not pode_escrever(request.user):
-        return JsonResponse({"erro": "seu acesso é só de consulta"}, status=403)
-    from core.models import Configuracao
-
-    cfg = Configuracao.atual()
-    arq = request.FILES.get("arquivo")
-    if arq is None:
-        if cfg.disp_pdf:
-            cfg.disp_pdf.delete(save=False)
-        cfg.disp_pdf = ""
-        cfg.save()
-        return JsonResponse({"ok": True, "padrao": True})
-    if arq.size > 15 * 1024 * 1024:
-        return JsonResponse({"erro": "PDF grande demais (máximo 15 MB)"}, status=400)
-    if arq.read(5) != b"%PDF-":
-        return JsonResponse({"erro": "o arquivo não é um PDF"}, status=400)
-    arq.seek(0)
-    if cfg.disp_pdf:
-        cfg.disp_pdf.delete(save=False)
-    cfg.disp_pdf.save(arq.name, arq, save=True)
-    return JsonResponse({"ok": True, "nome": arq.name})

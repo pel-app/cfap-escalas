@@ -277,18 +277,8 @@ class DocumentoPdfTest(TestCase):
         texto = leitor.pages[0].extract_text()
         self.assertRegex(texto, r"DISPOSITIVO [123] DE ORGANIZAÇÃO DA TROPA")
         self.assertIn("AL SD PM 601", texto)
-        # link para conferir o desenho do dispositivo (faixa amarela + aviso abaixo da moldura)
-        self.assertIn("CONFERIR", texto)
-        uris = [a.get_object()["/A"].get("/URI") for a in leitor.pages[0].get("/Annots", [])]
-        n = EscalaDia.objects.get(data=SEGUNDA).dispositivo
-        self.assertEqual(uris, [f"http://testserver/dispositivos/#page={n}"])
-        # o PDF dos dispositivos abre sem login
-        self.client.logout()
-        r = self.client.get(reverse("dispositivos"))
-        self.assertEqual(r["Content-Type"], "application/pdf")
-        disp = PdfReader(io.BytesIO(b"".join(r.streaming_content)))
-        self.assertEqual(len(disp.pages), 3)
-        self.assertIn("DISPOSITIVO 2", disp.pages[1].extract_text())
+        self.assertNotIn("CONFERIR", texto)
+        self.assertFalse(leitor.pages[0].get("/Annots"))
 
     def test_tela_de_alunos_e_escala_sem_grade_de_monitor(self):
         for nome in ("escala", "alunos"):

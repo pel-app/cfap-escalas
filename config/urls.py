@@ -42,7 +42,6 @@ urlpatterns = [
     path("pagina/api/trava/", pagina.api_trava, name="pagina_api_trava"),
     path("pagina/api/publicar/", pagina.api_publicar, name="pagina_api_publicar"),
     path("pagina/api/importar/", pagina.api_importar, name="pagina_api_importar"),
-    path("pagina/api/conferir/", pagina.api_conferir, name="pagina_api_conferir"),
 
     # Painel do dia (sistema completo: monitores, material, relatórios)
     path("painel/", core.painel, name="painel"),
@@ -52,7 +51,6 @@ urlpatterns = [
 
     # Escala de alunos
     path("escala/", escalas.tela, name="escala"),
-    path("dispositivos/", escalas.dispositivos, name="dispositivos"),
     path("escala/documento/", escalas.documento, name="escala_documento"),
     path("escala/excel/", escalas.documento_xlsx, name="escala_xlsx"),
     path("escala/pdf/", escalas.documento_pdf, name="escala_pdf"),

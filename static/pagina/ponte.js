@@ -93,14 +93,7 @@
     },
   };
   window.claude = {use: async nome => ({db, user, artifact})[nome] || null};
-  /* Ajustes › CONFERIR: trocar o PDF que o link abre (null = voltar ao padrão) */
-  window.cfapConferir = async arquivo => {
-    const fd = new FormData(); if (arquivo) fd.append("arquivo", arquivo);
-    const r = await fetch(API + "conferir/", {method: "POST", credentials: "same-origin", headers: {"X-CSRFToken": csrf()}, body: fd});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.erro || ("servidor respondeu " + r.status));
-    return j;
-  };
+
   ciclo();
 
   /* Primeira vez neste sistema: sem alunos aqui ainda → oferece trazer a cópia da página antiga. */
