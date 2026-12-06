@@ -333,7 +333,7 @@ const CONFIG_PADRAO = {
   dispFixo1:1, dispFixo2:2, dispFixo3:3, dispFixo4:1, dispFixo5:2,
   dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)",
   // página com o desenho dos 3 dispositivos; no PDF, a faixa amarela e o aviso abaixo da moldura abrem ela (vazio = não pôr)
-  dispLink:"https://claude.ai/artifact/5EyGWpKFDfmeyor7mJid9o"
+  dispLink:"https://cfapescalas.pythonanywhere.com/dispositivos/"   // abre direto o PDF oficial DISPOSITIVOS CFP-2026
 };
 // dispositivo de organização da tropa do dia (1, 2 ou 3), ou null (fim de semana / não usar)
 function diasUteisEntre(a, b){   // quantos dias úteis de a até b (negativo se b vem antes)
@@ -716,7 +716,7 @@ function montarPDF(e, escala){
   // conferir o dispositivo: a faixa amarela e um aviso pequeno abaixo da moldura abrem a página do desenho
   const dispN = dispositivoDaEscala(e), linkD = String(cfg.dispLink || "").trim();
   if (dispN && /^https?:\/\//.test(linkD)){
-    const url = linkD.replace(/#.*$/, "") + "#d" + dispN;
+    const url = linkD.replace(/#.*$/, "") + (/claude\.ai\//.test(linkD) ? "#d" : "#page=") + dispN;   // PDF: já na página do dispositivo
     const iDest = montarGrade(e).filter(l=>!l.oculta).findIndex(l=>l.k==="turma_hdr");
     const tab = doc.lastAutoTable, celD = tab && tab.body && tab.body[iDest] && tab.body[iDest].cells[0];
     if (celD && String((celD.raw && celD.raw.content) || "").trim()){

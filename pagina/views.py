@@ -32,7 +32,7 @@ COLECOES = {"cfap", "escalas"}
 IDENT_OK = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 CDN = "https://cdnjs.cloudflare.com/ajax/libs/"
 FONTES_GOOGLE = re.compile(r"https://fonts\.googleapis\.com/css2\?[^\"'\\\s]*")
-LINK_DISPOSITIVOS = re.compile(r"https://claude\.ai/(?:code/)?artifact/5EyGWpKFDfmeyor7mJid9o")
+LINK_DISPOSITIVOS = re.compile(r"https://(?:claude\.ai/(?:code/)?artifact/5EyGWpKFDfmeyor7mJid9o|cfapescalas\.pythonanywhere\.com/dispositivos/)")
 BLOCO_PUBLICO = re.compile(r'(<script type="application/json" id="dados-publicos">)(.*?)(</script>)', re.S)
 LIMITE_JSON = 20 * 1024 * 1024
 

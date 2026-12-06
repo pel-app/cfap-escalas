@@ -24,6 +24,7 @@ class PaginaTests(TestCase):
         self.assertNotIn("cdnjs.cloudflare.com", html)
         self.assertNotIn("fonts.googleapis.com/css2", html)
         self.assertNotIn("5EyGWpKFDfmeyor7mJid9o", html)
+        self.assertIn("http://testserver/dispositivos/", html)
 
     def test_gravar_ler_apagar(self):
         self.client.force_login(self.adm)
