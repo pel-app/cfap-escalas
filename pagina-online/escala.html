@@ -1304,8 +1304,8 @@ function vInicio(){
   h += `<section class="db-hero">${topo}<div class="db-kpis">
     ${kpi("Efetivo hoje", `${noCfap}<small> / ${total}</small>`, "alunos no CFAP hoje", "anel", "#alunos", `<span class="db-anelbox">${anel(pct)}<b>${pct}%</b></span>`)}
     ${kpi("Alterações hoje", altAtivas.length, altAtivas.length ? `ativas no efetivo · ${novasH} nova${novasH===1?"":"s"} hoje` : "nenhuma alteração ativa", altAtivas.length ? "warn" : "", "#alteracoes")}
-    ${kpi("Oficiais", rO.val, ofs.length ? `${rO.sub}<br>${ofs.map(x=>esc(x[1].split(" (")[0])).join(" · ")}` : rO.sub, rO.f || !ofs.length ? "warn" : "", "#db-equipe")}
-    ${kpi("Monitores", rM.val, rM.sub, rM.f || !mons.length ? "warn" : "", "#db-equipe")}
+    ${kpi("Oficiais", rO.val, ofs.length ? `${rO.sub}<br>${ofs.map(x=>esc(x[1].split(" (")[0])).join(" · ")}` : rO.sub, rO.f || !ofs.length ? "warn" : "", "#servico")}
+    ${kpi("Monitores", rM.val, rM.sub, rM.f || !mons.length ? "warn" : "", "#servico")}
   </div></section>`;
   // ---- precisa de atenção
   const al = [], ant = Math.max(1, +S.cfg.diasAntecedencia || 3);
@@ -1342,16 +1342,7 @@ function vInicio(){
     </svg>
     ${tipos.length ? tipos.map(([t,q])=>`<div class="barra"><span>${esc(t)}</span><span class="trilho"><span style="width:${Math.round(q/mT*100)}%"></span></span><span class="q">${q}</span></div>`).join("") : `<p class="muted" style="margin:0">Nenhuma alteração hoje.</p>`}
   </section></div>`;
-  // ---- oficiais e monitores de hoje
-  const chip = (nome, s, rot) => podeEscrever ? `<button class="db-st${stE(nome)===s?" on "+s:""}" data-act="ocorr" data-nome="${esc(nome)}" data-s="${s}">${rot}</button>` : "";
-  h += `<section class="panel" id="db-equipe"><div class="ph"><h2>Oficiais e monitores · hoje</h2><a class="btn ghost sm" href="#servico">Escalas por documento</a></div>
-    ${equipe.length ? `<div class="db-eq">${equipe.map(([f, nome])=>{ const o = oc[nome]||{}, s = stE(nome);
-      return `<div class="db-eq-l ${s}"><span class="db-eq-n"><small>${f}</small><b>${esc(nome)}</b>${s==="subst" && o.por ? `<small>substituído por <b>${esc(o.por)}</b></small>` : ""}</span>
-        ${podeEscrever ? `<span class="db-sts">${chip(nome,"presente","Presente")}${chip(nome,"faltou","Faltou")}${chip(nome,"subst","Substituído")}</span>`
-          : `<span class="pill ${s==="faltou"?"crit":s==="subst"?"warn":"ok"}">${s==="faltou"?"Faltou":s==="subst"?"Substituído":"Presente"}</span>`}
-        ${s==="subst" && podeEscrever ? `<input class="db-por" data-ocorr-por="${esc(nome)}" value="${esc(o.por||"")}" placeholder="Quem assumiu? (posto e nome)" aria-label="Quem assumiu no lugar de ${esc(nome)}">` : ""}</div>`; }).join("")}</div>`
-      : `<p class="muted" style="margin:0">A escala de hoje dos oficiais e monitores ainda não foi enviada. <a href="#servico">Enviar</a></p>`}
-  </section>`;
+  // (quadro "Oficiais e monitores · hoje" tirado a pedido do usuário)
   // ---- agenda da semana
   h += `<section class="panel"><div class="ph"><h2>Semana</h2><a class="btn ghost sm" href="#escala">Lista das escalas</a></div><div class="db-cal">
     ${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;

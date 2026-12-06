@@ -21,8 +21,8 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
   2. **Precisa de atenção** (avisos com botão): escala não gerada nos próximos dias, alunos com alteração escalados
      (agrupados por dia), escala de amanhã em rascunho, dias sem Oficial de Dia ou sem monitores;
      ao lado, gráfico das alterações nos últimos 14 dias e por tipo;
-  3. **Oficiais e monitores · hoje**: Oficial de Dia, Adjunto e monitores do dia com Presente / Faltou / Substituído
-     (+ quem assumiu). Guardado em `cfap/servico` → `ocorr[data][nome] = {s:"faltou"|"subst", por}`; presente = sem registro;
+  3. (o quadro **Oficiais e monitores · hoje** foi tirado a pedido do usuário; os números Oficiais/Monitores abrem `#servico`.
+     Faltou/substituído continua em `cfap/servico` → `ocorr[data][nome]`, vindo do arquivo do sistema do CFAP);
   4. **Semana**: 7 dias com situação, Oficial de Dia, monitores, dispositivo, **Afastamentos** (alteração começa no dia)
      e **Retornos** (alteração terminou na véspera). Tocar no dia abre a escala;
   5. **Companhias**: no CFAP/total, com alteração e o **Aluno de Dia de hoje**. Tocar em qualquer parte do cartão abre a
