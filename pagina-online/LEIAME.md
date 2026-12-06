@@ -53,6 +53,13 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
   (mesmo código, `LISTAS` + `data-l`/`data-mon-arq`/`data-mon-form` com a chave da lista). O usuário só sobe a LISTA; quem é
   Oficial de Dia em cada dia vai ser um rodízio (regra a combinar). Os dados antigos `oficiais` por dia continuam valendo no
   documento (`servDia`), mas não há mais tela para lançá-los; o Início avisa "Lista dos oficiais não enviada".
+- **Rodízio** (abaixo de cada lista, "⚙ Rodízio do Oficial de Dia" / "⚙ Rodízio dos monitores"; `cfap/servico.rodizio`
+  `{of:{modo,inicio,primeiro,dias,adjunto}, mon:{modo,inicio,primeiro,dias,porDia,gradeInicio}}`, funções `rodCfg`,
+  `rodPasso`, `rodOficial`, `rodMonitores`). Oficial: um por dia na ordem da lista (ou "não usar"); Adjunto: não usar /
+  o seguinte da lista dos oficiais / o 1º monitor do dia. Monitores: ordem da lista com N por dia, por grade (A/B
+  alternando) ou não usar. Em quais dias: todos / só úteis / só sáb e dom. Sem "A partir de" escolhido, vale o dia em que
+  a lista foi enviada (não anda sozinho). `servDia` usa o rodízio quando não há nada lançado à mão para o dia; o que se
+  muda no documento da escala vale mais. Regras provisórias: ajustar quando o usuário explicar o rodízio real.
 - **Lista dos monitores** (no lugar do antigo quadro "Escala dos monitores"): o usuário envia um documento com a LISTA
   (não a escala). `parseMonitores` lê um nome por linha (tira numeração, matrícula, telefone, cabeçalhos; guarda "GRADE A/B"
   se vier), mostra para conferir; com lista já guardada oferece "Trocar a lista" ou "Juntar". Também: acrescentar à mão,
