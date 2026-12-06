@@ -31,7 +31,9 @@ def texto_pdf(client, dia):
     from pypdf import PdfReader
     r = client.get(reverse("escala_pdf"), {"data": dia.isoformat()})
     leitor = PdfReader(io.BytesIO(r.content))
-    assert len(leitor.pages) == 1, "o documento precisa ter uma página só"
+    # a escala ocupa uma página só; a 2ª (dias com dispositivo) é o desenho do dispositivo
+    assert len(leitor.pages) == 1 or (len(leitor.pages) == 2 and "DISPOSITIVOS DE ORGANIZAÇÃO" in leitor.pages[1].extract_text()), \
+        "a escala precisa ter uma página só"
     return leitor.pages[0].extract_text()
 
 
@@ -273,10 +275,25 @@ class DocumentoPdfTest(TestCase):
         self.assertEqual(pdf["Content-Type"], "application/pdf")
         self.assertIn("attachment", pdf["Content-Disposition"])
         leitor = PdfReader(io.BytesIO(pdf.content))
-        self.assertEqual(len(leitor.pages), 1)
+        # escala numa página + 2ª página com o desenho do dispositivo do dia
+        self.assertEqual(len(leitor.pages), 2)
         texto = leitor.pages[0].extract_text()
         self.assertRegex(texto, r"DISPOSITIVO [123] DE ORGANIZAÇÃO DA TROPA")
         self.assertIn("AL SD PM 601", texto)
+        anexo = leitor.pages[1].extract_text()
+        self.assertIn("DISPOSITIVOS DE ORGANIZAÇÃO DA TROPA", anexo)
+        self.assertIn("VANGUARDA", anexo)
+        # o destaque amarelo é clicável e leva à 2ª página; a 2ª página tem o "voltar"
+        links = [a.get_object() for a in leitor.pages[0].get("/Annots", [])]
+        self.assertTrue(any(l.get("/Subtype") == "/Link" for l in links))
+        self.assertTrue(leitor.pages[1].get("/Annots"))
+        # sem o anexo (Configuração), volta a ser uma página só
+        from core.models import Configuracao
+        cfg = Configuracao.atual()
+        cfg.disp_anexo = False
+        cfg.save()
+        pdf = self.client.get(reverse("escala_pdf"), {"data": SEGUNDA.isoformat(), "baixar": "1"})
+        self.assertEqual(len(PdfReader(io.BytesIO(pdf.content)).pages), 1)
 
     def test_tela_de_alunos_e_escala_sem_grade_de_monitor(self):
         for nome in ("escala", "alunos"):
@@ -383,7 +400,7 @@ class AjudaDocumento:
         from pypdf import PdfReader
         r = self.client.get(reverse("escala_pdf"), {"data": dia.isoformat()})
         leitor = PdfReader(io.BytesIO(r.content))
-        self.assertEqual(len(leitor.pages), 1)
+        self.assertIn(len(leitor.pages), (1, 2))   # 2ª página = desenho do dispositivo
         return leitor.pages[0].extract_text(), leitor.pages[0].get_contents().get_data().decode("latin1")
 
 

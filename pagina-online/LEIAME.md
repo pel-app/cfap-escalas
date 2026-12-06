@@ -93,3 +93,10 @@ Mais › Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa al
 Mesmo padrão dos arquivos assinados no gov.br: `ESCALA DE SERVICO INTERNO CFP 2026.27 - 06.12.26 (DOMINGO).pdf`
 (turma tirada de Ajustes › Turma, sem acentos). Depois de assinado vira
 `ESCALA_DE_SERVICO_INTERNO_CFP_2026.27_-_06.12.26_%28DOMINGO%29_assinado.pdf`. No Python: `escalas/nomes.py`.
+
+## Desenho do dispositivo (2ª página do PDF)
+
+Nos dias com dispositivo, o PDF ganha uma 2ª página com o desenho do dispositivo do dia (dados em `DISPOSITIVOS`,
+copiados do documento "DISPOSITIVOS DE ORGANIZAÇÃO DA TROPA"). O destaque amarelo da 1ª página é um link para ela
+e a 2ª tem "Voltar para a escala". Liga/desliga em Ajustes › Dispositivo (`dispAnexo`). No Python: `escalas/pdf.py`
+(`DISPOSITIVOS`, `pagina_dispositivo`) e Configuração › `disp_anexo`.

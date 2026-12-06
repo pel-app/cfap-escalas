@@ -330,7 +330,16 @@ const CONFIG_PADRAO = {
   // assinadas: 30/11 = 3, 01/12 = 2, 02/12 = 1), subindo 1→2→3, fixo por dia da semana ou não usar.
   dispModo:"descendo", dispRefData:"2026-12-02", dispRefN:1,
   dispFixo1:1, dispFixo2:2, dispFixo3:3, dispFixo4:1, dispFixo5:2,
-  dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)"
+  dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)",
+  dispAnexo:true   // 2ª página do PDF com o desenho do dispositivo do dia (o destaque da 1ª página leva até ela)
+};
+// Desenho dos dispositivos (documento "DISPOSITIVOS DE ORGANIZAÇÃO DA TROPA", Chefe do Corpo de Alunos).
+// Cada linha: CIA da esquerda, 5 pelotões, [eixo central], 5 pelotões, CIA da direita. "ordem" = saída do Parque para o CFAP.
+const seqPel = (a,b) => { const r=[]; for (let i=a; a<=b ? i<=b : i>=b; i += a<=b?1:-1) r.push(i); return r; };
+const DISPOSITIVOS = {
+  1:{linhas:[["3ª CIA",15,14,13,12,11,10,9,8,7,6,"2ª CIA"],["5ª CIA",25,24,23,22,21,20,19,18,17,16,"4ª CIA"],["","","","","","",30,29,28,27,26,"6ª CIA"]], ordem:seqPel(6,30)},
+  2:{linhas:[["5ª CIA",21,22,23,24,25,26,27,28,29,30,"6ª CIA"],["3ª CIA",11,12,13,14,15,16,17,18,19,20,"4ª CIA"],["","","","","","",10,9,8,7,6,"2ª CIA"]], ordem:seqPel(30,6)},
+  3:{linhas:[["5ª CIA",25,24,23,22,21,20,19,18,17,16,"4ª CIA"],["2ª CIA",10,9,8,7,6,30,29,28,27,26,"6ª CIA"],["","","","","","",15,14,13,12,11,"3ª CIA"]], ordem:seqPel(16,30).concat(seqPel(6,15))}
 };
 // dispositivo de organização da tropa do dia (1, 2 ou 3), ou null (fim de semana / não usar)
 function diasUteisEntre(a, b){   // quantos dias úteis de a até b (negativo se b vem antes)
@@ -710,8 +719,72 @@ function montarPDF(e, escala){
   doc.rect(X0, Y0, LARG, Y1 - Y0);                       // moldura em volta de tudo
   doc.line(X0, fimTab, X0, Y1); doc.line(X0+LARG, fimTab, X0+LARG, Y1);
   if ((doc.getNumberOfPages() > 1 || Y1 > 287) && k > 0.5) return montarPDF(e, k - 0.05); // sempre numa página
+  // ---- 2ª página: desenho do dispositivo do dia; tocar no destaque amarelo da 1ª página leva até ela
+  const dispN = dispositivoDaEscala(e);
+  if (dispN && DISPOSITIVOS[dispN] && cfg.dispAnexo !== false){
+    const linhasG = montarGrade(e).filter(l=>!l.oculta), iDest = linhasG.findIndex(l=>l.k==="turma_hdr");
+    const tab = doc.lastAutoTable, linhaT = tab && tab.body && tab.body[iDest], celD = linhaT && linhaT.cells && linhaT.cells[0];
+    paginaDispositivo(doc, e, dispN);
+    doc.setPage(1);
+    if (celD && celD.raw && String(celD.raw.content||"").trim()) doc.link(celD.x, celD.y, celD.width, celD.height, {pageNumber:2});
+  }
   doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: cfg.escalante || "CFAP"});
   return doc.output("blob");
+}
+// página do dispositivo (anexo da escala), no estilo do documento de dispositivos
+function paginaDispositivo(doc, e, n){
+  const D = DISPOSITIVOS[n], X = 8, W = 194, AZ = [31,56,100], VERM = [166,25,46], CIA = [252,239,199], PEL = [238,243,250], EIXO = [228,231,236], BORDA = [150,160,175];
+  doc.addPage("a4","portrait");
+  doc.setLineHeightFactor(1.15);
+  const centro = (t, y, tam, cor, estilo) => { doc.setFont("helvetica", estilo||"bold"); doc.setFontSize(tam); doc.setTextColor(...cor); doc.text(t, X+W/2, y, {align:"center"}); };
+  const d = parse(e.data);
+  centro("DISPOSITIVOS DE ORGANIZAÇÃO DA TROPA", 22, 13, AZ);
+  centro(`Anexo da escala de ${fmt(e.data)} (${DIAS_ARQ[d.getDay()]})`, 28, 8.5, [90,90,90], "normal");
+  doc.setFillColor(...VERM); doc.rect(X, 34, W, 7, "F");
+  doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(255,255,255); doc.text(`DISPOSITIVO ${n}`, X+3, 38.9);
+  const local = String(S.cfg["dispLocal"+n] || "PARQUE DA CIDADE").replace(/[()]/g,"").trim() || "PARQUE DA CIDADE";
+  centro("•  " + local, 47, 10, AZ); const lw = doc.getTextWidth("•  " + local); doc.setDrawColor(...AZ); doc.setLineWidth(0.3); doc.line(X+W/2-lw/2, 48, X+W/2+lw/2, 48);
+  centro("VANGUARDA", 55, 7.5, [130,130,130], "normal");
+  const cw = W/13, rh = 16, y0 = 57;
+  D.linhas.forEach((ln, r)=>{
+    const cel = ln.slice(0,6).concat(["EIXO\nCENTRAL"], ln.slice(6));
+    cel.forEach((v, c)=>{
+      const x = X + c*cw, y = y0 + r*rh, eCia = c===0 || c===12, eEixo = c===6;
+      doc.setFillColor(...(eCia ? CIA : eEixo ? EIXO : PEL)); doc.setDrawColor(...BORDA); doc.setLineWidth(0.25); doc.rect(x, y, cw, rh, "FD");
+      const t = eEixo ? v : (v === "" ? "" : (typeof v === "number" ? `${v}º PEL` : v));
+      if (!t) return;
+      doc.setFont("helvetica","bold"); doc.setFontSize(eEixo ? 5.5 : 7); doc.setTextColor(...(eEixo ? [110,110,110] : AZ));
+      doc.text(t.split("\n"), x + cw/2, y + rh/2 + (eEixo ? -0.4 : 1.2), {align:"center"});
+    });
+  });
+  const yR = y0 + 3*rh;
+  centro("RETAGUARDA", yR + 4.5, 7.5, [130,130,130], "normal");
+  // legenda
+  doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(...AZ); doc.text("LEGENDA", X, yR + 13);
+  [["Identificação da Companhia (CIA)", CIA], ["Identificação dos Pelotões (PEL)", PEL], ["Eixo central de separação dos grupamentos", EIXO]].forEach(([t, cor], i)=>{
+    const x = X + i*W/3; doc.setFillColor(...cor); doc.setDrawColor(...BORDA); doc.rect(x, yR + 15, W/3, 8, "FD");
+    doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(40,40,40); doc.text(t, x + W/6, yR + 20, {align:"center"});
+  });
+  // ordem de deslocamento até o CFAP, com setas desenhadas
+  const yC = yR + 34; centro("•  CFAP", yC, 10, AZ); const cwid = doc.getTextWidth("•  CFAP"); doc.line(X+W/2-cwid/2, yC+1, X+W/2+cwid/2, yC+1);
+  doc.setFont("helvetica","bold"); doc.setFontSize(9);
+  const seta = 6, pad = 4, maxX = X + W - pad, linhaH = 5.2; let cx = X + pad, cy = yC + 10, linhas = 1;
+  const itens = D.ordem.map(p=>`${p}º PEL`), pos = [];
+  itens.forEach((t, i)=>{ const w = doc.getTextWidth(t) + (i < itens.length-1 ? seta : 0); if (cx + w > maxX){ cx = X + pad; cy += linhaH; linhas++; } pos.push([t, cx, cy]); cx += w; });
+  doc.setFillColor(222,233,245); doc.setDrawColor(...AZ); doc.setLineWidth(0.4); doc.rect(X, yC + 4, W, linhas*linhaH + 5, "FD");
+  doc.setTextColor(...AZ);
+  pos.forEach(([t, x, y], i)=>{ doc.text(t, x, y); if (i < pos.length-1){ const ax = x + doc.getTextWidth(t) + 1, ay = y - 1.1;
+    doc.setLineWidth(0.3); doc.line(ax, ay, ax + seta - 2.6, ay); doc.setFillColor(...AZ); doc.triangle(ax + seta - 2.6, ay - 0.9, ax + seta - 2.6, ay + 0.9, ax + seta - 1.4, ay, "F"); } });
+  const yO = yC + 4 + linhas*linhaH + 13;
+  doc.setFontSize(8); doc.setTextColor(30,30,30); doc.setFont("helvetica","bold"); doc.text("Observação:", X, yO); const ow = doc.getTextWidth("Observação: ");
+  doc.setFont("helvetica","normal"); doc.text("a disposição gráfica representa a distribuição dos Pelotões por Companhia, conforme o dispositivo indicado.", X + ow, yO, {maxWidth: W - ow});
+  // voltar para a escala
+  doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(43,108,176);
+  const tv = "< Voltar para a escala (página 1)"; doc.text(tv, X + W/2, yO + 14, {align:"center"});
+  const vw = doc.getTextWidth(tv); doc.link(X + W/2 - vw/2 - 2, yO + 9, vw + 4, 7, {pageNumber:1});
+  doc.setDrawColor(43,108,176); doc.setLineWidth(0.2); doc.line(X + W/2 - vw/2, yO + 15, X + W/2 + vw/2, yO + 15);
+  centro("CFAP – CENTRO DE FORMAÇÃO E APERFEIÇOAMENTO DE PRAÇAS", 285, 7.5, [90,90,90], "normal");
+  doc.setTextColor(0); doc.setDrawColor(0); doc.setLineHeightFactor(1.25);
 }
 /* ===================== versão pública (link sem login) ===================== */
 function montarPaginaCompleta(dados){
@@ -1311,6 +1384,7 @@ function vAjustes(){
     </div>
     <p class="hint">Próximos dias úteis: ${(()=>{ const out = []; let d = hoje(); while (out.length < 8){ const w = parse(d).getDay(); if (w!==0 && w!==6) out.push(`${DIAS_C[w]} ${fmt(d)}: ${dispositivoDo(d) ? "Disp. "+dispositivoDo(d) : "—"}`); d = addDias(d,1); } return out.join(" · "); })()}.
       Vale para as escalas geradas a partir de agora; uma escala já gerada muda ao clicar em <b>Refazer</b> ou é corrigida direto no <b>Documento</b>.</p>
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="d-anexo" data-cfg="dispAnexo"${c.dispAnexo!==false?" checked":""}${dis} style="width:auto">Pôr o desenho do dispositivo na 2ª página do PDF (o aluno toca no destaque amarelo e vê a formação)</label>
   </section>
   <section class="panel"><h2>Geração automática</h2><div class="form">
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
