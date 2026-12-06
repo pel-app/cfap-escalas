@@ -420,6 +420,11 @@ a.db-cia{color:inherit;text-decoration:none;cursor:pointer}a.db-cia:hover{border
 #cfg-sis:hover{filter:brightness(1.15)}#cfg-sis[aria-current="page"]{background:var(--cfap-ouro,#f2c921);color:#141a33}
 @media (max-width:799px){#cfg-sis{width:40px;padding:0;justify-content:center}.cfg-sis-txt{display:none}}
 .top .wrap{padding-right:max(64px,env(safe-area-inset-right,0px))}@media (min-width:800px){.top .wrap{padding-right:250px}}
+.esc-atalhos{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.esc-atalhos .btn{flex:1 1 0;justify-content:center;white-space:nowrap;min-width:0}
+@media (min-width:800px){.esc-atalhos .btn{flex:0 0 auto}}
+@media (max-width:479px){.esc-atalhos .so-largo{display:none}}
+.gerar-box{display:grid;gap:12px;max-width:520px}.gerar-box .btn{width:100%;justify-content:center}
 /* ===== cores do brasão do CFAP (iguais ao site) ===== */
 :root{
   --cfap-azul:#0b1f7e;--cfap-vermelho:#d0101b;--cfap-ouro:#f2c921;
@@ -1174,7 +1179,7 @@ function itensMenu(tudo){
   const it = (href, ic, t, sub) => `<a href="${href}"><span class="ic" aria-hidden="true">${ic}</span><span><b>${t}</b><small>${sub}</small></span><span class="seta" aria-hidden="true">›</span></a>`;
   return (tudo ? it("#inicio","⌂","Início","Resumo de tudo o que acontece no CFAP hoje") + it("#documento","▤","Escala do dia","O documento oficial, pronto para conferir e baixar")
               + it("#alteracoes","✚","Alterações", n ? `${n} aluno(s) com alteração hoje` : "Faltas, DM, dispensas, fora do CFAP…") : "")
-    + (NAV==="A" ? "" : it("#escala","📋","Lista das escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
+    + (NAV==="A" ? "" : it("#escala","📅","Todas as escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
     + it("#servico","🗂","Monitores e oficiais","Enviar o documento da escala dos monitores e dos oficiais")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
     + (NAV==="A" ? "" : it("#ajustes","⚙","Configurações","Assinatura, escalante, dispositivo, brasões, cópia dos dados"));
@@ -1351,7 +1356,7 @@ function vInicio(){
   </section></div>`;
   // (quadro "Oficiais e monitores · hoje" tirado a pedido do usuário)
   // ---- agenda da semana
-  h += `<section class="panel"><div class="ph"><h2>Semana</h2><a class="btn ghost sm" href="#escala">Lista das escalas</a></div><div class="db-cal">
+  h += `<section class="panel"><div class="ph"><h2>Semana</h2><a class="btn ghost sm" href="#escala">Todas as escalas</a></div><div class="db-cal">
     ${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? '<span class="pill mute">não gerada</span>' : e.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
       const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>i.fim===addDias(x,-1)).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
@@ -1629,7 +1634,7 @@ function vEscala(){
   if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
   if (!S.ativos.length) return vazioAlunos();
   const d = ui.data, e = S.escalas[d], w = parse(d).getDay();
-  let h = `${NAV ? '<div><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>' : ""}<div class="pagehead"><h1>${NAV ? "Lista das escalas · " : "Escala de "}${DIAS_C[w]}, ${fmtLongo(d)}</h1>
+  let h = `${NAV ? '<div><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>' : ""}<div class="pagehead"><h1>${NAV ? "Todas as escalas · " : "Escala de "}${DIAS_C[w]}, ${fmtLongo(d)}</h1>
     <div class="datenav"><button class="btn ghost" data-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
     <label class="dn-date"><input type="date" id="dn" value="${d}" data-chg="data" aria-label="Escolher data"></label>
     <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button>
@@ -2422,13 +2427,14 @@ function vDocumento(){
     <div class="datenav"><button class="btn ghost" data-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
     <label class="dn-date"><input type="date" value="${d}" data-chg="data" aria-label="Escolher data"></label>
     <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button>
-    ${d===hoje() ? '<span class="pill info">Hoje</span>' : '<button class="btn ghost sm" data-act="hoje">Hoje</button>'}</div></div>`;
+    ${d===hoje() ? '<span class="pill info">Hoje</span>' : '<button class="btn ghost sm" data-act="hoje">Hoje</button>'}</div></div>
+    <nav class="esc-atalhos" aria-label="Outras opções da escala"><a class="btn ghost" href="#escala" title="Escalas de todos os dias: rascunhos, publicadas, trocar aluno">📅 Todas as escalas</a><a class="btn ghost" href="#ajustes" title="Assinatura, escalante, dispositivo, brasões">⚙ Configurações<span class="so-largo"> da escala</span></a></nav>`;
   if (!e){
     ui.edGrade = null;
     return h + `<section class="panel destaque"><h2>Ainda não há escala para ${fmtLongo(d)}</h2>
-      <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div class="gerar-box">
         <div class="field"><label for="g-mod">Modelo</label><select id="g-mod">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===modeloPadrao(d)?" selected":""}>${esc(m.nome)}</option>`).join("")}</select></div>
-        <div class="toolbar"><button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button><a class="btn ghost" href="#escala">📋 Lista das escalas</a><a class="btn ghost" href="#ajustes">⚙ Configurações da escala</a></div></div>
+        <button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button></div>
       <p class="hint">Ela sai no mesmo formato da última escala do mesmo tipo de dia, com os alunos do rodízio.</p></section>`;
   }
   const doc = e.doc || {}, G = montarGrade(e), temFormato = Object.keys(formatoDoc(doc)).length > 0;
@@ -2438,7 +2444,7 @@ function vDocumento(){
     : doc.definidoEm && temFormato ? '<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>'
     : `<span class="pill ok">Padrão (${esc(MODELOS[e.modelo].nome)})</span>`;
   h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill warn">Rascunho</span>'}
-    <span style="flex:1"></span><a class="btn ghost" href="#escala" title="Dias gerados, rascunhos e publicadas; trocar aluno">📋 Lista das escalas</a><a class="btn ghost" href="#ajustes" title="Assinatura, escalante, dispositivo, brasões">⚙ Configurações da escala</a><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
+    <span style="flex:1"></span><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
   h += painelPDF(d);
   if (podeEscrever){
     h += `<div class="ed-barra" role="toolbar" aria-label="Ferramentas de edição">
