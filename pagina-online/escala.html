@@ -1396,7 +1396,7 @@ function vInicio(){
         <span class="ev">${sv.monitores.length ? esc(sv.monitores.join(", ")) : "Monitores: —"}</span>
         ${dx ? `<span class="ev">Dispositivo ${dx}</span>` : ""}
         ${sa ? `<span class="ev sai">Afastamentos ${sa}</span>` : ""}${vo ? `<span class="ev volta">Retornos ${vo}</span>` : ""}</span></a>`; }).join("")}
-  </div><div class="db-leg"><span><i class="of"></i>Oficial de Dia</span><span><i class="sai"></i>Afastamentos: alunos que saem para DM, licença, férias, missão…</span><span><i class="volta"></i>Retornos: alunos que voltam ao CFAP</span></div></section>`;
+  </div></section>`;
   // ---- companhias (toque abre a tela da companhia)
   h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted" style="font-size:.82rem">toque numa companhia para ver os pelotões<span class="so-cel-txt"> · arraste para o lado</span></span></div><div class="db-cias">
     ${S.cias.map(c=>{ const r = resumoCia(c, d), pctA = r.al.length ? r.alt.length/r.al.length : 0;
