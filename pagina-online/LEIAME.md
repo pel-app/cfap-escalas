@@ -136,3 +136,17 @@ As alterações são registradas pelos xerifes no sistema do CFAP e chegam pelo 
 (`/api/sistema-cfap/alteracoes/`, ver `LIGAR-SISTEMA-CFAP.md`). Na página: `ligadoCfap()` (lê `CFAP_PONTE.sistemaCfap`)
 esconde o lançamento à mão e o envio de documento; `doSistema(i)` (`origem:"sistema"`) mostra a etiqueta
 "sistema do CFAP" e tira os botões Voltou hoje/Apagar dessas alterações. No claude.ai não há ligação (continua o provisório).
+
+## Simulador do sistema do CFAP (teste)
+
+`pagina-online/simulador-sistema-cfap.html`, publicado em https://claude.ai/artifact/JwTnteUCy3Pzrn7kXxtGzP
+("Sistema do CFAP (teste)"). Faz o papel do sistema onde os xerifes lançam: "Simular o dia" preenche xerife de cada
+pelotão, alterações (DM, fora do CFAP, missão…), oficial/adjunto, monitores e quem faltou/foi substituído; dá para lançar e
+cancelar à mão. Guarda o estado só no navegador (localStorage `cfap-simulador`). "Baixar arquivo para as Escalas" gera
+`sistema-cfap-AAAA-MM-DD.json` (formato `sistema-cfap`, versão 1: `data`, `alteracoes[{id,numero,tipo,inicio,fim,detalhe,
+registrado_por,cancelada}]`, `xerifes{pel:n}`, `oficiais{oficial,adjunto}`, `monitores[]`, `ocorrencias[{nome,situacao,por}]`).
+Numeração padrão = alunos de teste (40 por pelotão, 601…3040); aceita a cópia dos dados das Escalas para usar a lista real.
+
+Na página: Alterações › "Receber arquivo do sistema do CFAP" (`lerArquivoSistema`, `vSisPrevia`, `receberSistema`): prévia,
+depois grava alterações com `origem:"sistema"` (id `sis-<id>`, atualiza sem duplicar, cancela), xerifes, oficiais, monitores
+e ocorrências do dia. Aluno não cadastrado fica de fora (avisado).

@@ -1187,6 +1187,8 @@ function vXerifes(){
       <div class="passo"><b>Esta escala</b><small>Recebe sozinha e tira o aluno da escala do primeiro ao último dia</small></div>
     </div>
     <p class="hint" style="margin:0">${lig ? `As alterações <b>são lançadas pelos xerifes no sistema do CFAP</b> e aparecem aqui sozinhas (${nS} recebida(s)). Para corrigir ou apagar, é lá no sistema do CFAP.` : `Depois de ligado, <b>ninguém precisa lançar alteração aqui</b>: o que for registrado no sistema do CFAP aparece nesta tela.`} Aqui só entram por documento a <a href="#servico">escala dos monitores e dos oficiais</a>.</p>
+    ${podeEscrever ? `<label class="drop-alt"><span class="btn">Receber arquivo do sistema do CFAP</span><input type="file" id="sis-arq" accept=".json" hidden>
+      <span class="muted" style="font-size:.85rem">O arquivo do dia baixado no sistema do CFAP: alterações, xerifes, oficiais e monitores.</span></label>` : ""}
     ${podeEscrever && !lig ? `<details class="recolhe"><summary><b>Até a ligação: lançar por documento</b></summary>
       <label class="drop-alt"><span class="btn">Enviar documento de alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
       <span class="muted" style="font-size:.85rem">PDF, Word ou planilha. Entra marcado como <b>exemplo</b>.</span></label></details>` : ""}
@@ -1215,6 +1217,61 @@ document.addEventListener("change", async ev=>{
     if (l.length){ l.forEach(x=>x.exemplo = true); ui.altPrevia = l; ui.altOrigem = f.name; }
     else flash(`Nenhuma alteração encontrada em “${f.name}”. Cada linha precisa começar pelo número do aluno.`, "warn");
   } catch(_){ flash(`Não foi possível ler “${f.name}”.`, "crit"); }
+  render();
+});
+
+/* ===================== Arquivo do sistema do CFAP (alterações, xerifes, oficiais, monitores) ===================== */
+function lerArquivoSistema(j){
+  if (!j || j.formato!=="sistema-cfap" || !/^\d{4}-\d{2}-\d{2}$/.test(j.data||"")) throw new Error("formato");
+  const tem = new Set(S.alunos.map(a=>a.n)), tipos = TIPOS_IMP.map(t=>t.t), d = j.data;
+  const tipoDe = t => tipos.find(x=>x.toLowerCase()===String(t||"").toLowerCase()) || (TIPOS_IMP.find(x=>x.rx.test(String(t||""))) || {t:"Outro"}).t;
+  const alts = [], fora = [], cancel = [];
+  (j.alteracoes||[]).forEach(a=>{ const id = "sis-" + String(a.id||"").replace(/[^\w.-]/g,"").slice(0,60); if (id==="sis-") return;
+    if (a.cancelada){ if (S.imp.some(i=>i.id===id)) cancel.push(id); return; }
+    const n = +String(a.numero||"").replace(/\D/g,""), ini = String(a.inicio||"").slice(0,10), fim = String(a.fim||a.inicio||"").slice(0,10);
+    if (!tem.has(n)){ fora.push(n||"?"); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ini) || !/^\d{4}-\d{2}-\d{2}$/.test(fim) || fim<ini) return;
+    alts.push({id, n, tipo: tipoDe(a.tipo), det: String(a.detalhe||"").slice(0,200), ini, fim, origem:"sistema", ...(a.registrado_por ? {por: String(a.registrado_por).slice(0,80)} : {})}); });
+  const xer = {}; Object.entries(j.xerifes||{}).forEach(([p,n])=>{ n = +n; if (tem.has(n) && pelDe(n)===+p) xer[p] = n; });
+  const up = x => String(x||"").trim().toUpperCase();
+  const of = j.oficiais ? {oficial: up(j.oficiais.oficial), adjunto: up(j.oficiais.adjunto)} : null;
+  const mon = (j.monitores||[]).map(up).filter(Boolean);
+  const oc = {}; (j.ocorrencias||[]).forEach(o=>{ const n = up(o.nome); if (!n) return;
+    if (/falt/i.test(o.situacao||"")) oc[n] = {s:"faltou"}; else if (/subst/i.test(o.situacao||"")) oc[n] = {s:"subst", por: up(o.por)}; });
+  const novas = alts.filter(a=>!S.imp.some(i=>i.id===a.id)).length;
+  return {d, alts, novas, atual: alts.length - novas, fora: [...new Set(fora)], cancel, xer, of, mon, oc, teste: !!j.teste};
+}
+function vSisPrevia(){
+  const p = ui.sisPrevia;
+  return `<section class="panel destaque"><h2>Arquivo do sistema do CFAP · ${fmt(p.d)}${p.teste ? ' <span class="pill ex">teste</span>' : ""}</h2>
+    <p class="hint">Confira e toque em <b>Receber tudo</b>. Mandar o mesmo arquivo de novo não duplica nada.</p>
+    <div class="tiles">
+      <div class="tile"><span class="lbl">Alterações</span><span class="val">${p.alts.length}</span><span class="sub">${p.novas} nova(s) · ${p.atual} atualizada(s)${p.cancel.length ? ` · ${p.cancel.length} cancelada(s)` : ""}</span></div>
+      <div class="tile"><span class="lbl">Xerifes</span><span class="val">${Object.keys(p.xer).length}</span><span class="sub">pelotões</span></div>
+      <div class="tile"><span class="lbl">Oficial de Dia</span><span class="val" style="font-size:1rem">${p.of && p.of.oficial ? esc(p.of.oficial) : "—"}</span><span class="sub">Adjunto: ${p.of && p.of.adjunto ? esc(p.of.adjunto) : "—"}</span></div>
+      <div class="tile"><span class="lbl">Monitores</span><span class="val">${p.mon.length}</span><span class="sub">${Object.keys(p.oc).length ? `${Object.keys(p.oc).length} faltou/substituído` : "todos presentes"}</span></div></div>
+    ${p.fora.length ? `<p class="flash warn" style="margin:0">${p.fora.length} aluno(s) não cadastrado(s) aqui ficam de fora: ${esc(p.fora.slice(0,10).join(", "))}${p.fora.length>10?" …":""}</p>` : ""}
+    ${p.alts.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Período</th><th>Lançada por</th></tr></thead><tbody>
+      ${p.alts.slice(0,60).map(a=>`<tr><td>${esc(nomeAl(a.n))}</td><td data-rot="Tipo">${esc(a.tipo)}${a.det ? ` <small class="muted">${esc(a.det)}</small>` : ""}</td><td class="num" data-rot="Período">${fmt(a.ini)} a ${fmt(a.fim)}</td><td data-rot="Lançada por">${esc(a.por||"—")}</td></tr>`).join("")}
+    </tbody></table></div>${p.alts.length>60 ? `<p class="hint">+ ${p.alts.length-60} alteração(ões)</p>` : ""}` : ""}
+    <div class="toolbar"><button class="btn grande" data-act="sis-receber">Receber tudo</button><button class="btn ghost" data-act="sis-cancelar">Cancelar</button></div></section>`;
+}
+async function receberSistema(p){
+  const ids = new Set(p.alts.map(a=>a.id));
+  S.imp = S.imp.filter(i=>!ids.has(i.id) && !p.cancel.includes(i.id)).concat(p.alts);
+  await salvarImp();
+  if (Object.keys(p.xer).length){ S.xer.dias[p.d] = {...(S.xer.dias[p.d]||{}), ...p.xer}; await salvarXer(); }
+  const sv = S.serv, em = new Date().toISOString();
+  if (p.of && (p.of.oficial || p.of.adjunto)){ sv.oficiais[p.d] = p.of; sv.docs.oficiais = {nome:"sistema do CFAP", em, dias:1}; }
+  if (p.mon.length){ sv.monitores[p.d] = p.mon; sv.docs.monitores = {nome:"sistema do CFAP", em, dias:1}; }
+  if (Object.keys(p.oc).length){ sv.ocorr = sv.ocorr || {}; sv.ocorr[p.d] = {...(sv.ocorr[p.d]||{}), ...p.oc}; }
+  await salvarServ();
+}
+document.addEventListener("change", async ev=>{
+  if (ev.target.id!=="sis-arq" || !ev.target.files[0]) return;
+  const f = ev.target.files[0];
+  try { ui.sisPrevia = lerArquivoSistema(JSON.parse(await f.text())); }
+  catch(_){ flash(`“${f.name}” não é um arquivo do sistema do CFAP.`, "crit"); }
   render();
 });
 
@@ -1723,6 +1780,7 @@ function vImp(){
     <label class="dn-date"><input type="date" value="${d}" data-chg="data" aria-label="Escolher data"></label>
     <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button></div></div>
     <p class="hint">Quem tem alteração (DM, licença, férias, missão…) <b>não entra na escala do início ao último dia</b> e volta no dia seguinte. Se a escala já estava pronta, ela avisa e mostra o botão “Substituir”.</p>`;
+  if (ui.sisPrevia) return h + vSisPrevia();
   if (ui.altPrevia){
     const p = ui.altPrevia;
     return h + `<section class="panel destaque"><h2>Conferir alterações${p.some(x=>x.exemplo) ? ` <span class="pill ex">exemplo · ${esc(ui.altOrigem||"documento")}</span>` : ""}</h2><p class="hint">Confira tipo e período de cada linha. Linhas com aluno não cadastrado ficam desmarcadas.</p>
@@ -1886,6 +1944,9 @@ document.addEventListener("click", async ev=>{
     if (act==="dia"){ ui.data = addDias(ui.data, +b.dataset.n); }
     else if (act==="hoje"){ ui.data = hoje(); }
     else if (act==="ir"){ ui.data = b.dataset.d; }
+    else if (act==="sis-cancelar"){ ui.sisPrevia = null; }
+    else if (act==="sis-receber"){ const p = ui.sisPrevia; ui.sisPrevia = null; await receberSistema(p);
+      flash(`Recebido do sistema do CFAP (${fmt(p.d)}): ${p.alts.length} alteração(ões), ${Object.keys(p.xer).length} xerife(s), oficiais e monitores.`); }
     else if (act==="cia"){ ui.ciaAberta = b.dataset.c; try { localStorage.setItem("cfap-cia", b.dataset.c); } catch(_){} window.scrollTo(0,0); }
     else if (act==="ocorr"){ const d = hoje(), oc = S.serv.ocorr = S.serv.ocorr || {}, o = oc[d] = oc[d] || {}, nome = b.dataset.nome;
       if (b.dataset.s==="presente") delete o[nome]; else o[nome] = {...(o[nome]||{}), s: b.dataset.s};
@@ -2008,7 +2069,7 @@ render = function(){ _render(); edDepoisRender(); if (document.getElementById("p
   if (dl.childElementCount !== S.ativos.length){ dl.innerHTML = ""; const frag = document.createDocumentFragment(); S.ativos.forEach(a=>{ const o = document.createElement("option"); o.value = a.n; o.label = a.g; frag.appendChild(o); }); dl.appendChild(frag); } };
 
 function editando(){ const a = document.activeElement; if (document.querySelector("#ed-troca[open]") || (a && a.isContentEditable)) return true; return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "file" && a.type !== "checkbox"; }
-function renderSeguro(){ if (ui.previa || ui.altPrevia) return; if (editando()) { ui.pendente = true; return; } render(); }
+function renderSeguro(){ if (ui.previa || ui.altPrevia || ui.sisPrevia) return; if (editando()) { ui.pendente = true; return; } render(); }
 document.addEventListener("focusout", ()=>{ setTimeout(()=>{ if (ui.pendente && !editando()){ ui.pendente = false; render(); } }, 250); });
 
 // Quem abre sem acesso aos dados (link sem login, fora da organização): mostra a versão pública

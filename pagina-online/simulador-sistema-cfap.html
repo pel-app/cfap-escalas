@@ -1,0 +1,236 @@
+<title>Sistema do CFAP (teste)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: o sistema interno onde os xerifes lançam as alterações (versão de teste)
+   IDEA um livro de partes digital: cada pelotão com seu xerife e suas alterações do dia
+   PICTURE o quadro dos pelotões do dia (xerife + alterações), grande, logo abaixo do título
+   COLOUR fundo cinza-claro, tinta grafite, verde-musgo de trabalho, faixa amarela/preta de "teste"
+   TYPE Barlow Condensed (títulos) + IBM Plex Sans
+   LAYOUT computador: barra do dia em cima, pelotões em grade; celular: tudo em uma coluna */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9ebe6,#121512);--sf:light-dark(#ffffff,#1b201b);--sf2:light-dark(#f3f5f1,#232923);--ink:light-dark(#1b211b,#e3e8e0);
+--mut:light-dark(#5b6558,#9aa595);--line:light-dark(#d3d8cd,#323a31);--acc:light-dark(#2f5d34,#8cc48f);--acc-fg:light-dark(#fff,#0f150f);
+--crit:light-dark(#b3261e,#f08a80);--warn:light-dark(#8a5a00,#e8b55a);--hdr:light-dark(#232a23,#0c0f0c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;margin:0;line-height:1.1}
+.band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.teste{background:repeating-linear-gradient(135deg,#f2c400 0 14px,#1b1b1b 14px 28px);height:8px}
+header{background:var(--hdr);color:#eef2ea;padding-block:14px}
+header .in{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;max-width:1240px;margin:0 auto}
+header h1{font-size:1.7rem;letter-spacing:.02em}
+header small{color:#b8c2b2}
+.tag{background:#f2c400;color:#1b1b1b;font-weight:700;font-size:.75rem;padding:3px 9px;border-radius:4px}
+main{max-width:1240px;margin:0 auto;padding-block:18px 60px;display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.ph{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.ph h2{font-size:1.35rem}
+.hint{color:var(--mut);font-size:.88rem;margin:0}
+.btn{font:inherit;font-weight:600;border:1px solid var(--acc);background:var(--acc);color:var(--acc-fg);border-radius:8px;padding:9px 16px;cursor:pointer;min-height:42px}
+.btn.g{background:var(--sf);color:var(--ink);border-color:var(--line)}
+.btn.sm{padding:5px 10px;min-height:34px;font-size:.85rem}
+.btn.x{background:transparent;border-color:transparent;color:var(--crit);padding:4px 8px;min-height:34px}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #f2c400;outline-offset:2px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--mut);font-weight:600}
+.dia{display:grid;grid-template-columns:auto auto 1fr;gap:12px;align-items:end}
+.dia .acoes{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.resumo div{background:var(--sf2);border-radius:8px;padding:8px 12px}
+.resumo b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:1.9rem;line-height:1}
+.resumo span{font-size:.82rem;color:var(--mut)}
+.cias{display:flex;flex-direction:column;gap:14px}
+.cia h3{font-size:1.15rem;margin-bottom:6px}
+.pels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.pel{border:1px solid var(--line);border-radius:9px;padding:9px 10px;display:flex;flex-direction:column;gap:6px;background:var(--sf)}
+.pel .t{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.pel .xer{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--mut)}
+.pel .xer input{width:6.2em;padding:5px 7px}
+.alt{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:.85rem;border-left:3px solid var(--crit);padding:3px 0 3px 7px;background:var(--sf2);border-radius:0 6px 6px 0}
+.alt.cancel{border-left-color:var(--mut);text-decoration:line-through;color:var(--mut)}
+.alt small{display:block;color:var(--mut)}
+.add{font:inherit;font-size:.82rem;color:var(--acc);background:none;border:1px dashed var(--line);border-radius:7px;padding:5px;cursor:pointer}
+.equipe{display:flex;flex-direction:column}
+.eq{display:grid;grid-template-columns:9em minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.eq:last-child{border-bottom:0}
+.eq .rot{font-size:.78rem;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:.82rem;border:0;border-right:1px solid var(--line);background:var(--sf);color:var(--ink);padding:6px 10px;cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--acc);color:var(--acc-fg)}.seg button.on.f{background:var(--crit);color:#fff}.seg button.on.s{background:#f2c400;color:#1b1b1b}
+.eq .por{grid-column:2/-1}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--sf);color:var(--ink);width:min(520px,94vw);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+dialog .full{grid-column:1/-1}
+.msg{padding:10px 14px;border-radius:8px;border-left:4px solid var(--acc);background:var(--sf)}
+.msg.crit{border-left-color:var(--crit)}
+.passos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;counter-reset:p}
+.passos div{background:var(--sf2);border-radius:8px;padding:10px 12px;font-size:.88rem}
+.passos b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:1.1rem}
+@media(max-width:1000px){.pels{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.pels{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pel{padding:8px}.pel .xer input{width:100%}.pel .t{flex-wrap:wrap;gap:4px}.dia{grid-template-columns:1fr 1fr}.dia .acoes{grid-column:1/-1;justify-content:stretch}.dia .acoes .btn{flex:1}
+ .eq{grid-template-columns:minmax(0,1fr)}.eq .por{grid-column:auto}.passos{grid-template-columns:minmax(0,1fr)}dialog form{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<div class="teste" aria-hidden="true"></div>
+<header class="band"><div class="in"><h1>Sistema do CFAP</h1><small>registro de alterações dos pelotões</small><span class="tag">SIMULADOR DE TESTE</span></div></header>
+<main class="band" id="app"><p class="hint">Carregando…</p></main>
+<dialog id="dlg"><h2 id="dlg-t" style="margin-bottom:10px">Lançar alteração</h2>
+  <form id="dlg-f" method="dialog">
+    <label class="f full">Aluno (número)<input id="a-n" inputmode="numeric" required></label>
+    <label class="f">Tipo<select id="a-t"></select></label>
+    <label class="f">Quantos dias<input id="a-d" type="number" min="1" max="60" value="1"></label>
+    <label class="f">Início<input id="a-i" type="date"></label>
+    <label class="f">Detalhe<input id="a-det" placeholder="opcional"></label>
+    <div class="full" style="display:flex;gap:8px;justify-content:flex-end"><button class="btn g" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Lançar</button></div>
+  </form></dialog>
+
+<script>
+{
+const TIPOS = [["DM",50,1,5,["atestado médico","dispensa médica","consulta e repouso"]],["Fora do CFAP",15,1,3,["audiência judicial","apresentação em OPM","documentação na DP"]],
+  ["Missão",12,1,4,["representação em evento","apoio a operação","curso externo"]],["Licença",8,2,8,["licença para tratar de assunto particular","licença paternidade"]],
+  ["Férias",5,10,30,["férias regulamentares"]],["Baixa hospitalar",3,3,10,["internação"]],["Luto / núpcias",2,3,8,["nojo","gala"]]];
+const POSTOS = ["CAP QOPM","1º TEN QOPM","2º TEN QOPM"], ADJ = ["SUB TEN PM","1º SGT PM","2º SGT PM"], MON = ["3º SGT PM","2º SGT PM","CB PM","SD PM"];
+const NOMES = ["SOUZA","MENDES","PINHEIRO","CASTRO","BARROS","MONTEIRO","RIBEIRO","FARIAS","TAVARES","QUEIROZ","LOBATO","SARMENTO","CORRÊA","MACIEL","VALENTE","BRAGA"];
+const CIAS_PADRAO = [["2ª CIA",6,10],["3ª CIA",11,15],["4ª CIA",16,20],["5ª CIA",21,25],["6ª CIA",26,30]];
+const $ = s => document.querySelector(s), app = $("#app");
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const addDias = (s,n) => { const [y,m,d] = s.split("-").map(Number), x = new Date(y,m-1,d+n); return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`; };
+const fmt = s => s ? `${s.slice(8)}/${s.slice(5,7)}` : "";
+const pelDe = n => Math.floor(n/100);
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+const nome = (p) => `${rnd(p)} ${rnd(NOMES)} (TESTE)`;
+
+// estado: um "banco" pequeno deste simulador, guardado neste navegador
+let st = { data: hoje(), alunos: null, cias: CIAS_PADRAO, porPel: 40, alt: [], dias: {}, seq: 1 };
+try { const s = JSON.parse(localStorage.getItem("cfap-simulador") || "null"); if (s) st = Object.assign(st, s); } catch(_){}
+const salvar = () => { try { localStorage.setItem("cfap-simulador", JSON.stringify(st)); } catch(_){} };
+let msg = null, downloads = null;
+(async()=>{ try { downloads = await window.claude?.use?.("downloads"); } catch(_){} render(); })();
+
+const pels = () => st.cias.flatMap(([,de,ate]) => Array.from({length:ate-de+1}, (_,k)=>de+k));
+const alunosDo = p => st.alunos ? st.alunos.filter(n=>pelDe(n)===p) : Array.from({length:st.porPel}, (_,k)=>p*100+k+1);
+const existe = n => st.alunos ? st.alunos.includes(n) : (n%100>=1 && n%100<=st.porPel && pels().includes(pelDe(n)));
+const diaAt = () => st.dias[st.data] || (st.dias[st.data] = {xer:{}, of:"", adj:"", mon:[], oc:{}});
+const ativasEm = d => st.alt.filter(a => !a.cancelada && a.ini<=d && d<=a.fim);
+
+function simular(){
+  const d = st.data, D = diaAt(), fora = new Set(ativasEm(d).map(a=>a.n));
+  pels().forEach(p=>{
+    const al = alunosDo(p).filter(n=>!fora.has(n)); if (!al.length) return;
+    D.xer[p] = D.xer[p] || rnd(al);
+    const q = Math.random() < .45 ? (Math.random() < .25 ? 2 : 1) : 0;
+    for (let k=0; k<q; k++){
+      const n = rnd(al.filter(x=>x!==D.xer[p])); if (!n || fora.has(n)) continue;
+      let r = Math.random()*95, t = TIPOS[0]; for (const x of TIPOS){ if ((r -= x[1]) < 0){ t = x; break; } }
+      const dias = t[2] + Math.floor(Math.random()*(t[3]-t[2]+1)), ini = Math.random() < .8 ? d : addDias(d,1);
+      st.alt.push({id: `T${st.seq++}`, n, tipo: t[0], ini, fim: addDias(ini, dias-1), det: rnd(t[4]), por: `AL ${D.xer[p]}`, lancada: d}); fora.add(n);
+    }
+  });
+  if (!D.of){ D.of = nome(POSTOS); D.adj = nome(ADJ); D.mon = [nome(MON), nome(MON), nome(MON)]; D.oc = {};
+    if (Math.random() < .6){ const m = rnd(D.mon); D.oc[m] = Math.random() < .5 ? {s:"faltou"} : {s:"subst", por: nome(MON)}; } }
+  salvar(); msg = {t:`Dia ${fmt(d)} simulado: xerifes, alterações, oficiais e monitores preenchidos. Confira e baixe o arquivo.`}; render();
+}
+
+function arquivo(){
+  const d = st.data, D = diaAt();
+  const alteracoes = st.alt.filter(a => a.cancelada ? a.canceladaEm===d : (a.fim >= addDias(d,-1) && a.lancada <= d))
+    .map(a => a.cancelada ? {id:a.id, cancelada:true} : {id:a.id, numero:a.n, tipo:a.tipo, inicio:a.ini, fim:a.fim, detalhe:a.det, registrado_por:a.por});
+  const xer = {}; Object.entries(D.xer).forEach(([p,n])=>{ if (n) xer[p] = n; });
+  const oc = Object.entries(D.oc).map(([n,o])=>({nome:n, situacao: o.s==="subst" ? "substituido" : "faltou", por:o.por||""}));
+  return {formato:"sistema-cfap", versao:1, data:d, gerado_em:new Date().toISOString(), teste:true,
+    alteracoes, xerifes:xer, oficiais:{oficial:D.of, adjunto:D.adj}, monitores:D.mon.filter(Boolean), ocorrencias:oc};
+}
+async function baixar(){
+  const a = arquivo(), nomeArq = `sistema-cfap-${st.data}.json`;
+  const blob = new Blob([JSON.stringify(a, null, 1)], {type:"application/json"});
+  if (!downloads){ msg = {t:"Este navegador não permite baixar arquivos aqui. Abra a página no claude.ai.", c:"crit"}; render(); return; }
+  try { await downloads.save({filename:nomeArq, data:blob}); msg = {t:`Arquivo ${nomeArq} baixado. Agora, nas Escalas CFAP: Alterações › “Receber arquivo do sistema do CFAP”.`}; }
+  catch(e){ msg = {t: e && e.code==="declined" ? "Download cancelado." : "Não foi possível baixar. Tente de novo.", c:"crit"}; }
+  render();
+}
+
+function render(){
+  const d = st.data, D = diaAt(), ativ = ativasEm(d), novas = st.alt.filter(a=>a.lancada===d && !a.cancelada);
+  const oc = n => (D.oc[n]||{}).s || "presente";
+  const pessoa = (rot, campo, i) => { const v = i==null ? D[campo] : D.mon[i];
+    return `<div class="eq"><span class="rot">${rot}</span><input value="${esc(v)}" data-eq="${campo}" data-i="${i==null?"":i}" aria-label="${rot}">
+      <span class="seg">${[["presente","Presente",""],["faltou","Faltou","f"],["subst","Substituído","s"]].map(([s,t,c])=>`<button class="${oc(v)===s?"on "+c:""}" data-oc="${s}" data-nome="${esc(v)}">${t}</button>`).join("")}</span>
+      ${oc(v)==="subst" ? `<input class="por" value="${esc((D.oc[v]||{}).por)}" data-por="${esc(v)}" placeholder="Quem assumiu? (posto e nome)" aria-label="Quem assumiu">` : ""}</div>`; };
+  app.innerHTML = `${msg ? `<div class="msg ${msg.c||""}" role="status">${esc(msg.t)}</div>` : ""}
+  <section class="panel"><div class="dia">
+    <label class="f">Dia<input type="date" id="data" value="${d}"></label>
+    <span class="hint" style="align-self:center">${novas.length} alteração(ões) lançada(s) neste dia</span>
+    <div class="acoes"><button class="btn g" id="simular">Simular o dia</button><button class="btn" id="baixar">Baixar arquivo para as Escalas</button></div></div>
+    <div class="resumo"><div><b>${ativ.length}</b><span>alunos com alteração</span></div><div><b>${Object.values(D.xer).filter(Boolean).length}<small style="font-size:.5em"> / ${pels().length}</small></b><span>xerifes informados</span></div>
+      <div><b>${D.of ? 1 : 0}+${D.adj ? 1 : 0}</b><span>oficial e adjunto</span></div><div><b>${D.mon.filter(Boolean).length}</b><span>monitores</span></div></div>
+    <div class="passos"><div><b>1. Os xerifes lançam</b>Toque em “Simular o dia” ou lance à mão em cada pelotão.</div><div><b>2. Baixe o arquivo</b>“Baixar arquivo para as Escalas” gera o arquivo do dia.</div><div><b>3. Envie nas Escalas</b>Nas Escalas CFAP: Alterações › Receber arquivo do sistema do CFAP.</div></div></section>
+  <section class="panel"><div class="ph"><h2>Pelotões · ${fmt(d)}</h2><span class="hint">xerife do dia e alterações lançadas por ele</span></div><div class="cias">
+    ${st.cias.map(([cn,de,ate])=>`<div class="cia"><h3>${esc(cn)}</h3><div class="pels">${Array.from({length:ate-de+1},(_,k)=>de+k).map(p=>{
+      const as = st.alt.filter(a=>pelDe(a.n)===p && ((a.ini<=d && d<=a.fim) || a.lancada===d));
+      return `<div class="pel"><span class="t">${p}º Pel<button class="add" data-add="${p}">+ alteração</button></span>
+        <label class="xer">Xerife <input inputmode="numeric" data-xer="${p}" value="${D.xer[p]||""}" placeholder="nº"></label>
+        ${as.map(a=>`<div class="alt${a.cancelada?" cancel":""}"><span><b>${a.n}</b> ${esc(a.tipo)}<small>${fmt(a.ini)} a ${fmt(a.fim)}${a.det?" · "+esc(a.det):""}</small></span>
+          ${a.cancelada ? "" : `<button class="btn x" data-cancel="${a.id}" aria-label="Cancelar alteração de ${a.n}">✕</button>`}</div>`).join("")}</div>`; }).join("")}</div></div>`).join("")}
+  </div></section>
+  <section class="panel"><div class="ph"><h2>Oficiais e monitores · ${fmt(d)}</h2><span class="hint">quem estava escalado e se compareceu</span></div><div class="equipe">
+    ${pessoa("Oficial de Dia","of")}${pessoa("Adjunto","adj")}${D.mon.map((_,i)=>pessoa("Monitor","mon",i)).join("")}</div>
+    <div><button class="btn g sm" id="mais-mon">+ monitor</button></div></section>
+  <section class="panel"><div class="ph"><h2>Alunos deste sistema</h2></div>
+    <p class="hint">${st.alunos ? `${st.alunos.length} alunos, da lista enviada.` : `Usando a numeração de teste: ${st.porPel} alunos por pelotão (601 a 640, 701 a 740… até 3040), igual aos alunos de teste das Escalas.`}
+      Para usar a lista real, envie a cópia dos dados das Escalas (Ajustes › Baixar cópia dos dados).</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><label class="btn g sm" style="display:inline-flex;align-items:center">Enviar lista de alunos<input type="file" id="lista" accept=".json" hidden></label>
+      ${st.alunos ? `<button class="btn g sm" id="sem-lista">Voltar à numeração de teste</button>` : ""}<button class="btn x" id="zerar">Apagar tudo deste simulador</button></div></section>`;
+}
+function abrirAdd(p){ const D = diaAt(); $("#dlg-t").textContent = `Lançar alteração · ${p}º Pel`; $("#a-n").value = ""; $("#a-n").placeholder = `${p}01`; $("#a-d").value = 1; $("#a-i").value = st.data; $("#a-det").value = "";
+  $("#dlg").dataset.p = p; $("#dlg").showModal(); }
+$("#a-t").innerHTML = TIPOS.map(t=>`<option>${esc(t[0])}</option>`).join("");
+$("#dlg").addEventListener("close", ()=>{
+  if ($("#dlg").returnValue !== "ok") return;
+  const p = +$("#dlg").dataset.p, n = +$("#a-n").value.replace(/\D/g,""), dias = Math.max(1, +$("#a-d").value||1), ini = $("#a-i").value || st.data;
+  if (pelDe(n)!==p || !existe(n)){ msg = {t:`O aluno ${n||"?"} não é do ${p}º pelotão.`, c:"crit"}; render(); return; }
+  st.alt.push({id:`T${st.seq++}`, n, tipo:$("#a-t").value, ini, fim:addDias(ini,dias-1), det:$("#a-det").value.trim(), por: diaAt().xer[p] ? `AL ${diaAt().xer[p]}` : "", lancada: st.data});
+  salvar(); msg = {t:`Alteração de ${n} lançada.`}; render();
+});
+app.addEventListener("click", async ev=>{
+  const b = ev.target.closest("button, [data-add]"); if (!b) return;
+  const D = diaAt();
+  if (b.id==="simular") return simular();
+  if (b.id==="baixar") return baixar();
+  if (b.dataset.add) return abrirAdd(+b.dataset.add);
+  if (b.dataset.cancel){ const a = st.alt.find(x=>x.id===b.dataset.cancel);
+    if (a){ if (a.lancada===st.data) st.alt = st.alt.filter(x=>x!==a); else { a.cancelada = true; a.canceladaEm = st.data; } } msg = {t:"Alteração cancelada (vai no arquivo como cancelada)."}; }
+  else if (b.dataset.oc){ const n = b.dataset.nome; if (!n) return; if (b.dataset.oc==="presente") delete D.oc[n]; else D.oc[n] = {...(D.oc[n]||{}), s:b.dataset.oc}; msg = null; }
+  else if (b.id==="mais-mon"){ D.mon.push(""); msg = null; }
+  else if (b.id==="sem-lista"){ st.alunos = null; msg = {t:"Voltou à numeração de teste."}; }
+  else if (b.id==="zerar"){ if (!b.dataset.armado){ b.dataset.armado = 1; b.textContent = "Toque de novo para apagar"; setTimeout(()=>{ if (b.isConnected){ delete b.dataset.armado; b.textContent = "Apagar tudo deste simulador"; } }, 4000); return; }
+    st = {data: hoje(), alunos: null, cias: CIAS_PADRAO, porPel: 40, alt: [], dias: {}, seq: 1}; msg = {t:"Simulador zerado."}; }
+  else return;
+  salvar(); render();
+});
+app.addEventListener("change", async ev=>{
+  const el = ev.target, D = diaAt();
+  if (el.id==="data"){ st.data = el.value || hoje(); msg = null; }
+  else if (el.dataset.xer){ const p = +el.dataset.xer, n = +el.value.replace(/\D/g,"");
+    if (n && (pelDe(n)!==p || !existe(n))){ msg = {t:`O aluno ${n} não é do ${p}º pelotão.`, c:"crit"}; } else { if (n) D.xer[p] = n; else delete D.xer[p]; msg = null; } }
+  else if (el.dataset.eq){ const v = el.value.trim().toUpperCase(), i = el.dataset.i;
+    const velho = i==="" ? D[el.dataset.eq] : D.mon[+i]; if (i==="") D[el.dataset.eq] = v; else if (v) D.mon[+i] = v; else D.mon.splice(+i,1);
+    if (velho && D.oc[velho]){ if (v) D.oc[v] = D.oc[velho]; delete D.oc[velho]; } msg = null; }
+  else if (el.dataset.por){ const o = D.oc[el.dataset.por]; if (o) o.por = el.value.trim().toUpperCase(); }
+  else if (el.id==="lista" && el.files[0]){
+    try { const j = JSON.parse(await el.files[0].text()); const l = (j.alunos||[]).map(x=>Array.isArray(x) ? +x[0] : +(x.n||x.numero)).filter(Boolean);
+      if (!l.length) throw 0; st.alunos = l; msg = {t:`${l.length} alunos carregados da lista.`}; }
+    catch(_){ msg = {t:"Não reconheci esse arquivo. Envie a cópia dos dados baixada nas Escalas (Ajustes).", c:"crit"}; } }
+  else return;
+  salvar(); render();
+});
+render();
+}
+</script>
