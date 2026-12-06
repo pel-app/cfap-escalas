@@ -557,7 +557,7 @@ const copia = o => JSON.parse(JSON.stringify(o));  // os dados recebidos vêm co
 
 /* ===================== estado ===================== */
 let db = null, downloads = null, podeEscrever = true;
-const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}}, xer:{dias:{}}, pronto:{alunos:false, escalas:false} };
+const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}, lista:[]}, xer:{dias:{}}, pronto:{alunos:false, escalas:false} };
 const ui = { view:"escala", data:hoje(), flash:null, previa:null, destaque:false, filtro:"", esc:null, busca2:"", altPrevia:null };
 
 function aluno(n){ return S.alunosMap.get(n); }
@@ -1326,8 +1326,7 @@ function vInicio(){
   const eAm = S.escalas[am]; if (eAm && eAm.situacao!=="publicada") al.push(["warn", `Escala de amanhã (${fmt(am)}) ainda em rascunho`, "Confira e toque em “Marcar como publicada”.", "Abrir", "#documento", am]);
   const semOf = semana.slice(0,4).filter(x=>!((S.escalas[x]||{}).oficial || servDia(x).oficial));
   if (semOf.length) al.push(["warn", `Sem Oficial de Dia: ${semOf.map(fmt).join(", ")}`, "Envie a escala dos oficiais.", "Enviar", "#servico"]);
-  const semMon = semana.slice(0,4).filter(x=>!servDia(x).monitores.length);
-  if (semMon.length) al.push(["warn", `Sem monitores: ${semMon.map(fmt).join(", ")}`, "Envie a escala dos monitores.", "Enviar", "#servico"]);
+  if (!(S.serv.lista||[]).length) al.push(["warn", "Lista dos monitores não enviada", "Envie o documento com a lista dos monitores.", "Enviar", "#servico"]);
   const ic = {crit:"!", warn:"!", ok:"✓"};
   h += `<div class="db-linha"><section class="panel"><div class="ph"><h2>Precisa de atenção</h2>${al.length ? `<span class="pill ${al.some(a=>a[0]==="crit")?"crit":"warn"}">${al.length}</span>` : ""}</div>
     ${al.length ? `<div class="db-als">${al.slice(0,6).map(a=>`<div class="db-al"><span class="db-ic ${a[0]}" aria-hidden="true">${ic[a[0]]}</span><span><b>${esc(a[1])}</b>${a[2]?`<small>${esc(a[2])}</small>`:""}</span>
@@ -1452,9 +1451,40 @@ async function textoServico(file){
   const dt = v => v instanceof Date ? `${pad(v.getDate())}/${pad(v.getMonth()+1)}/${v.getFullYear()}` : String(v==null?"":v).trim();
   return wb.SheetNames.map(n=>window.XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:""}).map(l=>l.map(dt).join(" | ")).join("\n")).join("\n");
 }
+// Lista dos monitores (um por linha; aceita PDF, Word, planilha ou texto colado)
+function parseMonitores(texto){
+  const out = [], visto = new Set();
+  String(texto||"").split(/\r?\n/).forEach(l0=>{
+    let g = "";
+    const cel = l0.split(/\s*(?:\||\t|;)\s*/).map(c=>c.trim()
+      .replace(/^\d{1,3}\s*(?:[-.)–]\s*|\s+(?=\D))(?!\s*[º°O]?\s*(?:SGT|TEN)\b)/i, m=>/^[123]\s*[º°]?\s*$/.test(m) ? m : "")   // numeração da lista (não o 1º/2º/3º do posto)
+      .replace(/\bGRADE\s*([AB])\b/i, (_,x)=>{ g = x.toUpperCase(); return ""; })
+      .replace(/\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}/g,"").replace(/\b\d[\d.\-\/]{4,}\b/g,"")   // telefone, matrícula, CPF
+      .trim()).filter(c=>{ if (/^[AB]$/i.test(c)){ g = c.toUpperCase(); return false; } return /[A-Za-zÀ-ú]{2,}/.test(c); });
+    let n = cel.join(" ").replace(/\s+/g," ").trim().toUpperCase().replace(/^[-–•*.\s]+|[-–,:.;\s]+$/g,"");
+    const k = n.search(POSTOS_RX); if (k > 0) n = n.slice(k);
+    if (n.length < 4 || n.split(" ").length < 2 && k < 0) return;
+    if (k < 0 && /^(N[º°O]?\.?\s|POSTO|GRAD|NOME|MATR|RELA[ÇC]|LISTA|MONITOR|CENTRO|CFAP|CFP\b|POL[ÍI]CIA|GOVERNO|ESTADO|SECRETARIA|DIRETORIA|COMANDO|ESCALA|BEL[ÉE]M|ASSINAD|DATA\b|OBS)/.test(n)) return;
+    if (visto.has(n)) return; visto.add(n); out.push({nome: n, grade: g, marcado: true});
+  });
+  return out;
+}
 function vServico(){
   const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje();
-  let h = `<div class="pagehead"><div><h1>Monitores e oficiais</h1><p class="dash-sub">Escalas que chegam por documento: envie o arquivo e confira antes de guardar.</p></div></div>`;
+  let h = `<div class="pagehead"><div><h1>Monitores e oficiais</h1><p class="dash-sub">Envie o documento e confira antes de guardar.</p></div></div>`;
+  if (p && p.tipo==="lista"){
+    const ja = (S.serv.lista||[]).length, n = p.linhas.filter(x=>x.marcado && x.nome.trim()).length;
+    return h + `<section class="panel destaque"><h2>Conferir: lista dos monitores <span class="pill info">${esc(p.nome)}</span></h2>
+      <p class="hint">${p.linhas.length ? "Confira e corrija os nomes. Só os marcados são guardados." : "Não encontrei nomes neste documento. Escreva abaixo ou mande o documento para ajustarmos a leitura."}</p>
+      <div class="tblwrap"><table class="tbl"><thead><tr><th></th><th>Monitor (posto/graduação e nome)</th></tr></thead><tbody>
+      ${p.linhas.map((x,i)=>`<tr><td><input type="checkbox" data-mon-campo="marcado" data-i="${i}"${x.marcado?" checked":""} aria-label="Guardar"></td>
+        <td><input value="${esc(x.nome)}" data-mon-campo="nome" data-i="${i}" aria-label="Monitor" style="width:100%"></td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="toolbar">${ja ? `<button class="btn grande" data-act="mon-guardar" data-modo="trocar">Trocar a lista por estes ${n}</button><button class="btn ghost" data-act="mon-guardar" data-modo="juntar">Juntar aos ${ja} da lista</button>`
+        : `<button class="btn grande" data-act="mon-guardar" data-modo="trocar">Guardar ${n} monitor(es)</button>`}
+        <button class="btn ghost" data-act="mon-linha">+ Acrescentar</button><button class="btn ghost" data-act="mon-cancelar">Cancelar</button></div>
+      ${p.texto ? `<details class="recolhe"><summary>Texto lido do documento</summary><pre style="white-space:pre-wrap;font-size:.8rem;max-height:240px;overflow:auto">${esc(String(p.texto).slice(0,6000))}</pre></details>` : ""}</section>`;
+  }
   if (p){
     const of = p.tipo==="oficiais";
     return h + `<section class="panel destaque"><h2>Conferir: ${of ? "escala dos oficiais" : "escala dos monitores"} <span class="pill info">${esc(p.nome)}</span></h2>
@@ -1480,9 +1510,21 @@ function vServico(){
           <td>${podeEscrever ? `<button class="btn ghost sm danger" data-serv="apagar" data-tipo="${tipo}" data-d="${d}" aria-label="Apagar ${fmt(d)}">✕</button>` : ""}</td></tr>`).join("")}
       </tbody></table></div>` : `<p class="muted" style="margin:0">Nada guardado para os próximos dias.</p>`}</section>`;
   };
+  const L = S.serv.lista || [], xl = (S.serv.docs||{}).lista;
+  const lista = `<section class="panel"><div class="ph"><h2>Lista dos monitores</h2>${L.length ? `<span class="pill ok">${L.length} monitor(es)</span>` : '<span class="pill warn">não enviada</span>'}</div>
+      <p class="hint" style="margin:0">Quem pode ser escalado como monitor. A escala dos monitores vai ser feita a partir desta lista.</p>
+      ${podeEscrever ? `<label class="drop-alt"><span class="btn">Enviar lista</span><input type="file" data-mon-arq accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
+        <span class="muted" style="font-size:.85rem">PDF, Word ou planilha</span></label>
+        <form class="toolbar" data-mon-form style="margin:0"><input id="mon-novo" placeholder="Ex.: 2º SGT PM FULANO" aria-label="Novo monitor" style="flex:1;min-width:0"><button class="btn ghost" type="submit">+ Acrescentar</button></form>` : ""}
+      ${L.length ? `<div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Nº</th><th>Monitor</th><th></th></tr></thead><tbody>
+        ${L.map((m,i)=>`<tr><td class="num">${i+1}</td><td>${esc(m.nome)}${m.grade ? ` <span class="pill info">${esc(m.grade)}</span>` : ""}</td>
+          <td>${podeEscrever ? `<button class="btn ghost sm danger" data-act="mon-rm" data-i="${i}" data-confirm aria-label="Apagar ${esc(m.nome)}">✕</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${xl ? `<p class="muted" style="margin:0;font-size:.85rem">Última lista: ${esc(xl.nome)} · ${fmt(String(xl.em).slice(0,10))}</p>` : ""}
+      ${podeEscrever ? `<div><button class="btn ghost sm danger" data-act="mon-apagar-tudo" data-confirm>Apagar a lista toda</button></div>` : ""}`
+      : `<p class="muted" style="margin:0">Nenhum monitor na lista.</p>`}</section>`;
   h += `<div class="cols2">${painel("oficiais", "Escala dos oficiais", "Oficial de Dia e Adjunto de cada dia. Entram sozinhos no documento da escala (se o campo da escala estiver vazio).")}
-    ${painel("monitores", "Escala dos monitores", "Monitores de serviço de cada dia. Aparecem no Início.")}</div>
-    <p class="hint">A escala dos alunos e as alterações virão do sistema do CFAP; aqui entram só as escalas que chegam em documento.</p>`;
+    ${lista}</div>`;
   return h;
 }
 document.addEventListener("change", async ev=>{
@@ -1499,6 +1541,17 @@ document.addEventListener("change", async ev=>{
     o.por = el.value.trim().toUpperCase(); try { await salvarServ(); } catch(_){ flash("Não foi possível guardar. Tente de novo.", "crit"); }
     render(); return;
   }
+  if (el.dataset && el.dataset.monArq != null && el.files && el.files[0]){
+    const f = el.files[0];
+    try { const texto = await textoServico(f); ui.servPrevia = {tipo: "lista", nome: f.name, texto, linhas: parseMonitores(texto)}; }
+    catch(err){ flash(`Não foi possível ler “${f.name}”.`, "crit"); }
+    el.value = ""; render(); return;
+  }
+  if (el.dataset && el.dataset.monCampo && ui.servPrevia && ui.servPrevia.tipo==="lista"){
+    const x = ui.servPrevia.linhas[+el.dataset.i]; if (!x) return;
+    if (el.type==="checkbox"){ x.marcado = el.checked; render(); } else x.nome = el.value.trim().toUpperCase().replace(/\s+/g," ");
+    return;
+  }
   if (el.dataset && el.dataset.servArq && el.files && el.files[0]){
     const f = el.files[0], tipo = el.dataset.servArq;
     try { const texto = await textoServico(f); ui.servPrevia = {tipo, nome: f.name, texto, linhas: parseServico(texto, tipo, ui.data || hoje())}; }
@@ -1511,6 +1564,16 @@ document.addEventListener("change", async ev=>{
     if (el.dataset.servCampo==="data") x.data = el.value;
     if (el.type==="checkbox") render();
   }
+});
+document.addEventListener("submit", async ev=>{
+  if (!ev.target.matches || !ev.target.matches("[data-mon-form]")) return;
+  ev.preventDefault();
+  const inp = $("#mon-novo"), nome = ((inp&&inp.value)||"").trim().toUpperCase().replace(/\s+/g," "); if (!nome) return;
+  const L = S.serv.lista = S.serv.lista || [];
+  if (L.some(m=>m.nome===nome)){ flash(`${nome} já está na lista.`, "warn"); render(); return; }
+  L.push({nome, grade: ""});
+  try { await salvarServ(); flash(`${nome} entrou na lista.`); } catch(_){ L.pop(); flash("Não foi possível guardar. Tente de novo.", "crit"); }
+  render(); setTimeout(()=>{ const i = $("#mon-novo"); if (i) i.focus(); }, 0);
 });
 document.addEventListener("click", async ev=>{
   const b = ev.target.closest && ev.target.closest("[data-serv]"); if (!b) return;
@@ -2022,6 +2085,23 @@ document.addEventListener("click", async ev=>{
     else if (act==="imp-encerrar"){ const i = S.imp.find(x=>x.id===b.dataset.id); if (i){ i.fim = addDias(hoje(),-1); if (i.fim < i.ini) S.imp = S.imp.filter(x=>x!==i); await salvarImp(); flash(`${nomeAl(i.n)}: hoje é o dia a mais; pode ser escalado a partir de ${fmt(voltaEm(i))}.`); } }
     else if (act==="apagar-exemplos"){ const k = S.imp.filter(i=>i.ex).length; S.imp = S.imp.filter(i=>!i.ex); await salvarImp(); flash(`${k} alteração(ões) de exemplo apagada(s). As outras continuam.`); }
     else if (act==="rm-imp"){ S.imp = S.imp.filter(i=>i.id!==b.dataset.id); await salvarImp(); flash("Impedimento removido."); }
+    else if (act==="mon-cancelar"){ ui.servPrevia = null; }
+    else if (act==="mon-linha" && ui.servPrevia){ ui.servPrevia.linhas.push({nome: "", grade: "", marcado: true}); }
+    else if (act==="mon-guardar" && ui.servPrevia){
+      const novos = ui.servPrevia.linhas.filter(x=>x.marcado && x.nome.trim()).map(x=>({nome: x.nome.trim(), grade: x.grade||""}));
+      if (!novos.length){ flash("Nenhum nome marcado.", "warn"); }
+      else {
+        const antes = S.serv.lista || [], L = b.dataset.modo==="juntar" ? [...antes] : [];
+        novos.forEach(m=>{ if (!L.some(x=>x.nome===m.nome)) L.push(m); });
+        S.serv.lista = L; S.serv.docs = S.serv.docs || {}; S.serv.docs.lista = {nome: ui.servPrevia.nome, em: new Date().toISOString()};
+        ui.servPrevia = null;
+        try { await salvarServ(); flash(`Lista dos monitores guardada: ${L.length} monitor(es).`); } catch(_){ S.serv.lista = antes; flash("Não foi possível guardar. Tente de novo.", "crit"); }
+      }
+    }
+    else if (act==="mon-rm"){ const L = S.serv.lista || [], m = L.splice(+b.dataset.i, 1)[0];
+      try { await salvarServ(); if (m) flash(`${m.nome} saiu da lista.`); } catch(_){ if (m) L.splice(+b.dataset.i, 0, m); flash("Não foi possível guardar. Tente de novo.", "crit"); } }
+    else if (act==="mon-apagar-tudo"){ const antes = S.serv.lista || []; S.serv.lista = [];
+      try { await salvarServ(); flash("A lista dos monitores foi apagada."); } catch(_){ S.serv.lista = antes; flash("Não foi possível apagar. Tente de novo.", "crit"); } }
     else if (act==="apagar-alunos"){ S.alunos = []; await salvarAlunos(); flash("Todos os alunos foram apagados."); }
     else if (act==="apagar-escalas"){ const ids = Object.keys(S.escalas); S.escalas = {}; if (db) for (const d of ids) await db.collection("escalas").doc(d).delete(); flash("Todas as escalas foram apagadas."); }
   } catch(err){ console.error(err);
@@ -3037,7 +3117,7 @@ setView();
   db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
   db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
-  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}}; renderSeguro(); }, ()=>{});
+  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : []}; renderSeguro(); }, ()=>{});
   db.doc("cfap/xerifes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.xer = {dias: v.dias||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
   db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
