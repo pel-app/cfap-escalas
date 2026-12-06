@@ -1290,9 +1290,10 @@ function vInicio(){
   const total = S.ativos.length, altH = cobre(d), altO = cobre(addDias(d,-1));
   const ativosN = new Set(S.ativos.map(a=>a.n)), fora = x => new Set(cobre(x).filter(i=>ativosN.has(i.n)).map(i=>i.n));
   const foraH = fora(d), foraAm = fora(am), noCfap = total - foraH.size, pct = Math.round(noCfap/total*100);
-  const voltamM = new Map(); S.imp.forEach(i=>{ if (i.fim===d && ativosN.has(i.n) && !foraAm.has(i.n)) voltamM.set(i.n, i.tipo); });
-  const vTipos = {}; voltamM.forEach(t=>{ vTipos[t] = (vTipos[t]||0)+1; });
-  const vSub = Object.entries(vTipos).sort((a,b)=>b[1]-a[1]).map(([t,q])=>`${esc(t)} ${q}`).join(" · ");
+  // todas as alterações ativas hoje no efetivo (soma de todas), as que começaram hoje e a conta por tipo
+  const altAtivas = altH.filter(i=>ativosN.has(i.n)), novasH = altAtivas.filter(i=>i.ini===d).length;
+  const aTipos = {}; altAtivas.forEach(i=>{ const t = String(i.tipo||"Outro").toUpperCase(); aTipos[t] = (aTipos[t]||0)+1; });
+  const aSub = Object.entries(aTipos).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([t,q])=>`${esc(t)} ${q}`).join(" · ");
   const semana = Array.from({length:7}, (_,k)=>addDias(d,k));
   const dif = foraH.size - fora(addDias(d,-1)).size;
   // oficiais e monitores de hoje (escala por documento + o que foi marcado aqui)
@@ -1300,15 +1301,18 @@ function vInicio(){
   const equipe = [["Oficial de Dia", (eH && eH.oficial) || svH.oficial], ["Adjunto", svH.adjunto], ...svH.monitores.map(m=>["Monitor", m])].filter(x=>x[1]);
   const stE = nome => (oc[nome]||{}).s || "presente";
   const faltou = equipe.filter(x=>stE(x[1])==="faltou").length, subst = equipe.filter(x=>stE(x[1])==="subst").length;
-  const eqSub = !equipe.length ? "escala não enviada" : [faltou ? `${faltou} faltou` : "", subst ? `${subst} substituído${subst>1?"s":""}` : ""].filter(Boolean).join(" · ") || "todos presentes";
+  const resumoEq = l => { const f = l.filter(x=>stE(x[1])==="faltou").length, s = l.filter(x=>stE(x[1])==="subst").length;
+    return {val: l.length ? `${l.length-f}<small> / ${l.length}</small>` : "—", f,
+      sub: !l.length ? "escala não enviada" : "presentes · " + ([f ? `${f} faltou` : "", s ? `${s} substituído${s>1?"s":""}` : ""].filter(Boolean).join(" · ") || "todos")}; };
+  const ofs = equipe.filter(x=>x[0]!=="Monitor"), mons = equipe.filter(x=>x[0]==="Monitor"), rO = resumoEq(ofs), rM = resumoEq(mons);
   // ---- números principais
   const anel = anelSvg;
   const kpi = (lbl, val, sub, cls, href, extra) => `<a class="db-kpi ${cls||""}" href="${href}">${extra||""}<span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
   h += `<section class="db-hero">${topo}<div class="db-kpis">
     ${kpi("Efetivo hoje", `${noCfap}<small> / ${total}</small>`, "alunos no CFAP hoje", "anel", "#alunos", `<span class="db-anelbox">${anel(pct)}<b>${pct}%</b></span>`)}
-    ${kpi("Alterações hoje", foraH.size, dif ? `${dif>0?"▲":"▼"} ${Math.abs(dif)} ${dif>0?"a mais":"a menos"} que ontem` : "igual a ontem", foraH.size ? "warn" : "", "#alteracoes")}
-    ${kpi("Voltam amanhã", voltamM.size, voltamM.size ? vSub : "ninguém volta amanhã", "", "#alteracoes")}
-    ${kpi("Oficiais e monitores", equipe.length ? `${equipe.length-faltou}<small> / ${equipe.length}</small>` : "—", equipe.length ? `presentes · ${eqSub}` : eqSub, faltou || !equipe.length ? "warn" : "", "#db-equipe")}
+    ${kpi("Alterações hoje", altAtivas.length, altAtivas.length ? `ativas no efetivo · ${novasH} nova${novasH===1?"":"s"} hoje${aSub ? `<br>${aSub}` : ""}` : "nenhuma alteração ativa", altAtivas.length ? "warn" : "", "#alteracoes")}
+    ${kpi("Oficiais", rO.val, ofs.length ? `${rO.sub}<br>${ofs.map(x=>esc(x[1].split(" (")[0])).join(" · ")}` : rO.sub, rO.f || !ofs.length ? "warn" : "", "#db-equipe")}
+    ${kpi("Monitores", rM.val, rM.sub, rM.f || !mons.length ? "warn" : "", "#db-equipe")}
   </div></section>`;
   // ---- precisa de atenção
   const al = [], ant = Math.max(1, +S.cfg.diasAntecedencia || 3);
