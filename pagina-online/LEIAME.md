@@ -149,7 +149,7 @@ cancelar à mão. Guarda o estado só no navegador (localStorage `cfap-simulador
 registrado_por,cancelada}]`, `xerifes{pel:n}`, `oficiais{oficial,adjunto}`, `monitores[]`, `ocorrencias[{nome,situacao,por}]`).
 Numeração padrão = alunos de teste (40 por pelotão, 601…3040); aceita a cópia dos dados das Escalas para usar a lista real.
 
-**Teste automático (dentro da própria página):** Alterações › "Abrir o sistema do CFAP (teste)" abre `#sistema` (`vSistema`).
+**Teste automático (dentro da própria página):** menu "🧪 Sistema do CFAP (teste)" (computador: no topo; celular: Mais) abre `#sistema` (`vSistema`). O quadro "De onde vêm as alterações" (`vXerifes`) não aparece mais.
 Ali se registra como xerife (quem registra, nº, tipo, início, dias/término, detalhe) e grava direto em `cfap/impedimentos`
 com `origem:"sistema"`, `teste:1`, id `sis-teste-…` (`registrarAlteracoes`, ações `sis-registrar`/`sis-apagar`): aparece
 sozinho na aba Alterações (mesmo banco, `onSnapshot`), sem arquivo. O simulador separado acima não grava aqui (cada página

@@ -1139,11 +1139,11 @@ function navMontar(){
     const n = document.createElement("nav"); n.className = "nav3"; n.setAttribute("aria-label","Seções");
     n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
       <a href="#documento" data-v="documento ajustes"><span class="ico" aria-hidden="true">▤</span>Escala</a>
-      <a href="#alteracoes" data-v="alteracoes sistema"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
+      <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
       <a class="so-pc" href="#escala" data-v="escala"><span class="ico" aria-hidden="true">📋</span>Lista das escalas</a>
       <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Monitores e oficiais</a>
-      <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
-      <a class="so-cel" href="#mais" data-v="mais escala servico alunos"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
+      <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>${window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap ? "" : '<a class="so-pc" href="#sistema" data-v="sistema"><span class="ico" aria-hidden="true">🧪</span>Sistema do CFAP (teste)</a>'}
+      <a class="so-cel" href="#mais" data-v="mais escala servico alunos sistema"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
   }
   if (NAV==="B"){
@@ -1168,6 +1168,7 @@ function itensMenu(tudo){
     + it("#escala","📋","Lista das escalas","Dias gerados, rascunhos e publicadas; trocar aluno")
     + it("#servico","🗂","Monitores e oficiais","Enviar o documento da escala dos monitores e dos oficiais")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
+    + (window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap ? "" : it("#sistema","🧪","Sistema do CFAP (teste)","Registrar como xerife: aparece sozinho em Alterações"))
     + (NAV==="A" ? "" : it("#ajustes","⚙","Configurações","Assinatura, escalante, dispositivo, brasões, cópia dos dados"));
 }
 function vMais(){
@@ -1779,7 +1780,7 @@ async function registrarAlteracoes(lista){
 function vSistema(){
   const d = hoje(), por = (()=>{ try { return localStorage.getItem("cfap-sis-por")||""; } catch(_){ return ""; } })();
   const lista = S.imp.filter(doSistema).sort((a,b)=>(b.em||"")<(a.em||"")?-1:1);
-  return `<div class="pagehead"><h1>Sistema do CFAP <span class="pill warn">teste</span></h1><a class="btn ghost" href="#alteracoes">‹ Voltar para Alterações</a></div>
+  return `<div class="pagehead"><h1>Sistema do CFAP <span class="pill warn">teste</span></h1><a class="btn ghost" href="#alteracoes">Ver em Alterações ›</a></div>
   <p class="hint">Esta tela faz o papel do <b>sistema do CFAP</b>, onde os xerifes registram as alterações. O que for registrado aqui <b>aparece sozinho</b> na aba Alterações e tira o aluno da escala, sem enviar arquivo.</p>
   ${podeEscrever ? `<section class="panel destaque"><h2>Registrar alteração (como xerife)</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
     <div class="field"><label for="s-por">Quem registra</label><input id="s-por" value="${esc(por)}" placeholder="Ex.: Xerife 10º pel" autocomplete="off"></div>
@@ -1817,7 +1818,8 @@ function vImp(){
         <td><input type="date" value="${x.fim}" data-chg="alt-campo" data-k="fim" data-i="${i}" aria-label="Término"></td></tr>`).join("")}
       </tbody></table></div></section>`;
   }
-  h += vXerifes();
+  // o quadro "De onde vêm as alterações" foi tirado a pedido do usuário (vXerifes fica sem uso); o sistema de teste fica em Mais
+  if (podeEscrever && S.imp.some(i=>i.ex)) h += `<div><button class="btn ghost sm danger" data-act="apagar-exemplos" data-confirm>Apagar as alterações de exemplo (${S.imp.filter(i=>i.ex).length})</button></div>`;
   if (podeEscrever) h += `<section class="panel"><h2>Lançar alterações aqui</h2>
     <label class="drop-alt"><span class="btn">Subir documento com as alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
       <span class="muted" style="font-size:.85rem">PDF, Word ou planilha, uma alteração por linha começando pelo número do aluno. Você confere antes de registrar.</span></label>
