@@ -84,6 +84,8 @@ def pagina(request):
         f'<script src="{static("pagina/ponte.js")}"></script>\n'
     )
     html = html.replace('<div id="raiz"></div>', '<div id="raiz"></div>\n' + ponte, 1)
+    html = html.replace("<title>Escalas CFAP</title>", '<title>CFAP</title><meta name="apple-mobile-web-app-title" content="CFAP">'
+                        '<meta name="application-name" content="CFAP"><meta name="mobile-web-app-capable" content="yes">', 1)
     resp = HttpResponse(html)
     resp["Cache-Control"] = "no-cache"
     from django.middleware.csrf import get_token

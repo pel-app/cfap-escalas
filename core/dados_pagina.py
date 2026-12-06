@@ -1,5 +1,5 @@
 """
-Traz para este sistema os dados da página online "Escalas CFAP" (claude.ai).
+Traz para este sistema os dados da página online "CFAP" (claude.ai).
 
 Na página: Ajustes › "Baixar cópia dos dados (.json)". Aqui: Importar › "Dados da página".
 

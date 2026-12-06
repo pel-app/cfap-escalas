@@ -7,8 +7,8 @@ from django.templatetags.static import static
 
 def manifesto(request):
     return JsonResponse({
-        "name": "Escalas CFAP",
-        "short_name": "Escalas CFAP",
+        "name": "CFAP",
+        "short_name": "CFAP",
         "description": "Escala de expediente e serviço interno, monitores e material do CFAP.",
         "lang": "pt-BR",
         "start_url": "/",

@@ -1,5 +1,5 @@
 /* App do CFAP: guarda as telas visitadas para abrir sem internet (só leitura) e mostra aviso quando offline. */
-const CACHE = "cfap-v2";
+const CACHE = "cfap-v3";
 const BASICO = ["/static/css/sistema.css", "/static/js/sistema.js", "/static/app/icone-192.png", "/offline/"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASICO)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}Acessos e delegações · Escalas CFAP{% endblock %}
+{% block titulo %}Acessos e delegações · CFAP{% endblock %}
 {% block conteudo %}
 <div class="pagehead"><h1>Acessos e delegações</h1>{% if pode.cadastros %}<a class="btn ghost sm" href="{% url 'admin:auth_user_changelist' %}">Gerenciar usuários</a>{% endif %}</div>
 <p class="hint">Um monitor pode passar a um aluno, por tempo limitado, uma tarefa que ele mesmo pode fazer. Por exemplo, o Aluno de Dia pode registrar atestados ou a cautela de material. A delegação termina sozinha no horário marcado e pode ser revogada antes. Tudo o que o aluno fizer aparece no registro como feito "por delegação de" quem delegou.</p>
