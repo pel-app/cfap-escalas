@@ -96,8 +96,8 @@ Mesmo padrão dos arquivos assinados no gov.br: `ESCALA DE SERVICO INTERNO CFP 2
 
 ## Conferir o dispositivo (link no PDF)
 
-O PDF da escala continua com uma página. Nos dias com dispositivo, a faixa amarela e o aviso pequeno abaixo da moldura
-("Conferir o desenho do DISPOSITIVO X: toque aqui") abrem o **PDF oficial dos dispositivos** ("DISPOSITIVOS CFP-2026"),
+O PDF da escala continua com uma página. Nos dias com dispositivo, o “CONFERIR” (azul, no fim da faixa amarela; a faixa
+inteira é o link) abre o **PDF oficial dos dispositivos** ("DISPOSITIVOS CFP-2026"),
 já na página do dispositivo do dia. Na página online: artifact **Dispositivos CFAP**
 (https://claude.ai/artifact/5EyGWpKFDfmeyor7mJid9o; arquivo `pagina-online/dispositivos.html` + o PDF publicado junto,
 `static/dispositivos/DISPOSITIVOS_CFP-2026.pdf`), com `#d1`, `#d2`, `#d3`. Precisa estar compartilhado por link.

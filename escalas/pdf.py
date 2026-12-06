@@ -175,24 +175,25 @@ def _desenhar(c, data, escala, secoes, cfg, k, link=None):
     c.setLineWidth(0.5)
     c.rect(X0, topo(y1), LARGURA, y1 - Y0)  # moldura em volta de tudo
 
-    # conferir o dispositivo: a faixa amarela e um aviso pequeno abaixo da moldura abrem a página do desenho
+    # conferir o dispositivo: “CONFERIR” na faixa amarela abre o PDF dos dispositivos
     if link and escala.dispositivo in (1, 2, 3):
         url = f"{link.split('#')[0]}#page={escala.dispositivo}"   # abre o PDF dos dispositivos na página do dia
         r = tabela.linha_destaque
         if r is not None:
+            # “CONFERIR” no fim da faixa amarela; a faixa inteira é o link
             y_lin = Y0 + alt_cab + sum(tabela.alturas[:r])
-            c.linkURL(url, (X0, topo(y_lin + tabela.alturas[r]), X0 + sum(COLUNAS[:4]), topo(y_lin)), relative=0, thickness=0)
-        aviso = f"Conferir o desenho do DISPOSITIVO {escala.dispositivo}: toque aqui"
-        azul = colors.Color(43 / 255, 108 / 255, 176 / 255)
-        c.setFont("Helvetica-Bold", 6.5)
-        c.setFillColor(azul)
-        aw = stringWidth(aviso, "Helvetica-Bold", 6.5)
-        ax, ay = X0 + LARGURA - aw, y1 + 9
-        c.drawString(ax, topo(ay), aviso)
-        c.setStrokeColor(azul)
-        c.setLineWidth(0.4)
-        c.line(ax, topo(ay + 1.4), ax + aw, topo(ay + 1.4))
-        c.linkURL(url, (ax, topo(ay + 3), ax + aw, topo(ay - 7)), relative=0, thickness=0)
+            alt, larg = tabela.alturas[r], sum(COLUNAS[:4])
+            azul = colors.Color(0, 70 / 255, 180 / 255)
+            t, tam = "CONFERIR", 6.6 * k
+            tw = stringWidth(t, "Helvetica-Bold", tam)
+            tx, ty = X0 + larg - tw - 6, y_lin + alt / 2 + tam * 0.35
+            c.setFont("Helvetica-Bold", tam)
+            c.setFillColor(azul)
+            c.drawString(tx, topo(ty), t)
+            c.setStrokeColor(azul)
+            c.setLineWidth(0.5)
+            c.line(tx, topo(ty + 1.3), tx + tw, topo(ty + 1.3))
+            c.linkURL(url, (X0, topo(y_lin + alt), X0 + larg, topo(y_lin)), relative=0, thickness=0)
         c.setFillColor(colors.black)
         c.setStrokeColor(colors.black)
     return y1

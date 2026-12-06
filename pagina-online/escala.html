@@ -718,13 +718,15 @@ function montarPDF(e, escala){
     const url = linkD.replace(/#.*$/, "") + "#d" + dispN;
     const iDest = montarGrade(e).filter(l=>!l.oculta).findIndex(l=>l.k==="turma_hdr");
     const tab = doc.lastAutoTable, celD = tab && tab.body && tab.body[iDest] && tab.body[iDest].cells[0];
-    if (celD && String((celD.raw && celD.raw.content) || "").trim()) doc.link(celD.x, celD.y, celD.width, celD.height, {url});
-    const aviso = `Conferir o desenho do DISPOSITIVO ${dispN}: toque aqui`;
-    doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.setTextColor(43,108,176);
-    const aw = doc.getTextWidth(aviso), ax = X0 + LARG - aw, ay = Y1 + 3.2;
-    doc.textWithLink(aviso, ax, ay, {url});
-    doc.setDrawColor(43,108,176); doc.setLineWidth(0.15); doc.line(ax, ay + 0.5, ax + aw, ay + 0.5);
-    doc.setTextColor(0); doc.setDrawColor(0);
+    if (celD && String((celD.raw && celD.raw.content) || "").trim()){
+      // “CONFERIR” no fim da faixa amarela; a faixa inteira é o link
+      doc.setFont("helvetica","bold"); doc.setFontSize(6.6*k); doc.setTextColor(0,70,180);
+      const t = "CONFERIR", tw = doc.getTextWidth(t), tx = celD.x + celD.width - tw - 2.2, ty = celD.y + celD.height/2 + 0.8*k;
+      doc.text(t, tx, ty);
+      doc.setDrawColor(0,70,180); doc.setLineWidth(0.18); doc.line(tx, ty + 0.45, tx + tw, ty + 0.45);
+      doc.link(celD.x, celD.y, celD.width, celD.height, {url});
+      doc.setTextColor(0); doc.setDrawColor(0);
+    }
   }
   doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: cfg.escalante || "CFAP"});
   return doc.output("blob");
@@ -1328,7 +1330,7 @@ function vAjustes(){
     <p class="hint">Próximos dias úteis: ${(()=>{ const out = []; let d = hoje(); while (out.length < 8){ const w = parse(d).getDay(); if (w!==0 && w!==6) out.push(`${DIAS_C[w]} ${fmt(d)}: ${dispositivoDo(d) ? "Disp. "+dispositivoDo(d) : "—"}`); d = addDias(d,1); } return out.join(" · "); })()}.
       Vale para as escalas geradas a partir de agora; uma escala já gerada muda ao clicar em <b>Refazer</b> ou é corrigida direto no <b>Documento</b>.</p>
     <div class="field"><label for="d-link">Link para o aluno conferir o desenho do dispositivo (no PDF)</label><input id="d-link" type="url" value="${esc(c.dispLink||"")}" data-cfg="dispLink" placeholder="vazio = o PDF sai sem o link"${dis}></div>
-    <p class="hint">No PDF, a faixa amarela do dispositivo e o aviso “Conferir o desenho do DISPOSITIVO X: toque aqui” (logo abaixo da moldura) abrem essa página já no dispositivo do dia. Apague o link para o PDF sair sem ele.</p>
+    <p class="hint">No PDF, o “CONFERIR” na faixa amarela do dispositivo abre essa página já no dispositivo do dia. Apague o link para o PDF sair sem ele.</p>
   </section>
   <section class="panel"><h2>Geração automática</h2><div class="form">
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>

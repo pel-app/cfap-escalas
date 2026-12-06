@@ -103,7 +103,7 @@ class Configuracao(models.Model):
     disp_local_3 = models.CharField("local do Dispositivo 3", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
     disp_link_pdf = models.BooleanField(
         "pôr no PDF o link para conferir o desenho do dispositivo", default=True,
-        help_text="A faixa amarela e o aviso “Conferir o desenho do DISPOSITIVO X: toque aqui” abrem o PDF dos dispositivos "
+        help_text="O “CONFERIR” na faixa amarela abre o PDF dos dispositivos "
                   "(endereço /dispositivos/, aberto a qualquer pessoa, sem login) já na página do dispositivo do dia.")
     disp_pdf = models.FileField(
         "PDF dos dispositivos", upload_to="dispositivos/", blank=True,

@@ -278,10 +278,10 @@ class DocumentoPdfTest(TestCase):
         self.assertRegex(texto, r"DISPOSITIVO [123] DE ORGANIZAÇÃO DA TROPA")
         self.assertIn("AL SD PM 601", texto)
         # link para conferir o desenho do dispositivo (faixa amarela + aviso abaixo da moldura)
-        self.assertIn("Conferir o desenho do DISPOSITIVO", texto)
+        self.assertIn("CONFERIR", texto)
         uris = [a.get_object()["/A"].get("/URI") for a in leitor.pages[0].get("/Annots", [])]
         n = EscalaDia.objects.get(data=SEGUNDA).dispositivo
-        self.assertEqual(uris, [f"http://testserver/dispositivos/#page={n}"] * 2)
+        self.assertEqual(uris, [f"http://testserver/dispositivos/#page={n}"])
         # o PDF dos dispositivos abre sem login
         self.client.logout()
         r = self.client.get(reverse("dispositivos"))
@@ -560,7 +560,7 @@ class EditorVisualTest(TestCase):
         for t in ("INSTRUÇÃO DE TIRO - ESTANDE", "CTSB", "UNIFORME: 5º A", "ESCALANTE: SD PM TESTE",
                   "DISPOSITIVO 1 DE ORGANIZAÇÃO DA TROPA"):
             self.assertIn(t, texto)
-        self.assertEqual(texto.replace("desenho do DISPOSITIVO", "").count("DISPOSITIVO"), 1)                  # só o destaque; a linha da turma foi tirada
+        self.assertEqual(texto.count("DISPOSITIVO"), 1)                  # só o destaque; a linha da turma foi tirada
         # Excel: azul com letra branca na manutenção
         wb = load_workbook(io.BytesIO(self.client.get(reverse("escala_xlsx"), {"data": SEGUNDA.isoformat()}).content))
         cel = next(c for l in wb.active.iter_rows() for c in l if c.value == "MANUTENÇÃO DO CFAP")
@@ -571,7 +571,7 @@ class EditorVisualTest(TestCase):
         regras.gerar_dia(terca)
         texto2 = texto_pdf(self.client, terca)
         self.assertIn("INSTRUÇÃO DE TIRO - ESTANDE", texto2)
-        self.assertEqual(texto2.replace("desenho do DISPOSITIVO", "").count("DISPOSITIVO"), 1)
+        self.assertEqual(texto2.count("DISPOSITIVO"), 1)
         adia = Funcao.objects.get(nome="Aluno de Dia")
         a1, a2 = (Servico.objects.get(data=d, funcao=adia, companhia__nome="2ª CIA", tipo="titular").aluno_id for d in (SEGUNDA, terca))
         self.assertNotEqual(a1, a2)
@@ -703,7 +703,7 @@ class DispositivoTest(TestCase):
         regras.gerar_dia(date(2026, 12, 1))
         e = EscalaDia.objects.get(data=date(2026, 12, 1))
         texto = texto_pdf(self.client, e.data)
-        self.assertEqual(texto.replace("desenho do DISPOSITIVO", "").count("DISPOSITIVO"), 1)
+        self.assertEqual(texto.count("DISPOSITIVO"), 1)
         self.assertIn("DISPOSITIVO 2 DE ORGANIZAÇÃO DA TROPA", texto)
         wb = load_workbook(io.BytesIO(self.client.get(reverse("escala_xlsx"), {"data": e.data.isoformat()}).content))
         cel = next(c for l in wb.active.iter_rows() for c in l if c.value == "DISPOSITIVO 2 DE ORGANIZAÇÃO DA TROPA")
