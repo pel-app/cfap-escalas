@@ -622,11 +622,11 @@ def editor_visual(request):
         return JsonResponse(_salvar_editor(request, escala, d))
 
     grade = montar_grade(data, escala, secoes, cfg)
-    larguras = [19.3, 15.3, 23.3, 23.1, 19.0]
+    larguras = [19.0, 15.6, 23.3, 23.2, 18.9]
     for l in grade:
         for c in l["celulas"]:
             c["colspan"] = c["c1"] - c["c0"] + 1
-            c["estilo"] = (f"background:#{c['fundo'] or 'FFFFFF'};color:#{c['cor']};font-size:{c['tam'] * 1.12:.1f}px;"
+            c["estilo"] = (f"background:#{c['fundo'] or 'FFFFFF'};color:#{c['cor']};font-size:{c['tam'] * 1.44:.1f}px;"
                            f"text-align:{c['alinhar']};vertical-align:{c['valign']};font-weight:{700 if c['negrito'] else 400};"
                            f"font-style:{'italic' if c['italico'] else 'normal'}")
             c["formato"] = {k: c[k] for k in ("alinhar", "valign", "negrito", "italico", "tam")}
@@ -691,7 +691,9 @@ def _salvar_editor(request, escala, d):
         if isinstance(e.get("italico"), bool):
             item["italico"] = e["italico"]
         try:
-            if 4 <= float(e.get("tam", 0)) <= 16:
+            if 3 <= float(e.get("pt", 0)) <= 14:
+                item["pt"] = round(float(e["pt"]), 1)
+            elif 4 <= float(e.get("tam", 0)) <= 16:
                 item["tam"] = round(float(e["tam"]), 1)
         except (TypeError, ValueError):
             pass

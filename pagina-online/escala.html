@@ -620,8 +620,8 @@ function montarPDF(e, escala){
   const M = MODELOS[e.modelo], cfg = S.cfg, k = escala, I = docInfo(e);
   // cores medidas no PDF oficial assinado
   const VERM=[250,95,95], CINZA=[231,230,230], CINZA_ESC=[217,217,217], AZUL=[214,220,228], AMAR=[255,255,0], BRANCO=[255,255,255];
-  const X0 = 7.5, LARG = 195;
-  const COLS = [0.193, 0.153, 0.233, 0.231, 0.19].map(f=>f*LARG);
+  const X0 = 8.04, LARG = 193.7, PT = 25.4/72;   // 1 ponto em mm
+  const COLS = [0.1904, 0.1559, 0.2328, 0.2318, 0.1891].map(f=>f*LARG);
   const C = (content, o={}) => ({content, colSpan:o.cs||1, rowSpan:o.rs||1,
       styles:Object.assign({fillColor:o.fill||BRANCO}, o.left?{halign:"left"}:{}, {fontSize:(o.size||7.2)*k}, o.normal?{fontStyle:"normal"}:{})});
   const al = v => v && v.n ? nomeAl(v.n).toUpperCase() : "—";
@@ -629,37 +629,36 @@ function montarPDF(e, escala){
   const get = (f,cia,v,t) => vs.find(x=>x.f===f && x.cia===cia && x.v===v && x.t===t);
 
   // ---- cabeçalho dentro da moldura
-  const Y0 = 19;  // a moldura começa na mesma altura do original
+  const Y0 = 54.5*PT;  // a moldura começa na mesma altura do original
   const linhas = cfg.cabecalho.split("\n").filter(Boolean);
-  const passo = 3.85*k;
-  let y = Y0 + 1.2;
+  const passo = 9.27*PT*k;
   doc.setTextColor(0);
-  linhas.forEach((l,i)=>{ doc.setFont("helvetica", i===linhas.length-1 ? "bold":"normal"); doc.setFontSize(9.6*k); doc.text(l, X0 + LARG/2, y + 2.9*k + i*passo, {align:"center"}); });
-  const altCab = Math.max(linhas.length*passo + 1.2, 13.5*k);
-  const brasao = (img, lado) => { try { const pr = doc.getImageProperties(img), h = altCab - 0.8, w = h * pr.width / pr.height;
-      doc.addImage(img, "PNG", lado==="esq" ? X0 + 0.8 : X0 + LARG - 0.8 - w, Y0 + 0.4, w, h); } catch(_){} };
+  linhas.forEach((l,i)=>{ doc.setFont("helvetica", i===linhas.length-1 ? "bold":"normal"); doc.setFontSize(7.6*k); doc.text(l, X0 + LARG/2, Y0 + 8.3*PT*k + i*passo, {align:"center"}); });
+  const altCab = Math.max(linhas.length*passo, 37*PT*k);
+  const brasao = (img, lado) => { try { const pr = doc.getImageProperties(img), h = lado==="esq" ? altCab + 1.2*PT : altCab - 1.2*PT, w = h * pr.width / pr.height;
+      doc.addImage(img, "PNG", lado==="esq" ? X0 - 0.5*PT : X0 + LARG - 9.8*PT - w, lado==="esq" ? Y0 - 0.5*PT : Y0 + 0.5*PT, w, h); } catch(_){} };
   if (S.bras.esq) brasao(S.bras.esq, "esq");
   if (S.bras.dir) brasao(S.bras.dir, "dir");
-  y = Y0 + altCab;
+  const y = Y0 + altCab;
 
   // ---- corpo: a mesma grade da aba Documento (com as mudanças feitas à mão)
   const body = corpoPDF(e, k);
+  doc.setLineHeightFactor(1.25);   // entrelinha do original (letra 5,6 → linha de 7,2 pontos)
 
   doc.autoTable({
     startY:y, margin:{left:X0, right:210-X0-LARG}, theme:"grid", body, tableWidth:LARG,
-    styles:{font:"helvetica", fontStyle:"bold", fontSize:6.6*k, cellPadding:{top:0.22*k, bottom:0.22*k, left:0.6, right:0.6},
-            halign:"center", valign:"middle", lineColor:[0,0,0], lineWidth:0.18, textColor:[0,0,0], overflow:"linebreak", minCellHeight:0},
+    styles:{font:"helvetica", fontStyle:"bold", fontSize:6.6*k, cellPadding:{top:0.1*PT*k, bottom:0.1*PT*k, left:1.2*PT, right:1.2*PT},
+            halign:"center", valign:"middle", lineColor:[0,0,0], lineWidth:0.4*PT, textColor:[0,0,0], overflow:"linebreak", minCellHeight:0},
     columnStyles:{0:{cellWidth:COLS[0]},1:{cellWidth:COLS[1]},2:{cellWidth:COLS[2]},3:{cellWidth:COLS[3]},4:{cellWidth:COLS[4]}}
   });
   // ---- assinatura dentro da moldura
   const fimTab = doc.lastAutoTable.finalY;
-  const yAss = fimTab + 13*k;
-  doc.setFont("helvetica","normal"); doc.setFontSize(6.8*k); doc.setTextColor(0);
+  const yAss = fimTab + 27.1*PT*k;
+  doc.setFont("helvetica","normal"); doc.setFontSize(5.6*k); doc.setTextColor(0);
   doc.text(cfg.assinante || "________________________________", X0 + LARG/2, yAss, {align:"center"});
-  doc.setFontSize(6*k);
-  doc.text(cfg.cargo || "", X0 + LARG/2, yAss + 2.8*k, {align:"center"});
-  const Y1 = yAss + 4.2*k;
-  doc.setDrawColor(0); doc.setLineWidth(0.25);
+  doc.text(cfg.cargo || "", X0 + LARG/2, yAss + 7*PT*k, {align:"center"});
+  const Y1 = fimTab + 35*PT*k;
+  doc.setDrawColor(0); doc.setLineWidth(0.5*PT);
   doc.rect(X0, Y0, LARG, Y1 - Y0);                       // moldura em volta de tudo
   doc.line(X0, fimTab, X0, Y1); doc.line(X0+LARG, fimTab, X0+LARG, Y1);
   if ((doc.getNumberOfPages() > 1 || Y1 > 287) && k > 0.5) return montarPDF(e, k - 0.05); // sempre numa página
@@ -755,7 +754,7 @@ async function baixarPDF(data){
   let blob;
   try {
     await garantirGeradorPDF();
-    blob = montarPDF(e, 0.84);  // gera a partir da escala exibida, com as mudanças feitas na tela
+    blob = montarPDF(e, 1);  // tamanhos iguais aos do original; gera a partir da escala exibida, com as mudanças feitas na tela
     if (!blob || !blob.size) throw new Error("o arquivo saiu vazio");
   } catch(err){
     console.error("Falha ao gerar o PDF:", err);
@@ -1496,7 +1495,7 @@ function montarGrade(e){
   const VERM = COR.vermelho, CIN = COR.cinza, CIN2 = COR.cinza_escuro, AZC = COR.azul_claro;
   const get = (f,cia,v,t) => vs.find(x=>x.f===f && x.cia===cia && x.v===v && x.t===t);
   const al = v => v && v.n ? nomeAl(v.n).toUpperCase() : "—";
-  const C = (t, c0, c1, o) => Object.assign({t: String(t==null?"":t), c0, c1: c1==null ? c0 : c1, rs:1, tam:7.2, fundo:null, cor:"000000", esq:false, tipo:"fixo"}, o||{});
+  const C = (t, c0, c1, o) => Object.assign({t: String(t==null?"":t), c0, c1: c1==null ? c0 : c1, rs:1, tam:5.6, fundo:null, cor:"000000", esq:false, tipo:"fixo"}, o||{});
   const L = (k, secao, cel, ocultavel) => { cel.forEach(c=>{ if (!c.k) c.k = k+":"+c.c0; }); linhas.push({k, secao, cel, ocultavel: !!ocultavel}); };
   const ref = (v, rot) => ({f:v.f, cia:v.cia||"", v:v.v, t:v.t, rot: rot || rotuloVaga(v)});
   const aluno = (v, c0, k) => C(al(v), c0, c0, {tipo:"aluno", k, vagas: v ? [ref(v)] : []});
@@ -1504,74 +1503,74 @@ function montarGrade(e){
   (d.blocos||[]).forEach((b,i)=>{ const pb = prepararBlocoEd(b,i); if (pb) (blocos[pb.posicao] = blocos[pb.posicao] || []).push(pb); });
   const extras = pos => (blocos[pos]||[]).forEach(b=>{
     const sec = "extra:"+b.id;
-    if (b.titulo) L(`x${b.id}_titulo`, sec, [C(b.titulo,0,4,{tam:10, fundo: b.cor_titulo==="branco" ? null : COR[b.cor_titulo], cor: COR_TXT[b.cor_texto_titulo], tipo:"extra", bloco:b.id, parte:"titulo"})]);
+    if (b.titulo) L(`x${b.id}_titulo`, sec, [C(b.titulo,0,4,{tam:7.6, fundo: b.cor_titulo==="branco" ? null : COR[b.cor_titulo], cor: COR_TXT[b.cor_texto_titulo], tipo:"extra", bloco:b.id, parte:"titulo"})]);
     if (b.colunas.length>1 || (b.colunas.length && b.linhas.length))
-      L(`x${b.id}_cols`, sec, b.colunas.map((t,j)=>C(t, b.faixas[j][0], b.faixas[j][1], {tam:8.4, fundo: b.cor_colunas==="branco" ? null : COR[b.cor_colunas], tipo:"extra", bloco:b.id, parte:"coluna", j})));
+      L(`x${b.id}_cols`, sec, b.colunas.map((t,j)=>C(t, b.faixas[j][0], b.faixas[j][1], {tam:6.6, fundo: b.cor_colunas==="branco" ? null : COR[b.cor_colunas], tipo:"extra", bloco:b.id, parte:"coluna", j})));
     const topo = {}; b.mesclas.forEach((gs,j)=>gs.forEach(([t,f])=>{ topo[t+","+j] = f-t+1; }));
     b.linhas.forEach((cels,r)=>L(`x${b.id}_l${r}`, sec, b.faixas.map((fx,j)=>(r+","+j) in topo
-      ? C(cels[j], fx[0], fx[1], {tam:6.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j}) : null).filter(Boolean)));
-    b.notas.forEach((n,r)=>L(`x${b.id}_n${r}`, sec, [C(n,0,4,{tam:6.8, esq:true, tipo:"extra", bloco:b.id, parte:"nota", r})]));
+      ? C(cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j}) : null).filter(Boolean)));
+    b.notas.forEach((n,r)=>L(`x${b.id}_n${r}`, sec, [C(n,0,4,{tam:5.6, esq:true, tipo:"extra", bloco:b.id, parte:"nota", r})]));
   });
 
-  L("titulo", "cabecalho", [C(I.titulo,0,4,{tam:10.5, fundo:VERM})]);
-  L("data", "cabecalho", [C(`DATA: ${fmtLongo(e.data)} (${DIAS[parse(e.data).getDay()]})\nOFICIAL DE DIA: ${e.oficial||"________________"}\nADJUNTO AO OF. DE DIA: ${e.adjunto||"________________"}`,0,4,{tam:8.6, fundo:CIN, tipo:"oficial"})]);
+  L("titulo", "cabecalho", [C(I.titulo,0,4,{tam:9.4, fundo:VERM})]);
+  L("data", "cabecalho", [C(`DATA: ${fmtLongo(e.data)} (${DIAS[parse(e.data).getDay()]})\nOFICIAL DE DIA: ${e.oficial||"________________"}\nADJUNTO AO OF. DE DIA: ${e.adjunto||"________________"}`,0,4,{tam:7.6, fundo:CIN, tipo:"oficial"})]);
   if (M.funcoes.includes("aux")){
     const a1 = get("aux",null,1,"tit"), a2 = get("aux",null,1,"sob");
-    L("aux", "cabecalho", [C(`${I.nomes.aux}: ${al(a1)}${a2 ? "  / SOBREAVISO: "+al(a2) : ""}`,0,4,{tam:8.6, tipo:"aluno",
+    L("aux", "cabecalho", [C(`${I.nomes.aux}: ${al(a1)}${a2 ? "  / SOBREAVISO: "+al(a2) : ""}`,0,4,{tam:7.6, tipo:"aluno",
       vagas: [a1 && ref(a1, I.nomes.aux), a2 && ref(a2, I.nomes.aux+" (sobreaviso)")].filter(Boolean)})], true);
   }
   extras("depois_cabecalho");
   const dispD = dispositivoDaEscala(e), destaque = d.destaque != null ? d.destaque : (dispD ? `DISPOSITIVO ${dispD} DE ORGANIZAÇÃO DA TROPA` : "");
-  if (destaque) L("turma_hdr", "turma", [C(destaque,0,3,{tam:8.6, fundo:COR.amarelo, cor:"FF0000"}), C("HORÁRIO",4,4,{tam:6.4, fundo:CIN2})]);
-  else L("turma_hdr", "turma", [C("",0,3,{fundo:CIN2}), C("HORÁRIO",4,4,{tam:6.4, fundo:CIN2})]);
-  I.turma.forEach((r,i)=>{ const [t,p,h] = (r.concat(["","",""])).slice(0,3); L(`turma_${i}`, "turma", [C(t,0,1,{tam:7}), C(p,2,3,{tam:6.6}), C(h,4,4,{tam:6})], true); });
+  if (destaque) L("turma_hdr", "turma", [C(destaque,0,3,{tam:7.6, fundo:COR.amarelo, cor:"FF0000"}), C("HORÁRIO",4,4,{tam:5.6, fundo:CIN2})]);
+  else L("turma_hdr", "turma", [C("",0,3,{fundo:CIN2}), C("HORÁRIO",4,4,{tam:5.6, fundo:CIN2})]);
+  I.turma.forEach((r,i)=>{ const [t,p,h] = (r.concat(["","",""])).slice(0,3); L(`turma_${i}`, "turma", [C(t,0,1,{tam:6.6}), C(p,2,3,{tam:5.6}), C(h,4,4,{tam:5.6})], true); });
   extras("depois_turma");
   if (M.funcoes.includes("baliz")){
     L("baliz_hdr", "balizamento", [C("FUNÇÃO",0,1,{fundo:CIN2}), C("ALUNOS",2,3,{fundo:CIN2}), C("HORÁRIO",4,4,{fundo:CIN2})]);
     const b = vs.filter(x=>x.f==="baliz").sort((a,c)=>a.v-c.v), n = Math.ceil(b.length/2);
     for (let i=0;i<n;i++){
       const cel = [C(I.nomes.baliz,0,1), aluno(b[2*i],2,`baliz_${i}:2`), b[2*i+1] ? aluno(b[2*i+1],3,`baliz_${i}:3`) : C("",3)];
-      if (i===0) cel.push(C(I.baliz,4,4,{tam:6, rs:n, k:"baliz_hor:4"}));
+      if (i===0) cel.push(C(I.baliz,4,4,{tam:5.6, rs:n, k:"baliz_hor:4"}));
       L(`baliz_${i}`, "balizamento", cel);
     }
   }
   extras("depois_balizamento");
-  L("adia_hdr", "aluno_de_dia", ["COMPANHIAS","PELOTÕES","ALUNO DE DIA","SOBREAVISO","HORÁRIO"].map((t,j)=>C(t,j,j,{tam:7, fundo:VERM})));
+  L("adia_hdr", "aluno_de_dia", ["COMPANHIAS","PELOTÕES","ALUNO DE DIA","SOBREAVISO","HORÁRIO"].map((t,j)=>C(t,j,j,{tam:5.6, fundo:VERM})));
   S.cias.forEach((c,i)=>{
     const fundo = i%2===0 ? CIN : null;   // como no original: 2ª, 4ª e 6ª CIA com cinza
-    const cel = [C(`${I.nomes.adia} DA ${c.nome}${M.sufixoCia||""}`,0,0,{tam:8.6, fundo}), C(faixa(c),1,1,{tam:8.6, fundo}),
+    const cel = [C(`${I.nomes.adia} DA ${c.nome}${M.sufixoCia||""}`,0,0,{tam:6.6, fundo}), C(faixa(c),1,1,{tam:6.6, fundo}),
       aluno(get("adia",c.nome,1,"tit"),2,`adia_${i}:2`), aluno(get("adia",c.nome,1,"sob"),3,`adia_${i}:3`)];
-    if (i===0) cel.push(C(I.adia,4,4,{tam:6.4, rs:S.cias.length, k:"adia_hor:4"}));
+    if (i===0) cel.push(C(I.adia,4,4,{tam:5.6, rs:S.cias.length, k:"adia_hor:4"}));
     L(`adia_${i}`, "aluno_de_dia", cel);
   });
   extras("depois_aluno_de_dia");
   const missoes = ["hast","dobra","mestre"].filter(f=>M.funcoes.includes(f));
   if (missoes.length){
-    L("missao_hdr", "missao", [C("MISSÃO",0,1,{tam:8.4, fundo:AZC}), C("ALUNO ESCALADO",2,2,{fundo:AZC}), C("ALUNO ESCALADO",3,3,{fundo:AZC}), C("HORÁRIO",4,4,{fundo:AZC})]);
+    L("missao_hdr", "missao", [C("MISSÃO",0,1,{tam:6.6, fundo:AZC}), C("ALUNO ESCALADO",2,2,{fundo:AZC}), C("ALUNO ESCALADO",3,3,{fundo:AZC}), C("HORÁRIO",4,4,{fundo:AZC})]);
     missoes.forEach((f,i)=>{
-      const cel = [C(I.nomes[f],0,1,{tam:6.8, fundo:AZC}), aluno(get(f,null,1,"tit"),2,`missao_${f}:2`), aluno(get(f,null,2,"tit"),3,`missao_${f}:3`)];
-      if (i===0) cel.push(C(I.missao,4,4,{tam:6.4, rs:missoes.length, k:"missao_hor:4"}));
+      const cel = [C(I.nomes[f],0,1,{tam:5.6, fundo:AZC}), aluno(get(f,null,1,"tit"),2,`missao_${f}:2`), aluno(get(f,null,2,"tit"),3,`missao_${f}:3`)];
+      if (i===0) cel.push(C(I.missao,4,4,{tam:5.6, rs:missoes.length, k:"missao_hor:4"}));
       L(`missao_${f}`, "missao", cel);
     });
   }
   extras("depois_missao");
   if (e.manut && e.manut.length){
-    L("manut_titulo", "manutencao", [C("MANUTENÇÃO DO CFAP",0,4,{tam:10, fundo:VERM})]);
-    L("manut_hdr", "manutencao", [C("LOCAL",0,2,{tam:8.4, fundo:CIN}), C("PELOTÕES",3,4,{tam:8.4, fundo:CIN})]);
+    L("manut_titulo", "manutencao", [C("MANUTENÇÃO DO CFAP",0,4,{tam:7.6, fundo:VERM})]);
+    L("manut_hdr", "manutencao", [C("LOCAL",0,2,{tam:6.6, fundo:CIN}), C("PELOTÕES",3,4,{tam:6.6, fundo:CIN})]);
     const por = {}, ordem = [];
     e.manut.forEach(m=>{ if (!por[m.local]){ por[m.local] = []; ordem.push(m.local); } por[m.local].push(m.p); });
-    ordem.forEach((l,i)=>L(`manut_${i}`, "manutencao", [C(l,0,2,{tam:8.2}), C(por[l].map(p=>p ? p+"° PELOTÃO" : "—").join("/ "),3,4,{tam:8.2, tipo:"dados"})], true));
+    ordem.forEach((l,i)=>L(`manut_${i}`, "manutencao", [C(l,0,2,{tam:6.6}), C(por[l].map(p=>p ? p+"° PELOTÃO" : "—").join("/ "),3,4,{tam:6.6, tipo:"dados"})], true));
   }
   extras("depois_manutencao");
   I.textos.forEach((bloco,bi)=>{
     const ls = String(bloco||"").split("\n").map(x=>x.trim()).filter(Boolean);
     if (!ls.length) return;
-    if (/^OBS/i.test(ls[0])) L(`txt_${bi}_0`, "textos", [C(ls.join(" "),0,4,{tam:6.4, fundo:COR.amarelo})], true);
-    else { L(`txt_${bi}_0`, "textos", [C(ls[0],0,4,{tam:6.8, fundo:CIN})], true); ls.slice(1).forEach((l,i)=>L(`txt_${bi}_${i+1}`, "textos", [C(l,0,4,{tam:6.8, esq:true})], true)); }
+    if (/^OBS/i.test(ls[0])) L(`txt_${bi}_0`, "textos", [C(ls.join(" "),0,4,{tam:5.2, fundo:COR.amarelo})], true);
+    else { L(`txt_${bi}_0`, "textos", [C(ls[0],0,4,{tam:5.6, fundo:CIN})], true); ls.slice(1).forEach((l,i)=>L(`txt_${bi}_${i+1}`, "textos", [C(l,0,4,{tam:5.6, esq:true})], true)); }
   });
   extras("depois_textos");
-  if (e.obs) L("obs", "fim", [C("OBS.: "+e.obs,0,4,{tam:6, esq:true, tipo:"observacao"})]);
-  L("escalante", "fim", [C("ESCALANTE: "+(S.cfg.escalante||"________________"),0,4,{tam:6.8, esq:true})]);
+  if (e.obs) L("obs", "fim", [C("OBS.: "+e.obs,0,4,{tam:5.6, esq:true, tipo:"observacao"})]);
+  L("escalante", "fim", [C("ESCALANTE: "+(S.cfg.escalante||"________________"),0,4,{tam:5.6, esq:true})]);
 
   // mudanças feitas à mão
   const est = d.estilos || {}, txt = d.textosCel || {}, dia = d.textosDia || {}, ocultas = new Set(d.ocultas || []);
@@ -1582,7 +1581,7 @@ function montarGrade(e){
       c.alinhar = c.esq ? "left" : "center"; c.valign = "middle"; c.negrito = true; c.italico = false;
       if (s){ if ("fundo" in s) c.fundo = s.fundo || null; if (s.cor) c.cor = s.cor;
         if (ALINHA_ED.includes(s.alinhar)) c.alinhar = s.alinhar; if (VALIGN_ED.includes(s.valign)) c.valign = s.valign;
-        if (s.negrito === false) c.negrito = false; if (s.italico) c.italico = true; if (+s.tam >= 4 && +s.tam <= 16) c.tam = +s.tam; }
+        if (s.negrito === false) c.negrito = false; if (s.italico) c.italico = true; if (+s.pt >= 3 && +s.pt <= 14) c.tam = +s.pt; else if (+s.tam >= 4 && +s.tam <= 16) c.tam = Math.round(s.tam*8.4)/10; }
       if (c.tipo==="fixo" && c.k in txt) c.t = txt[c.k];
       if (c.tipo==="dados" && c.k in dia) c.t = dia[c.k];
     });
@@ -1693,7 +1692,7 @@ function vDocumento(){
     </div>
     <p class="hint ed-dica">Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…), que fica na tela até tocar no ✕. Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
   }
-  const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.12).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
+  const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.44).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
   h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-alcas" id="ed-alcas"></div><div class="ed-moldura">
     <div class="ed-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
@@ -1755,7 +1754,7 @@ function edBarra(){
   document.querySelectorAll(".ed-texto [data-ed]").forEach(b=>{ const a = b.dataset.ed;
     const on = a==="alinhar" ? c.alinhar===b.dataset.v : a==="valign" ? c.valign===b.dataset.v : a==="negrito" ? c.negrito : a==="italico" ? c.italico : null;
     if (on !== null) b.setAttribute("aria-pressed", on ? "true" : "false"); });
-  const tm = $("#ed-tam"); if (tm) tm.textContent = String(Math.round(c.tam*0.84*10)/10).replace(".", ",");
+  const tm = $("#ed-tam"); if (tm) tm.textContent = String(Math.round(c.tam*10)/10).replace(".", ",");
   rot.textContent = (ed.sel.length>1 ? ed.sel.length+" células · " : "") + ({fixo:"texto (vale daqui para frente)", aluno:"aluno — dois cliques para trocar",
     oficial:"Oficial / Adjunto (só deste dia)", dados:"pelotões da manutenção (só deste dia)", observacao:"observação (só deste dia)", extra:"seção acrescentada"}[c.tipo]||"");
   edMenu();
@@ -1853,7 +1852,7 @@ function edFormatar(acao, valor){
     else if (acao==="valign"){ s.valign = valor; c.valign = valor; td.style.verticalAlign = valor; }
     else if (acao==="negrito"){ const v = !prim.negrito; s.negrito = v; c.negrito = v; td.style.fontWeight = v ? 700 : 400; }
     else if (acao==="italico"){ const v = !prim.italico; s.italico = v; c.italico = v; td.style.fontStyle = v ? "italic" : "normal"; }
-    else if (acao==="maior" || acao==="menor"){ const t = Math.min(16, Math.max(4, Math.round(((s.tam || c.tam) + (acao==="maior" ? 0.6 : -0.6))*10)/10)); s.tam = t; c.tam = t; td.style.fontSize = (t*1.12).toFixed(1)+"px"; }
+    else if (acao==="maior" || acao==="menor"){ const t = Math.min(14, Math.max(3, Math.round((c.tam + (acao==="maior" ? 0.5 : -0.5))*10)/10)); s.pt = t; delete s.tam; c.tam = t; td.style.fontSize = (t*1.44).toFixed(1)+"px"; }
   });
   edBarra(); edMudou();
 }

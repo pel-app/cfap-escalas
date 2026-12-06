@@ -104,7 +104,7 @@
       const on = a === "alinhar" ? f.alinhar === b.dataset.v : a === "valign" ? f.valign === b.dataset.v : a === "negrito" ? !!f.negrito : a === "italico" ? !!f.italico : null;
       if (on !== null) b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    const tm = document.getElementById("ed-tam"); if (tm && f.tam) tm.textContent = String(Math.round(f.tam * 0.84 * 10) / 10).replace(".", ",");
+    const tm = document.getElementById("ed-tam"); if (tm && f.tam) tm.textContent = String(Math.round(f.tam * 10) / 10).replace(".", ",");
     const ext = d.tipo === "extra" && bloco(d.bloco);
     ativarSecao(!!ext);
     if (ext) document.getElementById("ed-posicao").value = ext.posicao || "depois_balizamento";
@@ -244,8 +244,8 @@
       else if (acao === "negrito") { e.negrito = f.negrito = !prim.negrito; td.style.fontWeight = f.negrito ? 700 : 400; }
       else if (acao === "italico") { e.italico = f.italico = !prim.italico; td.style.fontStyle = f.italico ? "italic" : "normal"; }
       else if (acao === "maior" || acao === "menor") {
-        const t = Math.min(16, Math.max(4, Math.round(((e.tam || f.tam || 7.2) + (acao === "maior" ? 0.6 : -0.6)) * 10) / 10));
-        e.tam = f.tam = t; td.style.fontSize = (t * 1.12).toFixed(1) + "px";
+        const t = Math.min(14, Math.max(3, Math.round(((f.tam || 5.6) + (acao === "maior" ? 0.5 : -0.5)) * 10) / 10));
+        e.pt = f.tam = t; delete e.tam; td.style.fontSize = (t * 1.44).toFixed(1) + "px";
       }
       td.dataset.c = JSON.stringify(d);
     });

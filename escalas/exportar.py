@@ -108,7 +108,7 @@ def escala_xlsx(data, escala, secoes, cfg, dia_nome):
             r0, r1 = ini + r, ini + min(r + c["rs"] - 1, len(grade) - 1)
             if c1 > c0 or r1 > r0:
                 ws.merge_cells(start_row=r0, start_column=c0, end_row=r1, end_column=c1)
-            tam = round(c["tam"] * 1.05 * 2) / 2
+            tam = round(c["tam"] * 1.35 * 2) / 2   # a planilha sai reduzida na impressão, como a original
             cel = ws.cell(row=r0, column=c0, value=c["texto"])
             cel.font = Font(name="Arial", size=tam, bold=c["negrito"], italic=c["italico"], color=c["cor"])
             cel.alignment = Alignment(horizontal=c["alinhar"], vertical={"top": "top", "middle": "center", "bottom": "bottom"}[c["valign"]],
