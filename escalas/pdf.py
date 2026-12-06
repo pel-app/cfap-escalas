@@ -63,6 +63,8 @@ def _montar(data, escala, secoes, cfg, k):
 
     grade = linhas_visiveis(montar_grade(data, escala, secoes, cfg))
     n = len(grade)
+    linha_destaque = next((r for r, l in enumerate(grade) if l.get("chave") == "turma_hdr"
+                           and any(c["c0"] == 0 and (c["texto"] or "").strip() for c in l["celulas"])), None)
     linhas = [[""] * 5 for _ in range(n)]
     estilos = []
     largura_cel = {}     # (linha, coluna) -> largura real da célula (com as colunas mescladas)
@@ -127,10 +129,12 @@ def _montar(data, escala, secoes, cfg, k):
 
     tabela = Table(linhas, colWidths=COLUNAS, rowHeights=alturas)
     tabela.setStyle(TableStyle(estilos))
+    tabela.linha_destaque = linha_destaque
+    tabela.alturas = alturas
     return tabela
 
 
-def _desenhar(c, data, escala, secoes, cfg, k):
+def _desenhar(c, data, escala, secoes, cfg, k, link=None):
     """Desenha a página. Devolve onde a moldura terminou (medido do topo)."""
     def topo(y):  # o reportlab mede de baixo para cima
         return PAGINA_A - y
@@ -170,10 +174,31 @@ def _desenhar(c, data, escala, secoes, cfg, k):
 
     c.setLineWidth(0.5)
     c.rect(X0, topo(y1), LARGURA, y1 - Y0)  # moldura em volta de tudo
+
+    # conferir o dispositivo: a faixa amarela e um aviso pequeno abaixo da moldura abrem a página do desenho
+    if link and escala.dispositivo in (1, 2, 3):
+        url = f"{link.split('#')[0]}#d{escala.dispositivo}"
+        r = tabela.linha_destaque
+        if r is not None:
+            y_lin = Y0 + alt_cab + sum(tabela.alturas[:r])
+            c.linkURL(url, (X0, topo(y_lin + tabela.alturas[r]), X0 + sum(COLUNAS[:4]), topo(y_lin)), relative=0, thickness=0)
+        aviso = f"Conferir o desenho do DISPOSITIVO {escala.dispositivo}: toque aqui"
+        azul = colors.Color(43 / 255, 108 / 255, 176 / 255)
+        c.setFont("Helvetica-Bold", 6.5)
+        c.setFillColor(azul)
+        aw = stringWidth(aviso, "Helvetica-Bold", 6.5)
+        ax, ay = X0 + LARGURA - aw, y1 + 9
+        c.drawString(ax, topo(ay), aviso)
+        c.setStrokeColor(azul)
+        c.setLineWidth(0.4)
+        c.line(ax, topo(ay + 1.4), ax + aw, topo(ay + 1.4))
+        c.linkURL(url, (ax, topo(ay + 3), ax + aw, topo(ay - 7)), relative=0, thickness=0)
+        c.setFillColor(colors.black)
+        c.setStrokeColor(colors.black)
     return y1
 
 
-def escala_pdf(data, escala, secoes, cfg, dia_nome):
+def escala_pdf(data, escala, secoes, cfg, dia_nome, link_dispositivo=None):
     """PDF de uma página. Se o conteúdo não couber, reduz tudo um pouco e tenta de novo."""
     from .nomes import nome_base
     titulo = nome_base(data)
@@ -183,7 +208,7 @@ def escala_pdf(data, escala, secoes, cfg, dia_nome):
         c = canvas.Canvas(saida, pagesize=A4)
         c.setTitle(titulo)
         c.setAuthor(cfg.escalante or "CFAP")
-        fim = _desenhar(c, data, escala, secoes, cfg, k)
+        fim = _desenhar(c, data, escala, secoes, cfg, k, link_dispositivo)
         if fim <= LIMITE or k <= 0.5:
             c.showPage()
             c.save()

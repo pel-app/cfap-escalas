@@ -101,6 +101,10 @@ class Configuracao(models.Model):
     disp_local_1 = models.CharField("local do Dispositivo 1", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
     disp_local_2 = models.CharField("local do Dispositivo 2", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
     disp_local_3 = models.CharField("local do Dispositivo 3", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
+    disp_link_pdf = models.BooleanField(
+        "pôr no PDF o link para conferir o desenho do dispositivo", default=True,
+        help_text="A faixa amarela e o aviso “Conferir o desenho do DISPOSITIVO X: toque aqui” abrem a página /dispositivos/ "
+                  "(aberta a qualquer pessoa, sem login) já no dispositivo do dia.")
 
     def dispositivo_do(self, data):
         """Dispositivo (1, 2 ou 3) do dia útil, ou None (fim de semana / não usar)."""

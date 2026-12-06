@@ -93,3 +93,11 @@ Mais › Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa al
 Mesmo padrão dos arquivos assinados no gov.br: `ESCALA DE SERVICO INTERNO CFP 2026.27 - 06.12.26 (DOMINGO).pdf`
 (turma tirada de Ajustes › Turma, sem acentos). Depois de assinado vira
 `ESCALA_DE_SERVICO_INTERNO_CFP_2026.27_-_06.12.26_%28DOMINGO%29_assinado.pdf`. No Python: `escalas/nomes.py`.
+
+## Conferir o dispositivo (link no PDF)
+
+O PDF continua com uma página. Nos dias com dispositivo, a faixa amarela e o aviso pequeno abaixo da moldura
+("Conferir o desenho do DISPOSITIVO X: toque aqui") abrem a página **Dispositivos CFAP**
+(https://claude.ai/artifact/5EyGWpKFDfmeyor7mJid9o, arquivo `pagina-online/dispositivos.html`) já no dispositivo do dia (`#d1`, `#d2`, `#d3`).
+Essa página precisa estar compartilhada por link. O link fica em Ajustes › Dispositivo (`dispLink`; vazio = sem link).
+No Python: página pública `/dispositivos/` (sem login) e Configuração › `disp_link_pdf`.

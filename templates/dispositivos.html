@@ -1,0 +1,94 @@
+{% verbatim %}
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dispositivos CFAP</title>
+<style>
+/* VOICE work: consulta rápida do aluno pelo celular, aberta pelo link do PDF da escala
+   IDEA a folha "DISPOSITIVOS DE ORGANIZAÇÃO DA TROPA" do Corpo de Alunos
+   PICTURE a formação no Parque da Cidade (vanguarda → retaguarda), em grade de pelotões
+   COLOUR branco, tinta azul-marinho, faixa vermelha, CIA amarelo-claro, PEL azul-claro
+   TYPE Arial/Helvetica, como no documento oficial
+   LAYOUT seletor 1·2·3 no topo, formação logo abaixo, ordem de saída para o CFAP; no celular a grade encolhe */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10151d);--ink:light-dark(#1f3864,#dbe6f7);--txt:light-dark(#222,#e6e9ee);--muted:light-dark(#6b7280,#9aa4b2);--red:light-dark(#a6192e,#c8374c);--cia:light-dark(#fcefc7,#4a3f1c);--pel:light-dark(#eef3fa,#1c2738);--eixo:light-dark(#e4e7ec,#2a313c);--line:light-dark(#96a0af,#3d4757);--box:light-dark(#dee9f5,#18263a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--txt);font:16px/1.5 Arial,Helvetica,sans-serif;overflow-x:clip;margin:0}
+.band{max-width:1000px;margin:0 auto;padding-block:20px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1{color:var(--ink);font-size:clamp(20px,4vw,28px);line-height:1.15;margin:0 0 4px;text-align:center}
+.sub{color:var(--muted);text-align:center;margin:0 0 16px;font-size:14px}
+.tabs{display:flex;gap:8px;justify-content:center;align-items:center;margin:0 0 16px}
+.rot{font-weight:700;color:var(--ink);margin-right:4px}
+.tabs button{font:700 18px Arial,Helvetica,sans-serif;min-height:48px;min-width:56px;padding:0 12px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tabs button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.faixa{background:var(--red);color:#fff;font-weight:700;padding:6px 12px;font-size:15px}
+.local{color:var(--ink);font-weight:700;text-align:center;margin:10px 0 2px;text-decoration:underline;text-underline-offset:3px}
+.lado{color:var(--muted);font-size:13px;text-align:center;letter-spacing:.02em}
+.grade{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,.8fr) repeat(5,minmax(0,1fr));grid-template-columns:minmax(0,1.05fr) repeat(5,minmax(0,1fr)) minmax(0,.75fr) repeat(5,minmax(0,1fr)) minmax(0,1.05fr);border-left:1px solid var(--line);border-top:1px solid var(--line);margin:4px 0}
+.grade div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:62px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;color:var(--ink);font-size:13px;line-height:1.15;background:var(--pel);padding:2px}
+.grade .c{background:var(--cia)}
+.grade .e{background:var(--eixo);color:var(--muted);font-size:10px;overflow:hidden}
+.grade .v{background:var(--pel)}
+.legenda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);margin:14px 0 0;font-size:13px}
+.legenda span{padding:8px 6px;text-align:center;border-right:1px solid var(--line)}
+.legenda span:last-child{border-right:0}
+.ordem{background:var(--box);border:2px solid var(--ink);color:var(--ink);font-weight:700;padding:12px 14px;line-height:1.9;font-size:15px}
+.ordem b{white-space:nowrap}
+.seta{color:var(--red);padding:0 4px}
+.obs{font-size:13px;color:var(--muted);margin:12px 0 0}
+.rodape{text-align:center;color:var(--muted);font-size:13px;margin-top:22px}
+@media(max-width:600px){.grade div{min-height:54px;font-size:11px}.grade .e{font-size:8px}.p{display:none}.legenda{font-size:12px}.ordem{font-size:14px}}
+</style>
+
+</head><body>
+<main class="band">
+  <h1>Dispositivos de organização da tropa</h1>
+  <p class="sub">CFAP · Corpo de Alunos. O número do dispositivo do dia está na faixa amarela da escala.</p>
+  <div class="tabs" role="group" aria-label="Escolher o dispositivo">
+    <span class="rot">Dispositivo</span>
+    <button type="button" id="b1" data-n="1" aria-label="Dispositivo 1">1</button>
+    <button type="button" id="b2" data-n="2" aria-label="Dispositivo 2">2</button>
+    <button type="button" id="b3" data-n="3" aria-label="Dispositivo 3">3</button>
+  </div>
+  <div class="faixa" id="titulo">DISPOSITIVO 1</div>
+  <p class="local">• PARQUE DA CIDADE</p>
+  <div class="lado">VANGUARDA</div>
+  <div class="grade" id="grade" aria-label="Formação dos pelotões"></div>
+  <div class="lado">RETAGUARDA</div>
+  <div class="legenda"><span style="background:var(--cia)">Companhia (CIA)</span><span style="background:var(--pel)">Pelotão (PEL)</span><span style="background:var(--eixo)">Eixo central</span></div>
+  <p class="local" style="margin-top:22px">• CFAP</p>
+  <p class="lado" style="margin:0 0 6px">Ordem de saída do Parque da Cidade para o CFAP</p>
+  <div class="ordem" id="ordem"></div>
+  <p class="obs"><b>Observação:</b> a disposição gráfica representa a distribuição dos Pelotões por Companhia, conforme o dispositivo indicado.</p>
+  <p class="rodape">CFAP – Centro de Formação e Aperfeiçoamento de Praças</p>
+</main>
+
+<script>
+{
+  const seq = (a,b) => { const r=[]; for (let i=a; a<=b ? i<=b : i>=b; i += a<=b?1:-1) r.push(i); return r; };
+  // cada linha: CIA da esquerda, 5 pelotões, [eixo], 5 pelotões, CIA da direita (documento do Chefe do Corpo de Alunos)
+  const D = {
+    1:{linhas:[["3ª CIA",15,14,13,12,11,10,9,8,7,6,"2ª CIA"],["5ª CIA",25,24,23,22,21,20,19,18,17,16,"4ª CIA"],["","","","","","",30,29,28,27,26,"6ª CIA"]], ordem:seq(6,30)},
+    2:{linhas:[["5ª CIA",21,22,23,24,25,26,27,28,29,30,"6ª CIA"],["3ª CIA",11,12,13,14,15,16,17,18,19,20,"4ª CIA"],["","","","","","",10,9,8,7,6,"2ª CIA"]], ordem:seq(30,6)},
+    3:{linhas:[["5ª CIA",25,24,23,22,21,20,19,18,17,16,"4ª CIA"],["2ª CIA",10,9,8,7,6,30,29,28,27,26,"6ª CIA"],["","","","","","",15,14,13,12,11,"3ª CIA"]], ordem:seq(16,30).concat(seq(6,15))}
+  };
+  const cel = (v, i) => {
+    if (i === 0 || i === 11) return `<div class="c">${v ? v.replace(" ", "<br>") : ""}</div>`;
+    return `<div class="v">${v === "" ? "" : `${v}º<span class="p">&nbsp;PEL</span>`}</div>`;
+  };
+  function mostrar(n){
+    const d = D[n];
+    document.getElementById("titulo").textContent = `DISPOSITIVO ${n}`;
+    document.getElementById("grade").innerHTML = d.linhas.map(l => l.slice(0,6).map(cel).join("")
+      + `<div class="e"><span class="p">EIXO<br>CENTRAL</span></div>` + l.slice(6).map((v,j)=>cel(v, j+6)).join("")).join("");
+    document.getElementById("ordem").innerHTML = d.ordem.map((p,i)=>`<b>${p}º PEL</b>${i < d.ordem.length-1 ? '<span class="seta">→</span>' : ""}`).join(" ");
+    [1,2,3].forEach(k => document.getElementById("b"+k).setAttribute("aria-pressed", String(k===n)));
+  }
+  const doHash = () => { const m = /^#d([123])$/.exec(location.hash); return m ? +m[1] : 1; };
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => { const n = +b.dataset.n; mostrar(n); try { history.replaceState(null, "", "#d"+n); } catch(_){} }));
+  addEventListener("hashchange", () => mostrar(doHash()));
+  mostrar(doHash());
+}
+</script>
+</body></html>
+{% endverbatim %}

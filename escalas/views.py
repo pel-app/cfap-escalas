@@ -128,7 +128,9 @@ def documento_pdf(request):
     if not escala:
         messages.warning(request, f"Não há escala gerada para {data:%d/%m/%Y}.")
         return voltar(data)
-    conteudo = escala_pdf(data, escala, secoes, Configuracao.atual(), NOMES_DIA[data.weekday()])
+    cfg = Configuracao.atual()
+    link = request.build_absolute_uri(reverse("dispositivos")) if cfg.disp_link_pdf else None
+    conteudo = escala_pdf(data, escala, secoes, cfg, NOMES_DIA[data.weekday()], link_dispositivo=link)
     resp = HttpResponse(conteudo, content_type="application/pdf")
     modo = "attachment" if request.GET.get("baixar") else "inline"
     resp["Content-Disposition"] = f'{modo}; filename="{nome_arquivo(data, "pdf")}"'
@@ -785,3 +787,8 @@ def vaga_definir_json(request, servico_id):
             return JsonResponse({"ok": False, "mensagem": f"Nenhum aluno com o número {numero}."})
     ok, msg = regras.definir_vaga(servico, aluno, request.user)
     return JsonResponse({"ok": ok, "mensagem": msg or "Aluno trocado."})
+
+
+def dispositivos(request):
+    """Desenho dos 3 dispositivos de organização da tropa. Aberto a qualquer pessoa (o aluno chega pelo link do PDF)."""
+    return render(request, "dispositivos.html")

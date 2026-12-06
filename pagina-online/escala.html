@@ -330,7 +330,9 @@ const CONFIG_PADRAO = {
   // assinadas: 30/11 = 3, 01/12 = 2, 02/12 = 1), subindo 1→2→3, fixo por dia da semana ou não usar.
   dispModo:"descendo", dispRefData:"2026-12-02", dispRefN:1,
   dispFixo1:1, dispFixo2:2, dispFixo3:3, dispFixo4:1, dispFixo5:2,
-  dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)"
+  dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)",
+  // página com o desenho dos 3 dispositivos; no PDF, a faixa amarela e o aviso abaixo da moldura abrem ela (vazio = não pôr)
+  dispLink:"https://claude.ai/artifact/5EyGWpKFDfmeyor7mJid9o"
 };
 // dispositivo de organização da tropa do dia (1, 2 ou 3), ou null (fim de semana / não usar)
 function diasUteisEntre(a, b){   // quantos dias úteis de a até b (negativo se b vem antes)
@@ -710,6 +712,20 @@ function montarPDF(e, escala){
   doc.rect(X0, Y0, LARG, Y1 - Y0);                       // moldura em volta de tudo
   doc.line(X0, fimTab, X0, Y1); doc.line(X0+LARG, fimTab, X0+LARG, Y1);
   if ((doc.getNumberOfPages() > 1 || Y1 > 287) && k > 0.5) return montarPDF(e, k - 0.05); // sempre numa página
+  // conferir o dispositivo: a faixa amarela e um aviso pequeno abaixo da moldura abrem a página do desenho
+  const dispN = dispositivoDaEscala(e), linkD = String(cfg.dispLink || "").trim();
+  if (dispN && /^https?:\/\//.test(linkD)){
+    const url = linkD.replace(/#.*$/, "") + "#d" + dispN;
+    const iDest = montarGrade(e).filter(l=>!l.oculta).findIndex(l=>l.k==="turma_hdr");
+    const tab = doc.lastAutoTable, celD = tab && tab.body && tab.body[iDest] && tab.body[iDest].cells[0];
+    if (celD && String((celD.raw && celD.raw.content) || "").trim()) doc.link(celD.x, celD.y, celD.width, celD.height, {url});
+    const aviso = `Conferir o desenho do DISPOSITIVO ${dispN}: toque aqui`;
+    doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.setTextColor(43,108,176);
+    const aw = doc.getTextWidth(aviso), ax = X0 + LARG - aw, ay = Y1 + 3.2;
+    doc.textWithLink(aviso, ax, ay, {url});
+    doc.setDrawColor(43,108,176); doc.setLineWidth(0.15); doc.line(ax, ay + 0.5, ax + aw, ay + 0.5);
+    doc.setTextColor(0); doc.setDrawColor(0);
+  }
   doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: cfg.escalante || "CFAP"});
   return doc.output("blob");
 }
@@ -1311,6 +1327,8 @@ function vAjustes(){
     </div>
     <p class="hint">Próximos dias úteis: ${(()=>{ const out = []; let d = hoje(); while (out.length < 8){ const w = parse(d).getDay(); if (w!==0 && w!==6) out.push(`${DIAS_C[w]} ${fmt(d)}: ${dispositivoDo(d) ? "Disp. "+dispositivoDo(d) : "—"}`); d = addDias(d,1); } return out.join(" · "); })()}.
       Vale para as escalas geradas a partir de agora; uma escala já gerada muda ao clicar em <b>Refazer</b> ou é corrigida direto no <b>Documento</b>.</p>
+    <div class="field"><label for="d-link">Link para o aluno conferir o desenho do dispositivo (no PDF)</label><input id="d-link" type="url" value="${esc(c.dispLink||"")}" data-cfg="dispLink" placeholder="vazio = o PDF sai sem o link"${dis}></div>
+    <p class="hint">No PDF, a faixa amarela do dispositivo e o aviso “Conferir o desenho do DISPOSITIVO X: toque aqui” (logo abaixo da moldura) abrem essa página já no dispositivo do dia. Apague o link para o PDF sair sem ele.</p>
   </section>
   <section class="panel"><h2>Geração automática</h2><div class="form">
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
