@@ -1139,7 +1139,7 @@ function navMontar(){
     const n = document.createElement("nav"); n.className = "nav3"; n.setAttribute("aria-label","Seções");
     n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
       <a href="#documento" data-v="documento ajustes"><span class="ico" aria-hidden="true">▤</span>Escala</a>
-      <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
+      <a href="#alteracoes" data-v="alteracoes sistema"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
       <a class="so-pc" href="#escala" data-v="escala"><span class="ico" aria-hidden="true">📋</span>Lista das escalas</a>
       <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Monitores e oficiais</a>
       <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
@@ -1179,21 +1179,14 @@ const doSistema = i => i.origem === "sistema";
 const pillOrigem = i => doSistema(i) ? ` <span class="pill info" title="${i.por ? "Registrado por "+esc(i.por)+" no sistema do CFAP" : "Registrado no sistema do CFAP"}">sistema do CFAP</span>` : "";
 function vXerifes(){
   const lig = ligadoCfap(), nS = S.imp.filter(doSistema).length;
-  return `<section class="panel xerifes"><div class="ph"><b>De onde vêm as alterações</b>${lig ? '<span class="pill ok">ligado ao sistema do CFAP</span>' : '<span class="pill warn">ligação em preparação</span>'}</div>
+  return `<section class="panel xerifes"><div class="ph"><b>De onde vêm as alterações</b>${lig ? '<span class="pill ok">ligado ao sistema do CFAP</span>' : '<span class="pill warn">teste: sistema do CFAP de teste</span>'}</div>
     <div class="fluxo">
       <div class="passo"><b>Quem registra</b><small>Xerifes, monitores, oficiais e qualquer pessoa com login no sistema do CFAP</small></div><span class="seta" aria-hidden="true">→</span>
       <div class="passo"><b>Sistema do CFAP</b><small>Alunos, FP e alterações (DM, licença, férias, missão, fora do CFAP…)</small></div><span class="seta" aria-hidden="true">→</span>
       <div class="passo"><b>Esta escala</b><small>Recebe sozinha e tira o aluno da escala do primeiro ao último dia</small></div>
     </div>
     <p class="hint" style="margin:0">${lig ? `As alterações <b>são lançadas pelos xerifes no sistema do CFAP</b> e aparecem aqui sozinhas (${nS} recebida(s)). Para corrigir ou apagar, é lá no sistema do CFAP.` : `Depois de ligado, <b>ninguém precisa lançar alteração aqui</b>: o que for registrado no sistema do CFAP aparece nesta tela.`} Aqui só entram por documento a <a href="#servico">escala dos monitores e dos oficiais</a>.</p>
-    ${podeEscrever ? `<label class="drop-alt"><span class="btn">Receber arquivo do sistema do CFAP</span><input type="file" id="sis-arq" hidden>
-      <span class="muted" style="font-size:.85rem">O arquivo do dia baixado no sistema do CFAP: alterações, xerifes, oficiais e monitores.</span></label>
-      <details class="recolhe"><summary><b>Ou colar o texto copiado do sistema do CFAP</b></summary>
-        <div class="field"><textarea id="sis-txt" rows="4" placeholder="Cole aqui o que foi copiado no sistema do CFAP"></textarea></div>
-        <div class="toolbar"><button class="btn ghost" data-act="sis-colar">Ler</button></div></details>` : ""}
-    ${podeEscrever && !lig ? `<details class="recolhe"><summary><b>Até a ligação: lançar por documento</b></summary>
-      <label class="drop-alt"><span class="btn">Enviar documento de alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
-      <span class="muted" style="font-size:.85rem">PDF, Word ou planilha. Entra marcado como <b>exemplo</b>.</span></label></details>` : ""}
+    ${lig ? "" : `<div class="toolbar"><a class="btn" href="#sistema">Abrir o sistema do CFAP (teste)</a><span class="muted" style="font-size:.85rem">Registre lá como se fosse o xerife: aparece aqui sozinho, na hora.</span></div>`}
     ${S.imp.some(i=>i.ex) && podeEscrever ? `<div><button class="btn ghost sm danger" data-act="apagar-exemplos" data-confirm>Apagar as alterações de exemplo (${S.imp.filter(i=>i.ex).length})</button></div>` : ""}</section>`;
 }
 // planilha de alterações: uma linha por alteração (número, tipo, início, fim, detalhe)
@@ -1216,7 +1209,7 @@ document.addEventListener("change", async ev=>{
   const f = ev.target.files[0];
   try {
     const l = parseAlteracoes(await textoAlteracoes(f), ui.data);
-    if (l.length){ l.forEach(x=>x.exemplo = true); ui.altPrevia = l; ui.altOrigem = f.name; }
+    if (l.length){ ui.altPrevia = l; ui.altOrigem = f.name; }
     else flash(`Nenhuma alteração encontrada em “${f.name}”. Cada linha precisa começar pelo número do aluno.`, "warn");
   } catch(_){ flash(`Não foi possível ler “${f.name}”.`, "crit"); }
   render();
@@ -1542,13 +1535,13 @@ const main = $("#main");
 function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
 function setView(){
   const h = location.hash.replace("#","");
-  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","servico","ajustes","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
+  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","sistema","servico","ajustes","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
   navMarcar();
   document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===ui.view ? "page":"false"));
   render();
 }
 function render(){
-  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, mais:vMais}[ui.view];
+  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, sistema:vSistema, servico:vServico, ajustes:vAjustes, mais:vMais}[ui.view];
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
@@ -1772,12 +1765,36 @@ function parseAlteracoes(texto, base){
 async function registrarAlteracoes(lista){
   let afetados = [];
   lista.forEach(x=>{
-    S.imp.push(Object.assign({id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), n:x.n, tipo:x.tipo, det:x.det||"", ini:x.ini, fim:x.fim, em:new Date().toISOString()}, x.exemplo ? {ex:1} : {}));
+    const id = (x.origem==="sistema" ? "sis-teste-" : "") + Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    S.imp.push(Object.assign({id, n:x.n, tipo:x.tipo, det:x.det||"", ini:x.ini, fim:x.fim, em:new Date().toISOString()}, x.exemplo ? {ex:1} : {},
+      x.origem==="sistema" ? {origem:"sistema", por:x.por||"", teste:1} : {}));
     Object.keys(S.escalas).filter(d=>d>=x.ini && d<=x.fim && servicosDe(d).some(v=>v.n===x.n)).forEach(d=>afetados.push(`${nomeAl(x.n)} em ${fmt(d)}`));
   });
   const limite = addDias(hoje(), -60); S.imp = S.imp.filter(i=>i.fim >= limite);  // guarda só os últimos 60 dias
   await salvarImp();
   return afetados;
+}
+/* ===== Sistema do CFAP (TESTE): faz o papel do sistema dos xerifes. Grava direto nas alterações desta página
+   (origem "sistema"), então aparece sozinho na aba Alterações e tira o aluno da escala, igual ao sistema real. ===== */
+function vSistema(){
+  const d = hoje(), por = (()=>{ try { return localStorage.getItem("cfap-sis-por")||""; } catch(_){ return ""; } })();
+  const lista = S.imp.filter(doSistema).sort((a,b)=>(b.em||"")<(a.em||"")?-1:1);
+  return `<div class="pagehead"><h1>Sistema do CFAP <span class="pill warn">teste</span></h1><a class="btn ghost" href="#alteracoes">‹ Voltar para Alterações</a></div>
+  <p class="hint">Esta tela faz o papel do <b>sistema do CFAP</b>, onde os xerifes registram as alterações. O que for registrado aqui <b>aparece sozinho</b> na aba Alterações e tira o aluno da escala, sem enviar arquivo.</p>
+  ${podeEscrever ? `<section class="panel destaque"><h2>Registrar alteração (como xerife)</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <div class="field"><label for="s-por">Quem registra</label><input id="s-por" value="${esc(por)}" placeholder="Ex.: Xerife 10º pel" autocomplete="off"></div>
+    <div class="field"><label for="s-n">Nº do aluno</label><input id="s-n" inputmode="numeric" list="lista-al" autocomplete="off" placeholder="1018"></div>
+    <div class="field"><label for="s-t">Tipo</label><select id="s-t">${TIPOS_IMP.map(t=>`<option value="${esc(t.t)}">${esc(t.nome)}</option>`).join("")}</select></div>
+    <div class="field"><label for="s-ini">Início</label><input type="date" id="s-ini" value="${d}" data-chg="sis-dias"></div>
+    <div class="field"><label for="s-dias">Quantos dias</label><input type="number" id="s-dias" min="1" max="365" value="1" data-chg="sis-dias"></div>
+    <div class="field"><label for="s-fim">Término (último dia)</label><input type="date" id="s-fim" value="${d}"></div>
+    <div class="field"><label for="s-det">Detalhe</label><input id="s-det" placeholder="Opcional" autocomplete="off"></div>
+    <button class="btn" data-act="sis-registrar" style="grid-column:1/-1">Registrar no sistema do CFAP</button></div></section>` : ""}
+  <section class="panel"><div class="ph"><h2>Registradas no sistema do CFAP</h2><span class="muted">${lista.length}</span></div>
+    ${lista.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Período</th><th>Quem registrou</th><th></th></tr></thead><tbody>
+      ${lista.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td data-rot="Tipo"><span class="pill crit">${esc(i.tipo)}</span> ${esc(i.det||"")}</td><td class="num" data-rot="Período">${fmt(i.ini)} a ${fmt(i.fim)}</td>
+        <td data-rot="Quem registrou">${esc(i.por||"—")}</td><td>${podeEscrever ? `<button class="btn ghost sm danger" data-act="sis-apagar" data-id="${esc(i.id)}" data-confirm>Apagar no sistema</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="muted" style="margin:0">Nada registrado ainda.</p>`}</section>`;
 }
 function vImp(){
   const dis = podeEscrever ? "" : " disabled", d = ui.data;
@@ -1801,7 +1818,10 @@ function vImp(){
       </tbody></table></div></section>`;
   }
   h += vXerifes();
-  if (podeEscrever && !ligadoCfap()) h += `<details class="panel recolhe"><summary><b>Lançar aqui à mão (provisório, até ligar o sistema do CFAP)</b></summary><div class="cols2">
+  if (podeEscrever) h += `<section class="panel"><h2>Lançar alterações aqui</h2>
+    <label class="drop-alt"><span class="btn">Subir documento com as alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
+      <span class="muted" style="font-size:.85rem">PDF, Word ou planilha, uma alteração por linha começando pelo número do aluno. Você confere antes de registrar.</span></label>
+    <div class="cols2">
     <section class="panel"><h2>Lançar uma alteração</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="field"><label for="i-n">Nº do aluno</label><input id="i-n" inputmode="numeric" list="lista-al" autocomplete="off" placeholder="1018"></div>
       <div class="field"><label for="i-t">Tipo</label><select id="i-t">${TIPOS_IMP.map(t=>`<option value="${esc(t.t)}">${esc(t.nome)}</option>`).join("")}</select></div>
@@ -1814,7 +1834,7 @@ function vImp(){
     <section class="panel"><h2>Colar as alterações do dia</h2>
       <div class="field"><label for="alt-txt">Uma por linha</label><textarea id="alt-txt" rows="6" placeholder="1018 DM até 02/12&#10;AL SD PM 602 MANON fora do CFAP 01/12 a 05/12&#10;1520 licença 3 dias&#10;2030 missão curso externo"></textarea></div>
       <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div>
-      <p class="hint">Pode colar <b>direto do grupo do WhatsApp</b> (selecione as mensagens › Copiar): data, hora e nome de quem mandou são ignorados. Sem data, vale para ${fmt(d)}. Aceita “até 02/12”, “01/12 a 05/12”, “3 dias”, “amanhã” e vários números na mesma linha. Você confere tudo antes de registrar.</p></section></div></details>`;
+      <p class="hint">Pode colar <b>direto do grupo do WhatsApp</b> (selecione as mensagens › Copiar): data, hora e nome de quem mandou são ignorados. Sem data, vale para ${fmt(d)}. Aceita “até 02/12”, “01/12 a 05/12”, “3 dias”, “amanhã” e vários números na mesma linha. Você confere tudo antes de registrar.</p></section></div></section>`;
   const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
   h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
     ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
@@ -2007,6 +2027,13 @@ document.addEventListener("click", async ev=>{
       else if (!ini || !fim || fim < ini) flash("O término precisa ser igual ou depois do início.", "crit");
       else { const afet = await registrarAlteracoes([{n, tipo:$("#i-t").value, det:$("#i-det").value.trim(), ini, fim}]);
         flash(afet.length ? `Alteração registrada. Atenção: ${afet.join(", ")} já estava escalado. Abra a escala e use “Substituir”.` : `Alteração registrada. ${nomeAl(n)} não pode ser escalado de ${fmt(ini)} a ${fmt(fim)}.`, afet.length?"warn":""); } }
+    else if (act==="sis-registrar"){ const n = parseInt(($("#s-n").value||"").replace(/\D/g,""),10), ini = $("#s-ini").value, fim = $("#s-fim").value, por = $("#s-por").value.trim();
+      try { localStorage.setItem("cfap-sis-por", por); } catch(_){}
+      if (!aluno(n)) flash("Informe o número de um aluno cadastrado.", "crit");
+      else if (!ini || !fim || fim < ini) flash("O término precisa ser igual ou depois do início.", "crit");
+      else { const afet = await registrarAlteracoes([{n, tipo:$("#s-t").value, det:$("#s-det").value.trim(), ini, fim, origem:"sistema", por}]);
+        flash(`Registrado no sistema do CFAP. Já está na aba Alterações: ${nomeAl(n)} fora da escala de ${fmt(ini)} a ${fmt(fim)}.` + (afet.length ? ` Atenção: ${afet.join(", ")} já estava escalado — use “Substituir”.` : ""), afet.length?"warn":""); } }
+    else if (act==="sis-apagar"){ S.imp = S.imp.filter(x=>x.id!==b.dataset.id); await salvarImp(); flash("Apagada no sistema do CFAP; saiu também da aba Alterações."); }
     else if (act==="alt-modelo"){ const t = MODELO_XERIFE;
       const ok = () => flash("Modelo copiado. Cole no grupo dos xerifes.");
       try { await navigator.clipboard.writeText(t); ok(); }
@@ -2054,6 +2081,7 @@ document.addEventListener("change", async ev=>{
   else if (k==="manut"){ const e = S.escalas[ui.data]; e.manut[+el.dataset.i].p = el.value ? +el.value : null; e.situacao = "rascunho"; await salvarEscala(e).catch(()=>{}); }
   else if (k==="arquivo" && el.files[0]){ await lerArquivo(el.files[0]); }
   else if (k==="marca" && ui.previa){ ui.previa.lista[+el.dataset.i].marcado = el.checked; }
+  else if (k==="sis-dias"){ const ini = $("#s-ini").value, n = Math.max(1, parseInt($("#s-dias").value,10)||1); if (ini) $("#s-fim").value = addDias(ini, n-1); }
   else if (k==="alt-dias"){ const ini = $("#i-ini").value, n = Math.max(1, parseInt($("#i-dias").value,10)||1); if (ini) $("#i-fim").value = addDias(ini, n-1); }
   else if (k==="alt-marca" && ui.altPrevia){ ui.altPrevia[+el.dataset.i].marcado = el.checked; }
   else if (k==="alt-campo" && ui.altPrevia){ ui.altPrevia[+el.dataset.i][el.dataset.k] = el.value; }

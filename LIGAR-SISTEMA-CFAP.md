@@ -13,8 +13,8 @@ python3.13 preparar_servidor.py ligar-sistema-cfap
 ```
 
 Depois toque em **Reload** na aba *Web*. O comando mostra o **endereço** e a **chave**: passe os dois para
-quem cuida do sistema do CFAP (a chave é secreta, como uma senha). A partir daí a tela Alterações deixa de
-ter o lançamento à mão e mostra "ligado ao sistema do CFAP".
+quem cuida do sistema do CFAP (a chave é secreta, como uma senha). A partir daí a tela Alterações mostra "ligado ao sistema do CFAP" (o lançamento por
+documento e à mão continua disponível).
 
 ## 2. O que o sistema do CFAP precisa fazer
 

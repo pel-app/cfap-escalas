@@ -135,7 +135,8 @@ Retirado a pedido do usuário (06/12/2026): o PDF da escala sai sem o “CONFERI
 
 As alterações são registradas pelos xerifes no sistema do CFAP e chegam pelo sistema Python
 (`/api/sistema-cfap/alteracoes/`, ver `LIGAR-SISTEMA-CFAP.md`). Na página: `ligadoCfap()` (lê `CFAP_PONTE.sistemaCfap`)
-esconde o lançamento à mão e o envio de documento; `doSistema(i)` (`origem:"sistema"`) mostra a etiqueta
+só esconde o botão do sistema de teste; o lançamento aqui (documento e à mão, seção "Lançar alterações aqui")
+fica sempre disponível, a pedido do usuário. `doSistema(i)` (`origem:"sistema"`) mostra a etiqueta
 "sistema do CFAP" e tira os botões Voltou hoje/Apagar dessas alterações. No claude.ai não há ligação (continua o provisório).
 
 ## Simulador do sistema do CFAP (teste)
@@ -148,6 +149,9 @@ cancelar à mão. Guarda o estado só no navegador (localStorage `cfap-simulador
 registrado_por,cancelada}]`, `xerifes{pel:n}`, `oficiais{oficial,adjunto}`, `monitores[]`, `ocorrencias[{nome,situacao,por}]`).
 Numeração padrão = alunos de teste (40 por pelotão, 601…3040); aceita a cópia dos dados das Escalas para usar a lista real.
 
-Na página: Alterações › "Receber arquivo do sistema do CFAP" ou "Ou colar o texto" (o simulador tem "Copiar"; `lerArquivoSistema`, `vSisPrevia`, `receberSistema`): prévia,
-depois grava alterações com `origem:"sistema"` (id `sis-<id>`, atualiza sem duplicar, cancela), xerifes, oficiais, monitores
-e ocorrências do dia. Aluno não cadastrado fica de fora (avisado).
+**Teste automático (dentro da própria página):** Alterações › "Abrir o sistema do CFAP (teste)" abre `#sistema` (`vSistema`).
+Ali se registra como xerife (quem registra, nº, tipo, início, dias/término, detalhe) e grava direto em `cfap/impedimentos`
+com `origem:"sistema"`, `teste:1`, id `sis-teste-…` (`registrarAlteracoes`, ações `sis-registrar`/`sis-apagar`): aparece
+sozinho na aba Alterações (mesmo banco, `onSnapshot`), sem arquivo. O simulador separado acima não grava aqui (cada página
+tem o seu banco); a recepção por arquivo/colar foi tirada da tela a pedido do usuário (o código `lerArquivoSistema`/
+`receberSistema` continua no arquivo, sem botão). Documento de alterações (`#alt-arq`) entra como alteração real (sem "exemplo").
