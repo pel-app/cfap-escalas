@@ -20,7 +20,7 @@ class PaginaTests(TestCase):
         self.client.force_login(self.adm)
         html = self.client.get("/").content.decode()
         self.assertIn("ponte.js", html)
-        self.assertIn("tema-cfap.css", html)
+        self.assertIn("--cfap-azul", html)   # cores do brasão dentro da própria página
         self.assertNotIn("cdnjs.cloudflare.com", html)
         self.assertNotIn("fonts.googleapis.com/css2", html)
 
