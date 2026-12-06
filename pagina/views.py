@@ -231,3 +231,30 @@ def api_importar(request):
             if IDENT_OK.match(str(data)) and isinstance(esc, dict):
                 _gravar("escalas", str(data), esc, request.user)
     return JsonResponse({"ok": True, "alunos": len(alunos), "escalas": len(escalas)})
+
+
+@require_POST
+@_api_login
+def api_conferir(request):
+    """Troca o documento que o CONFERIR do PDF abre (/dispositivos/). Sem arquivo: volta ao padrão."""
+    if not pode_escrever(request.user):
+        return JsonResponse({"erro": "seu acesso é só de consulta"}, status=403)
+    from core.models import Configuracao
+
+    cfg = Configuracao.atual()
+    arq = request.FILES.get("arquivo")
+    if arq is None:
+        if cfg.disp_pdf:
+            cfg.disp_pdf.delete(save=False)
+        cfg.disp_pdf = ""
+        cfg.save()
+        return JsonResponse({"ok": True, "padrao": True})
+    if arq.size > 15 * 1024 * 1024:
+        return JsonResponse({"erro": "PDF grande demais (máximo 15 MB)"}, status=400)
+    if arq.read(5) != b"%PDF-":
+        return JsonResponse({"erro": "o arquivo não é um PDF"}, status=400)
+    arq.seek(0)
+    if cfg.disp_pdf:
+        cfg.disp_pdf.delete(save=False)
+    cfg.disp_pdf.save(arq.name, arq, save=True)
+    return JsonResponse({"ok": True, "nome": arq.name})

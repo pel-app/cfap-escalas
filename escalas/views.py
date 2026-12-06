@@ -810,4 +810,7 @@ def dispositivos(request):
         if not padrao.exists():
             raise Http404("PDF dos dispositivos não encontrado")
         arquivo = open(padrao, "rb")
-    return FileResponse(arquivo, content_type="application/pdf", filename="DISPOSITIVOS CFP-2026.pdf", as_attachment=False)
+    nome = Path(cfg.disp_pdf.name).name if cfg.disp_pdf and arquivo is not None and not str(getattr(arquivo, "name", "")).endswith("DISPOSITIVOS_CFP-2026.pdf") else "DISPOSITIVOS CFP-2026.pdf"
+    resp = FileResponse(arquivo, content_type="application/pdf", filename=nome, as_attachment=False)
+    resp["Cache-Control"] = "no-cache"  # trocou o documento? o aluno já vê o novo
+    return resp
