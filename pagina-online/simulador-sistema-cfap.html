@@ -151,9 +151,9 @@ function arquivo(){
 async function baixar(){
   const a = arquivo(), nomeArq = `sistema-cfap-${st.data}.json`;
   const blob = new Blob([JSON.stringify(a, null, 1)], {type:"application/json"});
-  if (!downloads){ msg = {t:"Este navegador não permite baixar arquivos aqui. Abra a página no claude.ai.", c:"crit"}; render(); return; }
+  if (!downloads){ msg = {t:"Aqui não dá para baixar arquivo. Use “Copiar” e cole nas Escalas (Alterações › Receber do sistema do CFAP › Colar).", c:"crit"}; render(); return; }
   try { await downloads.save({filename:nomeArq, data:blob}); msg = {t:`Arquivo ${nomeArq} baixado. Agora, nas Escalas CFAP: Alterações › “Receber arquivo do sistema do CFAP”.`}; }
-  catch(e){ msg = {t: e && e.code==="declined" ? "Download cancelado." : "Não foi possível baixar. Tente de novo.", c:"crit"}; }
+  catch(e){ msg = {t: e && e.code==="declined" ? "Download cancelado." : "Não foi possível baixar aqui. Use “Copiar” e cole nas Escalas (Alterações › Receber do sistema do CFAP › Colar).", c:"crit"}; }
   render();
 }
 
@@ -164,11 +164,11 @@ function render(){
     return `<div class="eq"><span class="rot">${rot}</span><input value="${esc(v)}" data-eq="${campo}" data-i="${i==null?"":i}" aria-label="${rot}">
       <span class="seg">${[["presente","Presente",""],["faltou","Faltou","f"],["subst","Substituído","s"]].map(([s,t,c])=>`<button class="${oc(v)===s?"on "+c:""}" data-oc="${s}" data-nome="${esc(v)}">${t}</button>`).join("")}</span>
       ${oc(v)==="subst" ? `<input class="por" value="${esc((D.oc[v]||{}).por)}" data-por="${esc(v)}" placeholder="Quem assumiu? (posto e nome)" aria-label="Quem assumiu">` : ""}</div>`; };
-  app.innerHTML = `${msg ? `<div class="msg ${msg.c||""}" role="status">${esc(msg.t)}</div>` : ""}
+  app.innerHTML = `${msg ? `<div class="msg ${msg.c||""}" role="status">${esc(msg.t)}${msg.txt ? `<textarea readonly rows="4" style="width:100%;margin-top:8px;font:12px monospace">${esc(msg.txt)}</textarea>` : ""}</div>` : ""}
   <section class="panel"><div class="dia">
     <label class="f">Dia<input type="date" id="data" value="${d}"></label>
     <span class="hint" style="align-self:center">${novas.length} alteração(ões) lançada(s) neste dia</span>
-    <div class="acoes"><button class="btn g" id="simular">Simular o dia</button><button class="btn" id="baixar">Baixar arquivo para as Escalas</button></div></div>
+    <div class="acoes"><button class="btn g" id="simular">Simular o dia</button><button class="btn" id="baixar">Baixar arquivo para as Escalas</button><button class="btn g" id="copiar">Copiar (para colar nas Escalas)</button></div></div>
     <div class="resumo"><div><b>${ativ.length}</b><span>alunos com alteração</span></div><div><b>${Object.values(D.xer).filter(Boolean).length}<small style="font-size:.5em"> / ${pels().length}</small></b><span>xerifes informados</span></div>
       <div><b>${D.of ? 1 : 0}+${D.adj ? 1 : 0}</b><span>oficial e adjunto</span></div><div><b>${D.mon.filter(Boolean).length}</b><span>monitores</span></div></div>
     <div class="passos"><div><b>1. Os xerifes lançam</b>Toque em “Simular o dia” ou lance à mão em cada pelotão.</div><div><b>2. Baixe o arquivo</b>“Baixar arquivo para as Escalas” gera o arquivo do dia.</div><div><b>3. Envie nas Escalas</b>Nas Escalas CFAP: Alterações › Receber arquivo do sistema do CFAP.</div></div></section>
@@ -204,6 +204,10 @@ app.addEventListener("click", async ev=>{
   const D = diaAt();
   if (b.id==="simular") return simular();
   if (b.id==="baixar") return baixar();
+  if (b.id==="copiar"){ const t = JSON.stringify(arquivo());
+    try { await navigator.clipboard.writeText(t); msg = {t:`Copiado o dia ${fmt(st.data)}. Nas Escalas CFAP: Alterações › Receber do sistema do CFAP › Colar o texto, e toque em Ler.`}; }
+    catch(_){ msg = {t:"Não deu para copiar sozinho. Selecione o texto abaixo e copie.", c:"crit", txt: t}; }
+    render(); return; }
   if (b.dataset.add) return abrirAdd(+b.dataset.add);
   if (b.dataset.cancel){ const a = st.alt.find(x=>x.id===b.dataset.cancel);
     if (a){ if (a.lancada===st.data) st.alt = st.alt.filter(x=>x!==a); else { a.cancelada = true; a.canceladaEm = st.data; } } msg = {t:"Alteração cancelada (vai no arquivo como cancelada)."}; }

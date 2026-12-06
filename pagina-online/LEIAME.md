@@ -147,6 +147,6 @@ cancelar à mão. Guarda o estado só no navegador (localStorage `cfap-simulador
 registrado_por,cancelada}]`, `xerifes{pel:n}`, `oficiais{oficial,adjunto}`, `monitores[]`, `ocorrencias[{nome,situacao,por}]`).
 Numeração padrão = alunos de teste (40 por pelotão, 601…3040); aceita a cópia dos dados das Escalas para usar a lista real.
 
-Na página: Alterações › "Receber arquivo do sistema do CFAP" (`lerArquivoSistema`, `vSisPrevia`, `receberSistema`): prévia,
+Na página: Alterações › "Receber arquivo do sistema do CFAP" ou "Ou colar o texto" (o simulador tem "Copiar"; `lerArquivoSistema`, `vSisPrevia`, `receberSistema`): prévia,
 depois grava alterações com `origem:"sistema"` (id `sis-<id>`, atualiza sem duplicar, cancela), xerifes, oficiais, monitores
 e ocorrências do dia. Aluno não cadastrado fica de fora (avisado).

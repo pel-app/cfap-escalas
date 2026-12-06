@@ -1187,8 +1187,11 @@ function vXerifes(){
       <div class="passo"><b>Esta escala</b><small>Recebe sozinha e tira o aluno da escala do primeiro ao último dia</small></div>
     </div>
     <p class="hint" style="margin:0">${lig ? `As alterações <b>são lançadas pelos xerifes no sistema do CFAP</b> e aparecem aqui sozinhas (${nS} recebida(s)). Para corrigir ou apagar, é lá no sistema do CFAP.` : `Depois de ligado, <b>ninguém precisa lançar alteração aqui</b>: o que for registrado no sistema do CFAP aparece nesta tela.`} Aqui só entram por documento a <a href="#servico">escala dos monitores e dos oficiais</a>.</p>
-    ${podeEscrever ? `<label class="drop-alt"><span class="btn">Receber arquivo do sistema do CFAP</span><input type="file" id="sis-arq" accept=".json" hidden>
-      <span class="muted" style="font-size:.85rem">O arquivo do dia baixado no sistema do CFAP: alterações, xerifes, oficiais e monitores.</span></label>` : ""}
+    ${podeEscrever ? `<label class="drop-alt"><span class="btn">Receber arquivo do sistema do CFAP</span><input type="file" id="sis-arq" hidden>
+      <span class="muted" style="font-size:.85rem">O arquivo do dia baixado no sistema do CFAP: alterações, xerifes, oficiais e monitores.</span></label>
+      <details class="recolhe"><summary><b>Ou colar o texto copiado do sistema do CFAP</b></summary>
+        <div class="field"><textarea id="sis-txt" rows="4" placeholder="Cole aqui o que foi copiado no sistema do CFAP"></textarea></div>
+        <div class="toolbar"><button class="btn ghost" data-act="sis-colar">Ler</button></div></details>` : ""}
     ${podeEscrever && !lig ? `<details class="recolhe"><summary><b>Até a ligação: lançar por documento</b></summary>
       <label class="drop-alt"><span class="btn">Enviar documento de alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
       <span class="muted" style="font-size:.85rem">PDF, Word ou planilha. Entra marcado como <b>exemplo</b>.</span></label></details>` : ""}
@@ -1945,6 +1948,9 @@ document.addEventListener("click", async ev=>{
     else if (act==="hoje"){ ui.data = hoje(); }
     else if (act==="ir"){ ui.data = b.dataset.d; }
     else if (act==="sis-cancelar"){ ui.sisPrevia = null; }
+    else if (act==="sis-colar"){ const t = (($("#sis-txt")||{}).value||"").trim();
+      try { ui.sisPrevia = lerArquivoSistema(JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}")+1))); }
+      catch(_){ flash("Não reconheci o texto. Copie de novo no sistema do CFAP (botão “Copiar”) e cole inteiro.", "crit"); } }
     else if (act==="sis-receber"){ const p = ui.sisPrevia; ui.sisPrevia = null; await receberSistema(p);
       flash(`Recebido do sistema do CFAP (${fmt(p.d)}): ${p.alts.length} alteração(ões), ${Object.keys(p.xer).length} xerife(s), oficiais e monitores.`); }
     else if (act==="cia"){ ui.ciaAberta = b.dataset.c; try { localStorage.setItem("cfap-cia", b.dataset.c); } catch(_){} window.scrollTo(0,0); }
