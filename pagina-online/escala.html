@@ -325,6 +325,7 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .db-dia:hover{border-color:var(--accent)}.db-dia.hoje{border:2px solid var(--accent)}
 .db-dia .d{font-family:var(--font-m);font-size:.75rem;font-weight:600;text-transform:uppercase}
 .db-dia .pill{align-self:flex-start}
+.db-dia-c{display:contents}
 .ev{border-left:3px solid var(--line);padding-left:6px;overflow-wrap:anywhere;line-height:1.3}
 .ev.of{border-color:var(--cfap-ouro,#c9a400)}.ev.vazio{color:var(--muted)}.ev.sai{border-color:var(--crit)}.ev.volta{border-color:var(--ok)}
 .db-leg{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
@@ -337,9 +338,68 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .db-cia .barra{grid-template-columns:1fr 3em;margin:4px 0 0}
 .db-prox{border-top:1px solid var(--line);padding-top:6px;margin-top:4px}.db-prox b{display:block}
 .db-fontes{max-width:none}
-@media (max-width:860px){.db-linha{grid-template-columns:minmax(0,1fr)}.db-cal{grid-template-columns:repeat(2,minmax(0,1fr))}.db-cal .db-dia.hoje{grid-column:1/-1}}
+@media (max-width:860px){.db-linha{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:641px) and (max-width:860px){.db-cal{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:640px){.db-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.db-kpi{padding:8px 10px}.db-kpi .val{font-size:1.6rem}
   .db-cias{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.db-cia{padding:8px 10px}}
+
+/* ===== Início: visual ===== */
+.db-hero{background:linear-gradient(135deg,var(--cfap-azul,#0b1f7e) 0%,#1a3aa8 100%);color:#fff;border-radius:14px;padding:18px 20px 20px;display:flex;flex-direction:column;gap:16px;box-shadow:0 6px 20px rgba(11,31,126,.25);position:relative;overflow:hidden}
+.db-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--cfap-vermelho,#d0101b) 0 50%,var(--cfap-ouro,#f2c921) 50% 100%)}
+.db-hero-top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px 16px;flex-wrap:wrap}
+.db-hero h1{color:#fff;font-size:2rem}
+.db-data{font-size:.82rem;color:#c9d1f5;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.db-vivo{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 14px 6px 10px}
+.db-vivo i{width:10px;height:10px;border-radius:50%;background:var(--cfap-ouro,#f2c921);box-shadow:0 0 0 0 rgba(242,201,33,.6);animation:dbPulso 2s infinite;flex:none}
+.db-vivo.on i{background:#3ddc6a;box-shadow:0 0 0 0 rgba(61,220,106,.6)}
+.db-vivo b{display:block;font-size:.85rem;line-height:1.1}.db-vivo small{display:block;font-size:.72rem;color:#c9d1f5}
+@keyframes dbPulso{0%{box-shadow:0 0 0 0 rgba(242,201,33,.55)}70%{box-shadow:0 0 0 9px rgba(242,201,33,0)}100%{box-shadow:0 0 0 0 rgba(242,201,33,0)}}
+@media (prefers-reduced-motion:reduce){.db-vivo i{animation:none}}
+.db-hero .db-kpi{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-left:4px solid rgba(255,255,255,.55);color:#fff;position:relative;backdrop-filter:blur(2px)}
+.db-hero .db-kpi:hover{background:rgba(255,255,255,.16);box-shadow:none}
+.db-hero .db-kpi.warn{border-left-color:var(--cfap-ouro,#f2c921)}
+.db-hero .db-kpi .lbl,.db-hero .db-kpi .sub,.db-hero .db-kpi .val small{color:#c9d1f5}
+.db-hero .db-kpi .val{color:#fff;font-size:2.4rem}
+.db-kpi.anel{padding-right:88px}
+.db-anelbox{position:relative;display:inline-grid;place-items:center}
+.db-anelbox b{position:absolute;font-size:.8rem;font-weight:700}
+.db-kpi .db-anelbox{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:62px;height:62px}
+.db-anel{width:100%;height:100%;display:block}
+.db-anel circle{fill:none}.db-anel .tr{stroke:rgba(255,255,255,.18)}.db-anel .vl{stroke:var(--cfap-ouro,#f2c921);stroke-linecap:round}
+.db-cia .db-anel .tr{stroke:var(--surface2)}.db-cia .db-anel .vl{stroke:var(--accent)}.db-cia.alerta .db-anel .vl{stroke:var(--crit)}
+.db-cia-num{display:flex;gap:10px;align-items:center}.db-cia-num>span:last-child{display:flex;flex-direction:column}
+.db-anelbox.pq{width:46px;height:46px;flex:none}.db-anelbox.pq b{font-size:.68rem}
+.db-rot{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-top:6px}
+main.wrap .panel{box-shadow:0 1px 3px rgba(20,26,51,.06);border-radius:12px}
+.db-linha .panel h2,.panel .ph h2{display:flex;align-items:center;gap:8px}
+.db-cia{border-radius:10px;background:var(--surface)}
+.db-cia:hover{box-shadow:0 2px 10px rgba(20,26,51,.08)}
+.so-cel-txt{display:none}@media (max-width:640px){.so-cel-txt{display:inline}}
+.db-fontes{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:stretch}
+.db-f{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface)}
+.db-f b{font-family:var(--font-d);font-size:1.05rem;letter-spacing:.02em}.db-f small{color:var(--muted);font-size:.8rem}
+.db-f.doc{border-style:solid}
+.db-seta{align-self:center;color:var(--muted);font-size:1.3rem}
+@media (max-width:860px){.db-fontes{grid-template-columns:minmax(0,1fr)}.db-seta{transform:rotate(90deg);justify-self:center}}
+@media (max-width:640px){
+  .db-hero{padding:14px 12px 16px;border-radius:12px;gap:12px;margin-inline:-4px}
+  .db-hero h1{font-size:1.55rem}
+  .db-vivo{width:100%;border-radius:10px}
+  .db-hero .db-kpi .val{font-size:1.9rem}
+  .db-kpi.anel{grid-column:1/-1;padding-right:80px}
+  .db-kpi .db-anelbox{width:54px;height:54px}
+  .db-cal{grid-template-columns:minmax(0,1fr);gap:0}
+  .db-dia{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 4px}
+  .db-dia:last-child{border-bottom:0}
+  .db-dia .d{padding-top:2px}
+  .db-dia.hoje{border:0;border-left:3px solid var(--accent);background:var(--surface2);border-radius:6px;padding-left:8px}
+  .db-dia-c{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+  .db-dia-c .ev{flex:1 1 100%}
+  .db-dia-c .ev.sai,.db-dia-c .ev.volta{flex:0 0 auto}
+  .db-cias{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:6px;margin-inline:-12px;padding-inline:12px;scrollbar-width:thin}
+  .db-cia{flex:0 0 78%;scroll-snap-align:start}
+  .db-seta{display:none}.db-fontes{gap:8px}
+}
 /* ===== cores do brasão do CFAP (iguais ao site) ===== */
 :root{
   --cfap-azul:#0b1f7e;--cfap-vermelho:#d0101b;--cfap-ouro:#f2c921;
@@ -1115,8 +1175,12 @@ function vInicio(){
   if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
   const d = hoje(), w = parse(d).getDay(), am = addDias(d,1);
   const nomeDia = x => { const s = DIAS[parse(x).getDay()]; return s.charAt(0)+s.slice(1).toLowerCase(); };
-  let h = `<div class="pagehead"><div><h1>Início</h1><p class="dash-sub">${nomeDia(d)}, ${fmtLongo(d)} · visão rápida do CFAP</p></div></div>`;
-  if (!S.ativos.length) return h + vazioAlunos();
+  const lig = !!(window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap);   // true quando o sistema do CFAP estiver ligado
+  const agora = new Date(), hora = `${pad(agora.getHours())}:${pad(agora.getMinutes())}`;
+  const topo = `<div class="db-hero-top"><div><span class="db-data">${nomeDia(d)}, ${fmtLongo(d)}</span><h1>Painel do CFAP</h1></div>
+    <div class="db-vivo${lig?" on":""}" title="${lig ? "Os dados chegam sozinhos do sistema do CFAP" : "Quando o sistema do CFAP for ligado, o que os xerifes, monitores e oficiais lançarem lá aparece aqui na hora"}"><i aria-hidden="true"></i><span><b>${lig ? "Ao vivo" : "Atualiza sozinho"}</b><small>${lig ? "dados do sistema do CFAP" : "ligação com o sistema do CFAP em preparação"} · ${hora}</small></span></div></div>`;
+  let h = "";
+  if (!S.ativos.length) return `<section class="db-hero">${topo}</section>` + vazioAlunos();
   const cobre = x => S.imp.filter(i=>i.ini<=x && x<=i.fim);
   const total = S.ativos.length, altH = cobre(d), altO = cobre(addDias(d,-1));
   const pronto = total - new Set(altH.map(i=>i.n)).size, pct = Math.round(pronto/total*100);
@@ -1125,13 +1189,14 @@ function vInicio(){
   const prontas = semana.filter(x=>S.escalas[x]).length;
   const dif = altH.length - altO.length;
   // ---- números principais
-  const kpi = (lbl, val, sub, cls, href) => `<a class="db-kpi ${cls||""}" href="${href}"><span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
-  h += `<div class="db-kpis">
-    ${kpi("Efetivo pronto hoje", `${pronto}<small> / ${total}</small>`, `${pct}% disponíveis`, "", "#alunos")}
+  const anel = (p, r=26, w=7) => { const c = 2*Math.PI*r; return `<svg class="db-anel" viewBox="0 0 ${2*r+w} ${2*r+w}" aria-hidden="true"><circle cx="${r+w/2}" cy="${r+w/2}" r="${r}" class="tr" stroke-width="${w}"/><circle cx="${r+w/2}" cy="${r+w/2}" r="${r}" class="vl" stroke-width="${w}" stroke-dasharray="${(c*p/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${r+w/2} ${r+w/2})"/></svg>`; };
+  const kpi = (lbl, val, sub, cls, href, extra) => `<a class="db-kpi ${cls||""}" href="${href}">${extra||""}<span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
+  h += `<section class="db-hero">${topo}<div class="db-kpis">
+    ${kpi("Efetivo pronto hoje", `${pronto}<small> / ${total}</small>`, `${pct}% disponíveis`, "anel", "#alunos", `<span class="db-anelbox">${anel(pct)}<b>${pct}%</b></span>`)}
     ${kpi("Com alteração hoje", altH.length, dif ? `${dif>0?"▲":"▼"} ${Math.abs(dif)} ${dif>0?"a mais":"a menos"} que ontem` : "igual a ontem", altH.length ? "warn" : "", "#alteracoes")}
-    ${kpi("Voltam amanhã", voltam.length, saemAm.length ? `${saemAm.length} saem amanhã` : "entram na escala de amanhã", "", "#alteracoes")}
-    ${kpi("Escalas prontas", `${prontas}<small> / 7</small>`, "próximos 7 dias", prontas===7 ? "ok" : "warn", "#escala")}
-  </div>`;
+    ${kpi("Voltam amanhã", voltam.length, saemAm.length ? `${saemAm.length} saem amanhã` : "nenhum sai amanhã", "", "#alteracoes")}
+    ${kpi("Escalas prontas", `${prontas}<small> / 7</small>`, "próximos 7 dias", prontas===7 ? "" : "warn", "#escala")}
+  </div></section>`;
   // ---- precisa de atenção
   const al = [], ant = Math.max(1, +S.cfg.diasAntecedencia || 3);
   semana.slice(0, ant+1).forEach(x=>{ if (!S.escalas[x]) al.push(["crit", `Escala de ${nomeDia(x).split("-")[0].toLowerCase()} (${fmt(x)}) ainda não gerada`, "Abra o dia para gerar.", "Abrir", "#documento", x]); });
@@ -1172,15 +1237,15 @@ function vInicio(){
     ${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? '<span class="pill mute">não gerada</span>' : e.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
       const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>i.fim===addDias(x,-1)).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
-      return `<a class="db-dia${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}${x===d?" · hoje":""}</span>${st}
+      return `<a class="db-dia${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}${x===d?" · hoje":""}</span><span class="db-dia-c">${st}
         <span class="ev of${of?"":" vazio"}">${of ? esc(of) : "Of. Dia: —"}</span>
         <span class="ev">${sv.monitores.length ? esc(sv.monitores.join(", ")) : "Monitores: —"}</span>
         ${dx ? `<span class="ev">Dispositivo ${dx}</span>` : ""}
-        ${sa ? `<span class="ev sai">Saem ${sa}</span>` : ""}${vo ? `<span class="ev volta">Voltam ${vo}</span>` : ""}</a>`; }).join("")}
+        ${sa ? `<span class="ev sai">Saem ${sa}</span>` : ""}${vo ? `<span class="ev volta">Voltam ${vo}</span>` : ""}</span></a>`; }).join("")}
   </div><div class="db-leg"><span><i class="of"></i>Oficial de Dia</span><span><i class="sai"></i>Começam alteração</span><span><i class="volta"></i>Voltam da alteração</span></div></section>`;
   // ---- companhias
   const ultimo = semana.filter(x=>S.escalas[x] && x>d)[0];
-  h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted" style="font-size:.82rem">rodízio do Aluno de Dia nesta volta</span></div><div class="db-cias">
+  h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted" style="font-size:.82rem">rodízio do Aluno de Dia nesta volta<span class="so-cel-txt"> · arraste para o lado</span></span></div><div class="db-cias">
     ${S.cias.map(c=>{ const al = S.ativos.filter(a=>{ const p = pelDe(a.n); return p>=c.de && p<=c.ate; });
       const alt = new Set(altH.filter(i=>{ const p = pelDe(i.n); return p>=c.de && p<=c.ate; }).map(i=>i.n)).size;
       const cnt = new Map(); Object.values(S.escalas).forEach(e=>(e.vagas||[]).forEach(v=>{ if (v.f==="adia" && v.t==="tit" && v.n && v.cia===c.nome) cnt.set(v.n,(cnt.get(v.n)||0)+1); }));
@@ -1188,14 +1253,18 @@ function vInicio(){
       const prox = ultimo && (S.escalas[ultimo].vagas||[]).find(v=>v.f==="adia" && v.t==="tit" && v.cia===c.nome);
       const pctA = al.length ? alt/al.length : 0;
       return `<div class="db-cia${pctA>=0.08?" alerta":""}"><div class="ph"><b>${esc(c.nome)}</b>${pctA>=0.08?'<span class="pill crit">atenção</span>':""}</div>
-        <span class="val">${al.length-alt}<small> / ${al.length}</small></span><small class="muted">prontos · ${alt} com alteração</small>
+        <div class="db-cia-num"><span class="db-anelbox pq">${anel(al.length ? Math.round((al.length-alt)/al.length*100) : 0, 18, 6)}<b>${al.length ? Math.round((al.length-alt)/al.length*100) : 0}%</b></span>
+        <span><span class="val">${al.length-alt}<small> / ${al.length}</small></span><small class="muted">prontos · ${alt} com alteração</small></span></div>
+        <small class="db-rot">Rodízio do Aluno de Dia</small>
         <div class="barra"><span class="trilho"><span style="width:${rp}%"></span></span><span class="q">${rp}%</span></div>
         <small class="muted">volta ${mn+1}: ${feitos} de ${al.length} já tiraram</small>
         ${prox && prox.n ? `<small class="db-prox"><b>Aluno de Dia ${fmt(ultimo)}</b>${esc(nomeAl(prox.n))}</small>` : ""}</div>`; }).join("")}
   </div></section>`;
   // ---- de onde vêm os dados (uma linha)
   const doc = t => { const x = (S.serv.docs||{})[t]; return x ? `enviada ${fmt(String(x.em).slice(0,10))}` : "não enviada"; };
-  h += `<p class="hint db-fontes">Alunos, FP e alterações: <b>sistema do CFAP</b> (ligação em preparação) · Oficiais: <a href="#servico">${doc("oficiais")}</a> · Monitores: <a href="#servico">${doc("monitores")}</a></p>`;
+  h += `<section class="db-fontes"><span class="db-f"><b>Sistema do CFAP</b><small>xerifes, monitores e oficiais lançam lá: alunos, FP e alterações</small></span><span class="db-seta" aria-hidden="true">→</span>
+    <span class="db-f"><b>Este painel</b><small>${lig ? "recebe na hora" : "vai receber sozinho, na hora (ligação em preparação)"}</small></span>
+    <span class="db-f doc"><b>Por documento</b><small>Oficiais: <a href="#servico">${doc("oficiais")}</a> · Monitores: <a href="#servico">${doc("monitores")}</a></small></span></section>`;
   return h;
 }
 

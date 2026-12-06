@@ -76,6 +76,9 @@ def pagina(request):
         "entrar": reverse("login"),
         "podeEscrever": pode_escrever(request.user),
         "usuario": request.user.get_username(),
+        # True quando a ligação com o sistema do CFAP (xerifes, monitores, oficiais) estiver feita:
+        # o Início passa a mostrar "Ao vivo".
+        "sistemaCfap": bool(getattr(settings, "CFAP_SISTEMA_LIGADO", False)),
     }
     ponte = (
         f'<link rel="manifest" href="{reverse("manifesto")}"><meta name="theme-color" content="#0b1f7e">'

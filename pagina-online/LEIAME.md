@@ -23,6 +23,9 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
   3. **Semana**: 7 dias com situação, Oficial de Dia, monitores, dispositivo, quantos saem e voltam;
   4. **Companhias**: prontos/total, com alteração, rodízio do Aluno de Dia nesta volta e o próximo Aluno de Dia.
   A escala de hoje não aparece no Início (pedido do usuário).
+  - Topo azul ("Painel do CFAP") com o selo **"Atualiza sozinho"**: hoje mostra "ligação com o sistema do CFAP em
+    preparação". Quando a ligação existir, o sistema Python manda `sistemaCfap: true` (`settings.CFAP_SISTEMA_LIGADO`)
+    e o selo vira **"Ao vivo"** (bolinha verde). O que xerifes/monitores/oficiais lançarem lá chega aqui sozinho.
 - **Computador:** todas as abas no topo (Início, Escala, Alterações, Lista das escalas, Monitores e oficiais, Alunos, Ajustes).
   **Celular:** barra embaixo com Início, Escala, Alterações e Mais (o resto fica no Mais). CSS `.so-pc`/`.so-cel` em `.nav3`.
 - Quem abre o link sem login (versão pública) não vê a barra: só a escala.
