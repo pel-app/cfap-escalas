@@ -1138,12 +1138,11 @@ function navMontar(){
   if (NAV==="A"){
     const n = document.createElement("nav"); n.className = "nav3"; n.setAttribute("aria-label","Seções");
     n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
-      <a href="#documento" data-v="documento ajustes"><span class="ico" aria-hidden="true">▤</span>Escala</a>
+      <a href="#documento" data-v="documento ajustes escala"><span class="ico" aria-hidden="true">▤</span>Escala</a>
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
-      <a class="so-pc" href="#escala" data-v="escala"><span class="ico" aria-hidden="true">📋</span>Lista das escalas</a>
       <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Monitores e oficiais</a>
       <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>${window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap ? "" : '<a class="so-pc" href="#sistema" data-v="sistema"><span class="ico" aria-hidden="true">🧪</span>Sistema do CFAP (teste)</a>'}
-      <a class="so-cel" href="#mais" data-v="mais escala servico alunos sistema"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
+      <a class="so-cel" href="#mais" data-v="mais servico alunos sistema"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
   }
   if (NAV==="B"){
@@ -1165,7 +1164,7 @@ function itensMenu(tudo){
   const it = (href, ic, t, sub) => `<a href="${href}"><span class="ic" aria-hidden="true">${ic}</span><span><b>${t}</b><small>${sub}</small></span><span class="seta" aria-hidden="true">›</span></a>`;
   return (tudo ? it("#inicio","⌂","Início","Resumo de tudo o que acontece no CFAP hoje") + it("#documento","▤","Escala do dia","O documento oficial, pronto para conferir e baixar")
               + it("#alteracoes","✚","Alterações", n ? `${n} aluno(s) com alteração hoje` : "Faltas, DM, dispensas, fora do CFAP…") : "")
-    + it("#escala","📋","Lista das escalas","Dias gerados, rascunhos e publicadas; trocar aluno")
+    + (NAV==="A" ? "" : it("#escala","📋","Lista das escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
     + it("#servico","🗂","Monitores e oficiais","Enviar o documento da escala dos monitores e dos oficiais")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
     + (window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap ? "" : it("#sistema","🧪","Sistema do CFAP (teste)","Registrar como xerife: aparece sozinho em Alterações"))
@@ -1558,7 +1557,7 @@ function vEscala(){
   if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
   if (!S.ativos.length) return vazioAlunos();
   const d = ui.data, e = S.escalas[d], w = parse(d).getDay();
-  let h = `<div class="pagehead"><h1>Escala de ${DIAS_C[w]}, ${fmtLongo(d)}</h1>
+  let h = `${NAV ? '<div><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>' : ""}<div class="pagehead"><h1>${NAV ? "Lista das escalas · " : "Escala de "}${DIAS_C[w]}, ${fmtLongo(d)}</h1>
     <div class="datenav"><button class="btn ghost" data-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
     <label class="dn-date"><input type="date" id="dn" value="${d}" data-chg="data" aria-label="Escolher data"></label>
     <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button>
@@ -2366,7 +2365,7 @@ function vDocumento(){
     return h + `<section class="panel destaque"><h2>Ainda não há escala para ${fmtLongo(d)}</h2>
       <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
         <div class="field"><label for="g-mod">Modelo</label><select id="g-mod">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===modeloPadrao(d)?" selected":""}>${esc(m.nome)}</option>`).join("")}</select></div>
-        <div class="toolbar"><button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button><a class="btn ghost" href="#ajustes">⚙ Configurações da escala</a></div></div>
+        <div class="toolbar"><button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button><a class="btn ghost" href="#escala">📋 Lista das escalas</a><a class="btn ghost" href="#ajustes">⚙ Configurações da escala</a></div></div>
       <p class="hint">Ela sai no mesmo formato da última escala do mesmo tipo de dia, com os alunos do rodízio.</p></section>`;
   }
   const doc = e.doc || {}, G = montarGrade(e), temFormato = Object.keys(formatoDoc(doc)).length > 0;
@@ -2376,7 +2375,7 @@ function vDocumento(){
     : doc.definidoEm && temFormato ? '<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>'
     : `<span class="pill ok">Padrão (${esc(MODELOS[e.modelo].nome)})</span>`;
   h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill warn">Rascunho</span>'}
-    <span style="flex:1"></span><a class="btn ghost" href="#ajustes" title="Assinatura, escalante, dispositivo, brasões, cópia dos dados">⚙ Configurações da escala</a><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
+    <span style="flex:1"></span><a class="btn ghost" href="#escala" title="Dias gerados, rascunhos e publicadas; trocar aluno">📋 Lista das escalas</a><a class="btn ghost" href="#ajustes" title="Assinatura, escalante, dispositivo, brasões, cópia dos dados">⚙ Configurações da escala</a><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
   h += painelPDF(d);
   if (podeEscrever){
     h += `<div class="ed-barra" role="toolbar" aria-label="Ferramentas de edição">
