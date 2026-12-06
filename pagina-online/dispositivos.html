@@ -1,69 +1,48 @@
 <title>Dispositivos CFAP</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* VOICE work: o aluno toca no link da escala e vê o PDF oficial dos dispositivos
-   IDEA abrir o próprio documento "DISPOSITIVOS DE ORGANIZAÇÃO DA TROPA" (PDF), já na página do dispositivo do dia
-   PICTURE as páginas do PDF, na largura da tela
-   COLOUR fundo cinza de leitor de PDF, folhas brancas, tinta azul-marinho do documento
-   TYPE Arial/Helvetica
-   LAYOUT barra fina no topo (1 · 2 · 3 e Baixar), as folhas uma abaixo da outra */
-:root{color-scheme:light dark;--bg:light-dark(#e9ebef,#1a1d22);--bar:light-dark(#ffffff,#24282f);--ink:light-dark(#1f3864,#dbe6f7);--muted:light-dark(#5b6472,#9aa4b2);--line:light-dark(#cfd4dc,#3a404a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Só o documento: as páginas do PDF oficial "DISPOSITIVOS CFP-2026", uma abaixo da outra,
+   abrindo já na página do dispositivo do dia (#d1, #d2, #d3). Sem botões. */
+:root{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 Arial,Helvetica,sans-serif;overflow-x:clip}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bar);z-index:3}
-.barra{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--bar);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.barra b{font-size:15px;margin-right:auto}
-.barra button,.barra a{font:700 16px Arial,Helvetica,sans-serif;min-height:44px;min-width:48px;padding:0 12px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.barra button[aria-pressed=true]{background:var(--ink);color:var(--bar)}
-.folhas{max-width:1000px;margin:0 auto;padding-block:14px 40px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
-.folha{background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18);scroll-margin-top:72px}
-.folha canvas,.folha img{display:block;width:100%;height:auto}
-.aviso{text-align:center;color:var(--muted);padding:40px 16px}
+body{background:#e9ebef;font:16px/1.4 Arial,Helvetica,sans-serif;overflow-x:clip}
+.folhas{max-width:1000px;margin:0 auto;padding-block:10px 70vh;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:10px}
+.folha{background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18);scroll-margin-top:10px}
+.folha canvas{display:block;width:100%;height:auto}
+.aviso{text-align:center;color:#5b6472;padding:40px 16px}
+.aviso a{color:#1f3864;font-weight:700}
 </style>
 
-<div class="barra" role="toolbar" aria-label="Dispositivos">
-  <b>Dispositivos de organização da tropa</b>
-  <button type="button" id="b1" data-n="1" aria-label="Ir ao Dispositivo 1">1</button>
-  <button type="button" id="b2" data-n="2" aria-label="Ir ao Dispositivo 2">2</button>
-  <button type="button" id="b3" data-n="3" aria-label="Ir ao Dispositivo 3">3</button>
-  <a href="DISPOSITIVOS_CFP-2026.pdf" id="baixar">Abrir PDF</a>
-</div>
-<main class="folhas" id="folhas"><p class="aviso" id="aviso">Abrindo o PDF dos dispositivos…</p></main>
+<main class="folhas" id="folhas"><p class="aviso" id="aviso">Abrindo…</p></main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 {
-  const ARQ = "DISPOSITIVOS_CFP-2026.pdf";   // o documento oficial, página 1 = Dispositivo 1, 2 = 2, 3 = 3
+  const ARQ = "DISPOSITIVOS_CFP-2026.pdf";   // página 1 = Dispositivo 1, 2 = 2, 3 = 3
   const folhas = document.getElementById("folhas"), aviso = document.getElementById("aviso");
   const pedido = () => { const m = /^#d([123])$/.exec(location.hash); return m ? +m[1] : 1; };
-  function marcar(n){ [1,2,3].forEach(k => document.getElementById("b"+k).setAttribute("aria-pressed", String(k===n))); }
-  function ir(n, suave){ marcar(n); const f = document.getElementById("p"+n); if (f) f.scrollIntoView({behavior: suave ? "smooth" : "auto", block:"start"}); }
-  document.querySelectorAll(".barra button").forEach(b => b.addEventListener("click", () => { const n = +b.dataset.n; try { history.replaceState(null, "", "#d"+n); } catch(_){} ir(n, true); }));
-  addEventListener("hashchange", () => ir(pedido(), true));
-  marcar(pedido());
-  async function abrir(){
+  const ir = () => { const f = document.getElementById("p" + pedido()); if (f) f.scrollIntoView({block:"start"}); };
+  addEventListener("hashchange", ir);
+  (async () => {
     try {
       if (!window.pdfjsLib) throw new Error("sem leitor");
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      const dados = await (await fetch(ARQ)).arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({data: new Uint8Array(dados)}).promise;
+      const pdf = await pdfjsLib.getDocument({data: new Uint8Array(await (await fetch(ARQ)).arrayBuffer())}).promise;
       const escala = Math.min(3, Math.max(1.5, (folhas.clientWidth * (window.devicePixelRatio || 1)) / 792));
       aviso.remove();
       for (let i = 1; i <= pdf.numPages; i++){
         const pg = await pdf.getPage(i), vp = pg.getViewport({scale: escala});
-        const div = document.createElement("div"); div.className = "folha"; div.id = "p"+i;
+        const div = document.createElement("div"); div.className = "folha"; div.id = "p" + i;
         const cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-        cv.setAttribute("role","img"); cv.setAttribute("aria-label", `Dispositivo ${i}`);
+        cv.setAttribute("role", "img"); cv.setAttribute("aria-label", `Dispositivo ${i}`);
         div.appendChild(cv); folhas.appendChild(div);
         await pg.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
       }
-      ir(pedido(), false);   // abre já na página do dispositivo do dia
+      ir();
     } catch(err){
-      aviso.textContent = "Não foi possível mostrar o PDF aqui. Toque em “Abrir PDF” no alto da tela.";
+      aviso.innerHTML = 'Não foi possível mostrar o documento aqui. <a href="' + ARQ + '">Abrir o PDF</a>';
     }
-  }
-  abrir();
+  })();
 }
 </script>
