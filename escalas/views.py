@@ -790,5 +790,24 @@ def vaga_definir_json(request, servico_id):
 
 
 def dispositivos(request):
-    """Desenho dos 3 dispositivos de organização da tropa. Aberto a qualquer pessoa (o aluno chega pelo link do PDF)."""
-    return render(request, "dispositivos.html")
+    """O PDF dos 3 dispositivos de organização da tropa, aberto no próprio leitor de PDF do celular.
+    Aberto a qualquer pessoa: o aluno chega pelo link da escala (…/dispositivos/#page=2 abre na página do dispositivo)."""
+    from pathlib import Path
+
+    from django.conf import settings
+    from django.http import FileResponse, Http404
+
+    cfg = Configuracao.atual()
+    if cfg.disp_pdf:
+        try:
+            arquivo = cfg.disp_pdf.open("rb")
+        except Exception:
+            arquivo = None
+    else:
+        arquivo = None
+    if arquivo is None:
+        padrao = Path(settings.BASE_DIR) / "static" / "dispositivos" / "DISPOSITIVOS_CFP-2026.pdf"
+        if not padrao.exists():
+            raise Http404("PDF dos dispositivos não encontrado")
+        arquivo = open(padrao, "rb")
+    return FileResponse(arquivo, content_type="application/pdf", filename="DISPOSITIVOS CFP-2026.pdf", as_attachment=False)

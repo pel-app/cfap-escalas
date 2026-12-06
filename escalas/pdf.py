@@ -177,7 +177,7 @@ def _desenhar(c, data, escala, secoes, cfg, k, link=None):
 
     # conferir o dispositivo: a faixa amarela e um aviso pequeno abaixo da moldura abrem a página do desenho
     if link and escala.dispositivo in (1, 2, 3):
-        url = f"{link.split('#')[0]}#d{escala.dispositivo}"
+        url = f"{link.split('#')[0]}#page={escala.dispositivo}"   # abre o PDF dos dispositivos na página do dia
         r = tabela.linha_destaque
         if r is not None:
             y_lin = Y0 + alt_cab + sum(tabela.alturas[:r])

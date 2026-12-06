@@ -281,10 +281,14 @@ class DocumentoPdfTest(TestCase):
         self.assertIn("Conferir o desenho do DISPOSITIVO", texto)
         uris = [a.get_object()["/A"].get("/URI") for a in leitor.pages[0].get("/Annots", [])]
         n = EscalaDia.objects.get(data=SEGUNDA).dispositivo
-        self.assertEqual(uris, [f"http://testserver/dispositivos/#d{n}"] * 2)
-        # a página do desenho abre sem login
+        self.assertEqual(uris, [f"http://testserver/dispositivos/#page={n}"] * 2)
+        # o PDF dos dispositivos abre sem login
         self.client.logout()
-        self.assertContains(self.client.get(reverse("dispositivos")), "PARQUE DA CIDADE")
+        r = self.client.get(reverse("dispositivos"))
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        disp = PdfReader(io.BytesIO(b"".join(r.streaming_content)))
+        self.assertEqual(len(disp.pages), 3)
+        self.assertIn("DISPOSITIVO 2", disp.pages[1].extract_text())
 
     def test_tela_de_alunos_e_escala_sem_grade_de_monitor(self):
         for nome in ("escala", "alunos"):

@@ -103,8 +103,12 @@ class Configuracao(models.Model):
     disp_local_3 = models.CharField("local do Dispositivo 3", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
     disp_link_pdf = models.BooleanField(
         "pôr no PDF o link para conferir o desenho do dispositivo", default=True,
-        help_text="A faixa amarela e o aviso “Conferir o desenho do DISPOSITIVO X: toque aqui” abrem a página /dispositivos/ "
-                  "(aberta a qualquer pessoa, sem login) já no dispositivo do dia.")
+        help_text="A faixa amarela e o aviso “Conferir o desenho do DISPOSITIVO X: toque aqui” abrem o PDF dos dispositivos "
+                  "(endereço /dispositivos/, aberto a qualquer pessoa, sem login) já na página do dispositivo do dia.")
+    disp_pdf = models.FileField(
+        "PDF dos dispositivos", upload_to="dispositivos/", blank=True,
+        help_text="Página 1 = Dispositivo 1, página 2 = Dispositivo 2, página 3 = Dispositivo 3. "
+                  "Em branco: o documento “DISPOSITIVOS CFP-2026” que já vem com o sistema.")
 
     def dispositivo_do(self, data):
         """Dispositivo (1, 2 ou 3) do dia útil, ou None (fim de semana / não usar)."""

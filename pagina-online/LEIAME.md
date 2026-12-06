@@ -96,8 +96,11 @@ Mesmo padrão dos arquivos assinados no gov.br: `ESCALA DE SERVICO INTERNO CFP 2
 
 ## Conferir o dispositivo (link no PDF)
 
-O PDF continua com uma página. Nos dias com dispositivo, a faixa amarela e o aviso pequeno abaixo da moldura
-("Conferir o desenho do DISPOSITIVO X: toque aqui") abrem a página **Dispositivos CFAP**
-(https://claude.ai/artifact/5EyGWpKFDfmeyor7mJid9o, arquivo `pagina-online/dispositivos.html`) já no dispositivo do dia (`#d1`, `#d2`, `#d3`).
-Essa página precisa estar compartilhada por link. O link fica em Ajustes › Dispositivo (`dispLink`; vazio = sem link).
-No Python: página pública `/dispositivos/` (sem login) e Configuração › `disp_link_pdf`.
+O PDF da escala continua com uma página. Nos dias com dispositivo, a faixa amarela e o aviso pequeno abaixo da moldura
+("Conferir o desenho do DISPOSITIVO X: toque aqui") abrem o **PDF oficial dos dispositivos** ("DISPOSITIVOS CFP-2026"),
+já na página do dispositivo do dia. Na página online: artifact **Dispositivos CFAP**
+(https://claude.ai/artifact/5EyGWpKFDfmeyor7mJid9o; arquivo `pagina-online/dispositivos.html` + o PDF publicado junto,
+`static/dispositivos/DISPOSITIVOS_CFP-2026.pdf`), com `#d1`, `#d2`, `#d3`. Precisa estar compartilhado por link.
+O link fica em Ajustes › Dispositivo (`dispLink`; vazio = sem link).
+No Python: `/dispositivos/` entrega o próprio PDF (sem login), com `#page=N`; Configuração › `disp_link_pdf` e `disp_pdf`
+(trocar o PDF; em branco = o que vem em `static/dispositivos/`).
