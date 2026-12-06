@@ -1188,7 +1188,7 @@ function navMontar(){
     n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
       <a href="#documento" data-v="documento ajustes escala"><span class="ico" aria-hidden="true">▤</span>Escala</a>
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
-      <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Militares da escala</a>
+      <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Servidores do CFAP</a>
       <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
       <a class="so-cel" href="#mais" data-v="mais servico alunos"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
@@ -1213,7 +1213,7 @@ function itensMenu(tudo){
   return (tudo ? it("#inicio","⌂","Início","Resumo de tudo o que acontece no CFAP hoje") + it("#documento","▤","Escala do dia","O documento oficial, pronto para conferir e baixar")
               + it("#alteracoes","✚","Alterações", n ? `${n} aluno(s) com alteração hoje` : "Faltas, DM, dispensas, fora do CFAP…") : "")
     + (NAV==="A" ? "" : it("#escala","📅","Todas as escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
-    + it("#servico","🗂","Militares da escala","Quem pode ser escalado no serviço interno: oficiais, adjuntos e monitores")
+    + it("#servico","🗂","Servidores do CFAP","Quem pode ser escalado no serviço interno: oficiais, adjuntos e monitores")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
     + (NAV==="A" ? "" : it("#ajustes","⚙","Configurações","Assinatura, escalante, dispositivo, brasões, cópia dos dados"));
 }
@@ -1492,7 +1492,7 @@ async function textoServico(file){
 // Listas de pessoal (uma pessoa por linha; aceita PDF, Word, planilha ou texto colado). A escala/rodízio sai depois destas listas.
 const LISTAS = {
   listaOf: {tit:"Lista dos oficiais", quem:"oficial", Quem:"Oficial", plural:"oficial(is)", ex:"CAP QOPM FULANO", sub:"Quem entra no rodízio de Oficial de Dia. O rodízio vai ser feito a partir desta lista."},
-  listaAdj: {tit:"Lista dos adjuntos", quem:"adjunto", Quem:"Adjunto", plural:"adjunto(s)", ex:"1º SGT PM FULANO", sub:"Militares escalados como Adjunto ao Oficial de Dia. O rodízio do Adjunto vai ser feito a partir desta lista."},
+  listaAdj: {tit:"Lista dos adjuntos", quem:"adjunto", Quem:"Adjunto", plural:"adjunto(s)", ex:"1º SGT PM FULANO", sub:"Servidores escalados como Adjunto ao Oficial de Dia. O rodízio do Adjunto vai ser feito a partir desta lista."},
   lista: {tit:"Lista dos monitores", quem:"monitor", Quem:"Monitor", plural:"monitor(es)", ex:"2º SGT PM FULANO", sub:"Quem pode ser escalado como monitor. A escala dos monitores vai ser feita a partir desta lista."}
 };
 function parseMonitores(texto){
@@ -1514,7 +1514,7 @@ function parseMonitores(texto){
 }
 function vServico(){
   const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje();
-  let h = `<div class="pagehead"><div><h1>Militares da escala</h1><p class="dash-sub">Militares que podem ser escalados na Escala de Expediente e Serviço Interno (Oficial de Dia, Adjunto e monitores), com o rodízio de cada um.</p></div></div>`;
+  let h = `<div class="pagehead"><div><h1>Servidores do CFAP</h1><p class="dash-sub">Servidores do CFAP que podem ser escalados na Escala de Expediente e Serviço Interno (Oficial de Dia, Adjunto e monitores), com o rodízio de cada um.</p></div></div>`;
   if (p && p.tipo==="lista"){
     const K = LISTAS[p.chave], ja = (S.serv[p.chave]||[]).length, n = p.linhas.filter(x=>x.marcado && x.nome.trim()).length;
     return h + `<section class="panel destaque"><h2>Conferir: ${K.tit.toLowerCase()} <span class="pill info">${esc(p.nome)}</span></h2>

@@ -33,7 +33,7 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
      sistema do CFAP onde os xerifes lançam as alterações).
   A escala de hoje não aparece no Início (pedido do usuário). Sem faixa "Sistema do CFAP" e sem o rodapé.
   - Topo azul ("Painel do CFAP") só com uma bolinha verde pulsando (dá a ideia de que atualiza sozinho), sem texto nem hora.
-- **Computador:** todas as abas no topo (Início, Escala, Alterações, Militares da escala, Alunos). **Lista das escalas** (`#escala`) virou "📅 Todas as escalas", numa linha própria logo abaixo da data na aba Escala (`.esc-atalhos`, junto com "⚙ Configurações da escala"; no celular só "Configurações"), igual com ou sem escala gerada (com "‹ Voltar para a escala"); saiu do Mais. **Configurações do sistema** (`#sistema-cfg`, `vSistemaCfg`) é um botão ⚙ no canto direito da faixa azul do topo (`#cfg-sis`, criado em `navMontar` dentro de `.top`; sobe junto com a faixa ao rolar, não fica fixo; celular: só o ícone; destacado quando aberto) e tem a cópia dos dados e apagar alunos/escalas, que saíram das Configurações da escala. As configurações (antiga aba Ajustes, `#ajustes`) ficam no botão **⚙ Configurações da escala** dentro da aba Escala.
+- **Computador:** todas as abas no topo (Início, Escala, Alterações, Servidores do CFAP, Alunos). **Lista das escalas** (`#escala`) virou "📅 Todas as escalas", numa linha própria logo abaixo da data na aba Escala (`.esc-atalhos`, junto com "⚙ Configurações da escala"; no celular só "Configurações"), igual com ou sem escala gerada (com "‹ Voltar para a escala"); saiu do Mais. **Configurações do sistema** (`#sistema-cfg`, `vSistemaCfg`) é um botão ⚙ no canto direito da faixa azul do topo (`#cfg-sis`, criado em `navMontar` dentro de `.top`; sobe junto com a faixa ao rolar, não fica fixo; celular: só o ícone; destacado quando aberto) e tem a cópia dos dados e apagar alunos/escalas, que saíram das Configurações da escala. As configurações (antiga aba Ajustes, `#ajustes`) ficam no botão **⚙ Configurações da escala** dentro da aba Escala.
   **Celular:** barra embaixo com Início, Escala, Alterações e Mais (o resto fica no Mais). CSS `.so-pc`/`.so-cel` em `.nav3`.
 - Quem abre o link sem login (versão pública) não vê a barra: só a escala.
 
@@ -43,9 +43,9 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
   própria página** (final do `<style id="estilo">`). Assim o artefato e o site do sistema Python ficam iguais.
   Mudou as cores? Mude aqui e também em `static/pagina/tema-cfap.css` (usado pelas telas antigas do sistema).
 
-## Militares da escala (antiga "Monitores e oficiais"; `#servico`)
+## Servidores do CFAP (antiga "Monitores e oficiais"; `#servico`)
 
-- Aba **Militares da escala** (`vServico`): envia o documento (PDF, Word, planilha) da escala dos **oficiais**
+- Aba **Servidores do CFAP** (`vServico`): envia o documento (PDF, Word, planilha) da escala dos **oficiais**
   (Oficial de Dia e Adjunto) e dos **monitores**; a página lê datas e nomes com posto/graduação (`parseServico`),
   mostra para conferir/corrigir e guarda em `cfap/servico` (`{oficiais:{data:{oficial,adjunto}}, monitores:{data:[nomes]}, docs}`).
 - O Oficial de Dia e o Adjunto entram sozinhos no documento da escala quando o campo da escala está vazio (`servDia`).
