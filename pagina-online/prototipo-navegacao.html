@@ -1550,6 +1550,7 @@ function entrarModoPublico(){
     reindex();
     const datas = Object.keys(S.escalas).sort();
     if (!S.escalas[ui.data]) ui.data = datas.find(x=>x>=hoje()) || datas[datas.length-1];
+    NAV = null; navMontar();
     document.querySelectorAll('.tabs a').forEach(a=>{ if (a.dataset.view!=="escala") a.hidden = true; });
     if (ui.view !== "escala"){ location.hash = "escala"; }
     flash(`Versão pública da escala (somente consulta), atualizada em ${new Date(PUBLICO.atualizado).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}. Escolha o dia e toque em “Baixar PDF”.`, "info");
@@ -1794,7 +1795,7 @@ function vDocumento(){
     : doc.soDia ? '<span class="pill warn">Mudanças só deste dia</span>'
     : doc.definidoEm && temFormato ? '<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>'
     : `<span class="pill ok">Padrão (${esc(MODELOS[e.modelo].nome)})</span>`;
-  h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : '<span class="pill warn">Rascunho</span>'}
+  h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill warn">Rascunho</span>'}
     <span style="flex:1"></span><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
   h += painelPDF(d);
   if (podeEscrever){
@@ -2246,6 +2247,7 @@ function edAreaVisivel(){
   if (window.top === window && vv){ top = vv.offsetTop; bot = vv.offsetTop + vv.height; }   // inclui o teclado aberto
   else if (edVis && edVis.bottom > edVis.top){ top = Math.max(0, edVis.top); bot = Math.min(innerHeight, edVis.bottom); }
   const ab = document.querySelector(".tabs"); if (ab){ const r = ab.getBoundingClientRect(); if (r.bottom > top && r.top <= top + 2) top = r.bottom; }
+  const nv = document.querySelector(".nav3"); if (nv){ const r = nv.getBoundingClientRect(); if (r.height){ if (r.top <= top + 2 && r.bottom > top) top = r.bottom; else if (r.top < bot && r.bottom >= bot - 2) bot = r.top; } }
   return {top, bot};
 }
 // o menu fica sempre dentro da tela e nunca em cima da célula que está sendo mexida

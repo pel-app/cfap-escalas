@@ -188,3 +188,21 @@ sub2('<button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</butto
      '<button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : \'<a class="btn ghost" href="#escala">Tela da escala</a>\'}')
 sub2('<p class="hint ed-dica">Clique numa célula:', '<p class="hint ed-dica">${NAV ? "Toque numa célula para mudar. <b>Salva sozinho.</b></p><p hidden>" : ""}Clique numa célula:')
 open(dst, "w", encoding="utf8").write(s); print("tela escala ok")
+# versão pública (link sem login): só a escala, sem barra de navegação
+s = open(dst, encoding="utf8").read()
+old = "    document.querySelectorAll('.tabs a').forEach(a=>{ if (a.dataset.view!==\"escala\") a.hidden = true; });"
+if s.count(old) != 1: raise SystemExit("publico")
+s = s.replace(old, "    NAV = null; navMontar();\n" + old)
+open(dst, "w", encoding="utf8").write(s); print("publico ok")
+# tela Escala: "Marcar como publicada" junto do Baixar PDF
+s = open(dst, encoding="utf8").read()
+old = """${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : '<span class="pill warn">Rascunho</span>'}"""
+if s.count(old) != 1: raise SystemExit("publicada: %d" % s.count(old))
+s = s.replace(old, """${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill warn">Rascunho</span>'}""")
+open(dst, "w", encoding="utf8").write(s); print("publicada ok")
+# o menu da célula não fica atrás da barra de navegação (embaixo no celular, no topo no computador)
+s = open(dst, encoding="utf8").read()
+old = '  const ab = document.querySelector(".tabs"); if (ab){ const r = ab.getBoundingClientRect(); if (r.bottom > top && r.top <= top + 2) top = r.bottom; }\n'
+if s.count(old) != 1: raise SystemExit("area")
+s = s.replace(old, old + '  const nv = document.querySelector(".nav3"); if (nv){ const r = nv.getBoundingClientRect(); if (r.height){ if (r.top <= top + 2 && r.bottom > top) top = r.bottom; else if (r.top < bot && r.bottom >= bot - 2) bot = r.top; } }\n')
+open(dst, "w", encoding="utf8").write(s); print("area ok")

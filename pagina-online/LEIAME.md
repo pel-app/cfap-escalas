@@ -11,6 +11,24 @@
 O sistema existe para **facilitar**: toda mudança deve deixar o uso mais simples (menos passos, funciona bem
 no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra principal" no CLAUDE.md.
 
+## Navegação (Proposta A, escolhida pelo usuário)
+
+Três botões: **Escala** (abre direto na folha oficial do dia, editável, com "Baixar PDF"), **Alterações**
+(bolinha vermelha com quantos alunos têm alteração hoje) e **Mais** (Lista das escalas, Alunos, Ajustes).
+No celular ficam embaixo da tela; no computador, no topo. As abas antigas (`.tabs`, dentro de `MARCACAO`) continuam
+no HTML, só escondidas. Código: `navMontar`, `vMais`, `itensMenu`, `altHoje` e o CSS `.nav3`. Quem abre o link
+sem login (versão pública) não vê a barra: só a escala.
+
+## Alterações: Sistema dos Xerifes e exemplos
+
+- No topo de **Alterações** fica o quadro **Sistema dos Xerifes** ("pronto para ligar"): o sistema já em uso, com login de
+  xerifes, monitores e oficiais, que vai alimentar as alterações (faltas, DM, dispensas…). A ligação automática fica no
+  sistema Python (a página do claude.ai não acessa outros sites).
+- **Enviar documento de alterações** (`textoAlteracoes` + `parseAlteracoes`): PDF, Word ou planilha. Planilha com
+  cabeçalho `numero | tipo | inicio | fim | detalhe` é lida por coluna. Tudo entra marcado como **exemplo** (`ex:1`).
+- **Apagar as alterações de exemplo** (`apagar-exemplos`) tira só as marcadas, com confirmação.
+- Cópia de teste com o seletor A/B/Atual: `prototipo-navegacao.html` (gerada por `navegar_prototipo.py`).
+
 ## Onde mexer
 
 | O que mudar | Onde, dentro de `escala.html` |
@@ -27,7 +45,7 @@ no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra pr
 ## Como testar uma mudança
 
 1. Abra `escala.html` no navegador (Chrome ou Edge). Fora do claude.ai a página funciona em “modo local”: tudo funciona, mas nada fica salvo.
-2. Em **Alunos**, use “Testar com 1.000 alunos fictícios”.
+2. Em **Mais › Alunos**, use “Testar com 1.000 alunos fictícios”.
 3. Gere uma escala e confira o PDF. No modo local, o botão de baixar avisa que não pode salvar; o teste de verdade é na página publicada.
 
 ## Como publicar a mudança
@@ -42,7 +60,7 @@ A página publicada fica no claude.ai. Peça ao Claude (numa sessão com este re
 - `CABECA` e `MARCACAO`, no início do script, precisam ficar iguais ao topo do arquivo e ao conteúdo da página: a página usa os dois para se regravar.
 
 
-## Aba "Documento" (editar como no Excel)
+## Botão "Escala": o documento (editar como no Excel)
 
 A escala do dia aparece como a folha do PDF e é editada direto nela: clicar e digitar, cores do Excel,
 "+ Seção abaixo" (ex.: instrução de tiro), tirar/voltar linhas, trocar aluno com dois cliques, Ctrl+Z.
@@ -57,15 +75,15 @@ O PDF sai da mesma grade (`montarGrade` → `corpoPDF`). O formato (`e.doc`) val
   coluna, juntar, separar, mover para cima/baixo, inserir seção, tirar a parte, guardar, apagar seção (`edItensMenu`).
 
 ## Cópia dos dados / sistema próprio
-Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa alunos, alterações, escalas, ajustes e brasões.
+Mais › Ajustes › "Baixar cópia dos dados (.json)" (`exportarTudo`) baixa alunos, alterações, escalas, ajustes e brasões.
 É o arquivo que o sistema em Python importa (Importar › Dados da página online) para funcionar sem o Claude.
 
 ## Alterações pelo WhatsApp dos xerifes
-- Aba **Alterações** › "Colar as alterações do dia": cole as mensagens copiadas direto do grupo do WhatsApp.
+- Botão **Alterações** › "Colar as alterações do dia": cole as mensagens copiadas direto do grupo do WhatsApp.
   Data, hora e nome de quem mandou são ignorados; aceita vários números na mesma linha, "hoje", "amanhã", "3 dias".
 - Botão **Copiar modelo para os xerifes**: texto pronto com o formato para mandar no grupo.
 - Mesma leitura no sistema Python (`alunos/alteracoes.py:ler_lista`).
 
 ## Trocar os alunos de teste pela lista real
-- Ao subir a lista real (aba Alunos), aparece a opção "Tirar os N alunos de teste…" (marcada). Ela tira os alunos
+- Ao subir a lista real (Mais › Alunos), aparece a opção "Tirar os N alunos de teste…" (marcada). Ela tira os alunos
   "(TESTE)" que não estão na lista, as alterações deles, e refaz as escalas **não publicadas** de hoje em diante.
