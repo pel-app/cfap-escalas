@@ -106,7 +106,7 @@ class RegrasEscalaTest(TestCase):
         sob = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=aux, tipo="sobreaviso").aluno.numero for k in range(5)]
         self.assertEqual(sob, tit[1:])                                  # sobreaviso de hoje = titular de amanhã
 
-    def test_impedido_e_pulado_e_entra_na_proxima_passagem(self):
+    def test_impedido_e_pulado_e_entra_no_primeiro_dia_livre(self):
         # 1702 estaria de sobreaviso no dia 6 e titular no dia 7: está de DM nesses dias
         Impedimento.objects.create(aluno=Aluno.objects.get(numero=1702), tipo="dispensa_medica",
                                    inicio=SEGUNDA + timedelta(days=5), fim=SEGUNDA + timedelta(days=6))
@@ -114,7 +114,14 @@ class RegrasEscalaTest(TestCase):
         titulares = [Servico.objects.get(data=SEGUNDA + timedelta(days=k), funcao=self.adia, companhia__nome="4ª CIA", tipo="titular").aluno.numero
                      for k in range(12)]
         do17 = [n for n in titulares if n // 100 == 17]
-        self.assertEqual(do17, [1701, 1703, 1702], titulares)          # pulado no dia dele, entra na volta seguinte
+        self.assertEqual(do17, [1701, 1703, 1702], titulares)
+        # DM até o dia 6, dia 7 é o dia a mais: entra no dia 8 (1º dia livre), na frente, para cumprir o que perdeu
+        self.assertEqual(titulares[8], 1702, titulares)
+        s = Servico.objects.get(data=SEGUNDA + timedelta(days=8), funcao=self.adia, companhia__nome="4ª CIA", tipo="titular")
+        self.assertTrue(s.perdeu_vez)
+        self.assertNotIn(1702, titulares[5:8])
+        # o rodízio do pelotão segue normal depois: ninguém fica sem a vez
+        self.assertEqual(len(set(titulares)), len(titulares))
 
     def test_balizadores_do_mesmo_pelotao(self):
         regras.gerar_dia(SEGUNDA)
@@ -339,7 +346,7 @@ class EdicaoETrocaTest(TestCase):
         Impedimento.objects.create(aluno=livre, tipo="dispensa_medica", inicio=SEGUNDA, fim=SEGUNDA + timedelta(days=1))
         outra_cia = Aluno.objects.filter(pelotao__numero=12).exclude(servicos__data=SEGUNDA).first()
         r = self.client.get(reverse("escala_trocar", args=[vaga.pk]), {"busca": str(livre.numero)})
-        self.assertContains(r, f"DM até {(SEGUNDA + timedelta(days=1)):%d/%m} (pode a partir de {(SEGUNDA + timedelta(days=2)):%d/%m})")
+        self.assertContains(r, f"DM até {(SEGUNDA + timedelta(days=1)):%d/%m} (pode a partir de {(SEGUNDA + timedelta(days=3)):%d/%m})")
         r = self.client.get(reverse("escala_trocar", args=[vaga.pk]), {"busca": str(outra_cia.numero)})
         self.assertContains(r, "É da 3ª CIA")
         fila = regras.candidatos(vaga)

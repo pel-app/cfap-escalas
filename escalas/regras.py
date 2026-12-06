@@ -36,7 +36,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from alunos.models import Aluno, Companhia, Impedimento, Pelotao
+from alunos.models import DIA_A_MAIS, Aluno, Companhia, Impedimento, Pelotao
 from core.models import Configuracao, registrar
 
 from .models import EscalaDia, Feriado, Funcao, LocalManutencao, Manutencao, ModeloEscala, Servico
@@ -76,13 +76,18 @@ class Planejador:
         for s in Servico.objects.filter(data__range=(ini, fim_j), aluno__isnull=False).select_related("funcao"):
             self.escala[s.data][s.aluno_id] = s
         self.impedimentos = defaultdict(list)
-        for imp in Impedimento.objects.filter(inicio__lte=fim_j, fim__gte=ini):
+        for imp in Impedimento.objects.filter(inicio__lte=fim_j, fim__gte=ini - timedelta(days=JANELA_HISTORICO)):
             self.impedimentos[imp.aluno_id].append(imp)
 
     # --- consultas ----------------------------------------------------------
     def impedimento(self, aluno_id, data):
-        for imp in self.impedimentos.get(aluno_id, []):
+        """Alteração que impede o aluno na data (do início ao término e ainda o dia a mais depois)."""
+        lista = self.impedimentos.get(aluno_id, [])
+        for imp in lista:
             if imp.inicio <= data <= imp.fim:
+                return imp
+        for imp in lista:
+            if imp.fim < data <= imp.fim + timedelta(days=DIA_A_MAIS):
                 return imp
         return None
 
@@ -100,7 +105,7 @@ class Planejador:
     def situacao(self, aluno_id, data, tipo="titular", ignorar=None):
         imp = self.impedimento(aluno_id, data)
         if imp:
-            return Situacao(False, "bloqueio", imp.motivo)
+            return Situacao(False, "bloqueio", imp.motivo_em(data))
         s = self.servico_em(aluno_id, data)
         mesmo = s is not None and ignorar is not None and (s is ignorar or (s.pk and s.pk == ignorar.pk))
         if s is not None and not mesmo:
@@ -143,6 +148,36 @@ class Planejador:
         else:
             nums = list(Pelotao.objects.filter(ativo=True).values_list("numero", flat=True))
         return sorted(n for n in nums if self.por_pelotao.get(n))
+
+    def devedores(self, funcao, companhia, data, excluir=()):
+        """Quem perdeu a vez e já pode entrar hoje (entra na frente, no 1º dia livre).
+        Perdeu a vez = num dia (últimos JANELA_HISTORICO) em que o rodízio passou pelo pelotão dele e escalou
+        alguém que vem depois dele na ordem, ele estava com alteração; e desde então não cumpriu a função."""
+        if funcao.ordem_rodizio != "pelotao":
+            return []
+        desc = funcao.sentido == "decrescente"
+        qs = (Servico.objects.filter(funcao=funcao, companhia=companhia, tipo="titular", aluno__isnull=False,
+                                     perdeu_vez=False, data__lt=data, data__gte=data - timedelta(days=JANELA_HISTORICO))
+              .select_related("aluno__pelotao").order_by("data"))
+        perdeu = {}
+        for s in qs:
+            if s.aluno.pelotao_id is None:
+                continue
+            for a in self.por_pelotao.get(s.aluno.pelotao.numero, []):
+                antes = a.numero > s.aluno.numero if desc else a.numero < s.aluno.numero
+                if a.pk != s.aluno_id and antes and a.pk not in perdeu and self.impedimento(a.pk, s.data):
+                    perdeu[a.pk] = s.data
+        if not perdeu:
+            return []
+        cumpriu = {}
+        for aid, dia in Servico.objects.filter(funcao=funcao, tipo="titular", aluno_id__in=list(perdeu),
+                                               data__lt=data).values_list("aluno_id", "data"):
+            if dia >= perdeu[aid]:
+                cumpriu[aid] = True
+        out = [(dia, self.por_id[aid].numero, self.por_id[aid]) for aid, dia in perdeu.items()
+               if aid not in cumpriu and aid in self.por_id and aid not in excluir
+               and self.situacao(aid, data, "titular").ok]
+        return [a for _, _, a in sorted(out, key=lambda x: (x[0], x[1]))]
 
     def rodizio(self, funcao, companhia, data, quantidade, tipo, excluir=(), depois_de=None):
         """Escolhe `quantidade` alunos seguindo o rodízio da função.
@@ -327,7 +362,7 @@ def andamento_ciclos(data):
 
 def ultimo_pelotao_titular(funcao, companhia, data):
     """Pelotão do titular mais recente da função (na companhia), antes da data."""
-    s = (Servico.objects.filter(funcao=funcao, companhia=companhia, tipo="titular", aluno__pelotao__isnull=False,
+    s = (Servico.objects.filter(funcao=funcao, companhia=companhia, tipo="titular", aluno__pelotao__isnull=False, perdeu_vez=False,
                                 data__lt=data, data__gte=data - timedelta(days=JANELA_HISTORICO))
          .select_related("aluno__pelotao").order_by("-data").first())
     return s.aluno.pelotao.numero if s else None
@@ -336,7 +371,7 @@ def ultimo_pelotao_titular(funcao, companhia, data):
 def historico_rodizio(funcao, companhia, data):
     """Onde o rodízio parou: (último pelotão usado, {pelotão: último número usado})."""
     qs = Servico.objects.filter(
-        funcao=funcao, companhia=companhia, aluno__isnull=False,
+        funcao=funcao, companhia=companhia, aluno__isnull=False, perdeu_vez=False,
         data__lt=data, data__gte=data - timedelta(days=JANELA_HISTORICO),
     ).select_related("aluno__pelotao")
     # O que é escolhido "novo" a cada dia é o sobreaviso (o titular veio de ontem).
@@ -463,8 +498,8 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
     cias = companhias_ativas()
     novos, usados = [], set()
 
-    def criar(funcao, cia, vaga, tipo, aluno):
-        s = Servico(data=data, funcao=funcao, companhia=cia, vaga=vaga, tipo=tipo, aluno=aluno)
+    def criar(funcao, cia, vaga, tipo, aluno, perdeu_vez=False):
+        s = Servico(data=data, funcao=funcao, companhia=cia, vaga=vaga, tipo=tipo, aluno=aluno, perdeu_vez=perdeu_vez)
         if aluno:
             usados.add(aluno.pk)
             p.marcar(s)
@@ -478,8 +513,20 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
         f = item.funcao
         for cia in (cias if f.por_companhia else [None]):
             titulares = [None] * f.vagas
+            perdeu, adiados = set(), []
+            # quem perdeu a vez por alteração entra hoje, no 1º dia livre; o sobreaviso de ontem fica de sobreaviso de novo
+            if f.tem_sobreaviso:
+                for i, a in enumerate(p.devedores(f, cia, data, excluir=usados | reservados)[:f.vagas]):
+                    titulares[i] = a
+                    perdeu.add(a.pk)
+                    usados.add(a.pk)
+                    aid = sobreavisos_ontem.get((f.pk, cia.pk if cia else None, i + 1))
+                    if aid:
+                        adiados.append(aid)
             if f.tem_sobreaviso:
                 for v in range(1, f.vagas + 1):
+                    if titulares[v - 1] is not None:
+                        continue
                     aid = sobreavisos_ontem.get((f.pk, cia.pk if cia else None, v))
                     if aid and aid in p.por_id and aid not in usados and not p.situacao(aid, data, "titular").bloqueado:
                         titulares[v - 1] = p.por_id[aid]
@@ -491,10 +538,16 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
                     titulares[i] = a
                     usados.add(a.pk)
             for v, a in enumerate(titulares, start=1):
-                criar(f, cia, v, "titular", a)
+                criar(f, cia, v, "titular", a, perdeu_vez=bool(a and a.pk in perdeu))
             if f.tem_sobreaviso:
-                ref = titulares[0].pelotao.numero if titulares and titulares[0] and titulares[0].pelotao_id else None
-                reservas = p.rodizio(f, cia, data, f.vagas, "sobreaviso", excluir=usados | reservados, depois_de=ref)
+                t0 = titulares[0] if titulares else None
+                ref = t0.pelotao.numero if t0 and t0.pelotao_id and t0.pk not in perdeu else None
+                mant = [p.por_id[aid] for aid in adiados if aid in p.por_id and aid not in usados
+                        and not p.situacao(aid, data, "sobreaviso").bloqueado]
+                for a in mant:
+                    usados.add(a.pk)
+                    reservados.discard(a.pk)
+                reservas = mant + p.rodizio(f, cia, data, f.vagas - len(mant), "sobreaviso", excluir=usados | reservados, depois_de=ref)
                 for v in range(1, f.vagas + 1):
                     criar(f, cia, v, "sobreaviso", reservas[v - 1] if v <= len(reservas) else None)
 
@@ -633,7 +686,7 @@ def motivo_troca(p, servico, aluno):
         return Situacao(False, "bloqueio", "Desligado")
     imp = p.impedimento(aluno.pk, data)
     if imp:
-        return Situacao(False, "bloqueio", imp.motivo)
+        return Situacao(False, "bloqueio", imp.motivo_em(data))
     outro = p.servico_em(aluno.pk, data)
     if outro is not None and outro.pk != servico.pk:
         return Situacao(False, "bloqueio", f"Já escalado hoje: {descrever(outro)}")

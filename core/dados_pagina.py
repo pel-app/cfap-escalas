@@ -191,7 +191,8 @@ def importar(dados, usuario=None):
             aluno = alunos.get(_int(v.get("n")))
             Servico.objects.create(
                 data=d, funcao=f, companhia=cias.get(v.get("cia")) if v.get("cia") else None,
-                vaga=_int(v.get("v")) or 1, tipo="sobreaviso" if v.get("t") == "sob" else "titular", aluno=aluno)
+                vaga=_int(v.get("v")) or 1, tipo="sobreaviso" if v.get("t") == "sob" else "titular", aluno=aluno,
+                perdeu_vez=bool(v.get("dev")))
             out["servicos"] += 1
             out["sem_aluno"] += aluno is None and v.get("n") is not None
         posicoes = {}

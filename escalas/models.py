@@ -232,6 +232,8 @@ class Servico(models.Model):
     vaga = models.PositiveSmallIntegerField("vaga")
     tipo = models.CharField("tipo", max_length=10, choices=TIPOS, default="titular")
     aluno = models.ForeignKey(Aluno, on_delete=models.PROTECT, null=True, blank=True, related_name="servicos")
+    # entrou na frente para cumprir o serviço que perdeu por estar com alteração (não mexe no rodízio do pelotão)
+    perdeu_vez = models.BooleanField("cumpre o que perdeu", default=False)
 
     class Meta:
         verbose_name = "serviço escalado"

@@ -43,14 +43,18 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   dentro do pelotão, do **menor número para o maior** (2101, depois 2102…), continuando de onde parou.
 - **Auxiliar ao Oficial de Dia: um pelotão por dia, passando por todos os pelotões das 5 companhias**, pegando o
   **mais moderno** (maior número) de cada pelotão; na volta seguinte, o número abaixo.
-- Nas duas: impedido é pulado e entra na próxima passagem pelo pelotão. Demais funções: ordem numérica seguida.
+- Nas duas: impedido é pulado e **entra no 1º dia livre, na frente, para cumprir o que perdeu** (vaga marcada `dev`/`perdeu_vez`,
+  não mexe no rodízio do pelotão; o sobreaviso de ontem fica de sobreaviso de novo e assume no dia seguinte).
+  Demais funções: ordem numérica seguida.
   O número do aluno indica o pelotão (1018 = 10º pelotão). 2ª CIA = 6º–10º pel, 3ª = 11º–15º… 6ª = 26º–30º.
 - **O sobreaviso de hoje é o titular de amanhã.**
 - **Aluno de Dia e Auxiliar ao Oficial de Dia não repetem** até todos do grupo cumprirem; a escolha
   **manual** pode repetir (fica marcada "escolha manual").
 - **Uma função por dia** por aluno.
 - **Alterações** (DM, fora do CFAP, licença, férias, missão…) bloqueiam o aluno **do início ao último dia,
-  inclusive**; ele volta no dia seguinte ao término. O motivo aparece na tela.
+  inclusive, e mais UM DIA depois** (dia a mais; se nesse dia lançar nova alteração, continua fora). Ex.: DM 06–08,
+  09 é o dia a mais, escalado a partir de 10. O motivo aparece na tela. Escalado com alteração → aviso no Início.
+  Página: `DIA_A_MAIS`, `voltaEm`, `impedimento`; Python: `alunos.models.DIA_A_MAIS`, `Planejador.impedimento`, `devedores`.
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
 - Tudo do documento pode ser mudado à mão antes de baixar; sem mudanças, "Gerar e baixar PDF" sai direto.
 - Grade A/B é **só dos monitores**, nunca dos alunos.

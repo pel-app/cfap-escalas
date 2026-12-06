@@ -558,7 +558,14 @@ function parseCias(txt){
 }
 function ciaDoAluno(n){ const p = pelDe(n); return S.cias.find(c=>p>=c.de && p<=c.ate); }
 function faixa(c){ return `${c.de}° AO ${c.ate}° PEL`; }
-function impedimento(n, data){ return S.imp.find(i=>i.n===n && i.ini<=data && data<=i.fim); }
+// Alteração bloqueia do início ao último dia, inclusive, e ainda MAIS UM DIA depois (DIA_A_MAIS):
+// DM de 06 a 08 → 09 é o dia a mais → pode ser escalado a partir de 10. Se no dia a mais lançar nova alteração, continua fora.
+const DIA_A_MAIS = 1;
+const voltaEm = i => addDias(i.fim, DIA_A_MAIS + 1);           // primeiro dia em que pode ser escalado
+function impedimento(n, data){
+  const r = S.imp.find(i=>i.n===n && i.ini<=data && data<=i.fim); if (r) return r;
+  const f = S.imp.find(i=>i.n===n && i.fim<data && data<voltaEm(i)); return f ? {...f, folga:true} : undefined;
+}
 // (motivos: DM, fora do CFAP, licença, férias, missão, baixa, luto/núpcias, outro)
 
 /* ===================== regras da escala ===================== */
@@ -613,7 +620,7 @@ function pelotoesDe(cia){
 }
 function ultimoPelotao(f, cia, data){
   const ds = datasAntes(data), nome = cia ? cia.nome : null;
-  for (let i=ds.length-1;i>=0;i--){ const v = servicosDe(ds[i]).find(x=>x.f===f && x.t==="tit" && x.n && (x.cia||null)===nome); if (v) return pelDe(v.n); }
+  for (let i=ds.length-1;i>=0;i--){ const v = servicosDe(ds[i]).find(x=>x.f===f && x.t==="tit" && x.n && !x.dev && (x.cia||null)===nome); if (v) return pelDe(v.n); }
   return null;
 }
 function ultimoNoPelotao(f, p, data){
@@ -647,6 +654,20 @@ function escolherPorPelotao(f, cia, data, usados, tipo, qtd, depoisDe){
     min++;
   }
   return out;
+}
+// Quem perdeu a vez entra no 1º dia livre, na frente: num dia (últimos 60) em que o rodízio passou pelo pelotão dele
+// e escalou alguém que vem depois dele na ordem, ele estava com alteração; e desde então ainda não cumpriu a função.
+function devedores(f, cia, data, usados){
+  const desc = FUNCOES[f].pelotao==="decrescente", nome = cia ? cia.nome : null, lim = addDias(data,-60);
+  const ds = datasAntes(data).filter(x=>x>=lim), cand = new Map();   // n -> dia em que perdeu
+  ds.forEach(x=>servicosDe(x).forEach(v=>{ if (v.f!==f || v.t!=="tit" || !v.n || v.dev || (v.cia||null)!==nome) return;
+    const p = pelDe(v.n);
+    S.ativos.forEach(a=>{ const n = a.n; if (pelDe(n)!==p || n===v.n || !(desc ? n>v.n : n<v.n)) return;
+      const im = impedimento(n, x); if (im && !cand.has(n)) cand.set(n, x); }); }));
+  const out = [];
+  cand.forEach((dia, n)=>{ const cumpriu = ds.some(x=>x>=dia && servicosDe(x).some(v=>v.f===f && v.t==="tit" && v.n===n));
+    if (!cumpriu && elegivel(n, data, usados, "tit")) out.push([dia, n]); });
+  return out.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]).map(x=>x[1]);
 }
 // ordem em que os alunos vão entrar nos próximos dias (para a lista do “Trocar”)
 function filaPorPelotao(f, cia, data, depoisDe){
@@ -695,9 +716,13 @@ function gerarEscala(data, modelo){
     const grupos = F.porCia ? S.cias : [null];
     for (const cia of grupos){
       const ciaNome = cia ? cia.nome : null;
-      const tit = [];
+      const tit = [], dev = new Set(), adiados = [];
+      // quem perdeu a vez por alteração entra hoje, no 1º dia livre; o sobreaviso de ontem fica de sobreaviso de novo
+      const devs = F.pelotao ? devedores(f, cia, data, usados).slice(0, F.vagas) : [];
       for (let v=1; v<=F.vagas; v++){
         let n = null;
+        if (devs.length){ n = devs.shift(); dev.add(n); usados.add(n); tit.push(n);
+          const s = ontem.find(x=>x.f===f && x.cia===ciaNome && x.v===v && x.t==="sob"); if (s && s.n) adiados.push(s.n); continue; }
         if (F.sob){
           const s = ontem.find(x=>x.f===f && x.cia===ciaNome && x.v===v && x.t==="sob");
           if (s && s.n && aluno(s.n) && aluno(s.n).a!==0 && !usados.has(s.n) && !impedimento(s.n,data)) n = s.n;
@@ -711,10 +736,14 @@ function gerarEscala(data, modelo){
         let k = 0;
         for (let i=0;i<tit.length;i++) if (!tit[i] && extra[k]!=null){ tit[i]=extra[k++]; usados.add(tit[i]); }
       }
-      tit.forEach((n,i)=>vagas.push({f, cia:ciaNome, v:i+1, t:"tit", n:n||null}));
+      tit.forEach((n,i)=>vagas.push(dev.has(n) ? {f, cia:ciaNome, v:i+1, t:"tit", n, dev:1} : {f, cia:ciaNome, v:i+1, t:"tit", n:n||null}));
       if (F.sob){
         // sobreaviso de hoje = titular de amanhã: o próximo pelotão depois do titular de hoje
-        const sob = F.pelotao ? escolherPorPelotao(f,cia,data,usados,"sob",F.vagas, tit[0] ? pelDe(tit[0]) : null) : escolherCiclo(f,cia,data,usados,"sob",F.vagas);
+        // (se hoje entrou quem perdeu a vez, o sobreaviso de ontem continua de sobreaviso e assume amanhã)
+        const mant = adiados.filter(n=>!usados.has(n) && elegivel(n, data, usados, "sob"));
+        mant.forEach(n=>usados.add(n));
+        const base = tit[0] && !dev.has(tit[0]) ? pelDe(tit[0]) : null;
+        const sob = mant.concat(F.pelotao ? escolherPorPelotao(f,cia,data,usados,"sob",F.vagas-mant.length, base) : escolherCiclo(f,cia,data,usados,"sob",F.vagas-mant.length));
         for (let i=0;i<F.vagas;i++){ const n = sob[i]||null; if (n) usados.add(n); vagas.push({f, cia:ciaNome, v:i+1, t:"sob", n}); }
       }
     }
@@ -726,7 +755,7 @@ function gerarEscala(data, modelo){
           disp: modelo==="util" ? dispositivoDo(data) : null, geradaEm:new Date().toISOString()};
 }
 // Por que o aluno não pode (ou só pode com aviso) entrar nesta vaga
-function textoImp(imp){ return `${imp.tipo}${imp.det ? " — "+imp.det : ""} até ${fmt(imp.fim)} (pode a partir de ${fmt(addDias(imp.fim,1))})`; }
+function textoImp(imp){ return imp.folga ? `Dia a mais depois de ${imp.tipo} (terminou ${fmt(imp.fim)}; pode a partir de ${fmt(voltaEm(imp))})` : `${imp.tipo}${imp.det ? " — "+imp.det : ""} até ${fmt(imp.fim)} (pode a partir de ${fmt(voltaEm(imp))})`; }
 function motivo(n, e, vObj){
   const a = aluno(n);
   if (!a) return {nivel:"bloqueio", texto:"Não cadastrado"};
@@ -1183,8 +1212,8 @@ function vInicio(){
   if (!S.ativos.length) return `<section class="db-hero">${topo}</section>` + vazioAlunos();
   const cobre = x => S.imp.filter(i=>i.ini<=x && x<=i.fim);
   const total = S.ativos.length, altH = cobre(d), altO = cobre(addDias(d,-1));
-  const pronto = total - new Set(altH.map(i=>i.n)).size, pct = Math.round(pronto/total*100);
-  const voltam = S.imp.filter(i=>i.fim===d), saemAm = S.imp.filter(i=>i.ini===am);
+  const pronto = S.ativos.filter(a=>!impedimento(a.n, d)).length, pct = Math.round(pronto/total*100);
+  const voltam = S.imp.filter(i=>voltaEm(i)===am), saemAm = S.imp.filter(i=>i.ini===am);
   const semana = Array.from({length:7}, (_,k)=>addDias(d,k));
   const prontas = semana.filter(x=>S.escalas[x]).length;
   const dif = altH.length - altO.length;
@@ -1202,7 +1231,7 @@ function vInicio(){
   semana.slice(0, ant+1).forEach(x=>{ if (!S.escalas[x]) al.push(["crit", `Escala de ${nomeDia(x).split("-")[0].toLowerCase()} (${fmt(x)}) ainda não gerada`, "Abra o dia para gerar.", "Abrir", "#documento", x]); });
   semana.forEach(x=>{ const e = S.escalas[x]; if (!e) return;
     const vs = (e.vagas||[]).filter(v=>v.n && impedimento(v.n, x)); if (!vs.length) return;
-    const nomes = vs.map(v=>{ const i = impedimento(v.n, x); return `${v.n} (${i.tipo})`; });
+    const nomes = vs.map(v=>{ const i = impedimento(v.n, x); return `${v.n} (${i.folga ? "dia a mais após "+i.tipo : i.tipo})`; });
     al.push(["crit", vs.length===1 ? `1 aluno com alteração escalado em ${fmt(x)}` : `${vs.length} alunos com alteração escalados em ${fmt(x)}`,
       `AL ${nomes.slice(0,4).join(", ")}${nomes.length>4?" …":""}`, "Trocar", "#documento", x]); });
   const eAm = S.escalas[am]; if (eAm && eAm.situacao!=="publicada") al.push(["warn", `Escala de amanhã (${fmt(am)}) ainda em rascunho`, "Confira e marque como publicada.", "Revisar", "#documento", am]);
@@ -1236,7 +1265,7 @@ function vInicio(){
   h += `<section class="panel"><div class="ph"><h2>Semana</h2><a class="btn ghost sm" href="#escala">Lista das escalas</a></div><div class="db-cal">
     ${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? '<span class="pill mute">não gerada</span>' : e.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
-      const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>i.fim===addDias(x,-1)).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
+      const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>voltaEm(i)===x).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
       return `<a class="db-dia${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}${x===d?" · hoje":""}</span><span class="db-dia-c">${st}
         <span class="ev of${of?"":" vazio"}">${of ? esc(of) : "Of. Dia: —"}</span>
         <span class="ev">${sv.monitores.length ? esc(sv.monitores.join(", ")) : "Monitores: —"}</span>
@@ -1643,7 +1672,7 @@ function vImp(){
       <div class="field"><label for="i-dias">Quantos dias</label><input type="number" id="i-dias" min="1" max="365" value="1" data-chg="alt-dias"></div>
       <div class="field"><label for="i-fim">Término (último dia)</label><input type="date" id="i-fim" value="${d}"></div>
       <button class="btn" data-act="imp">Registrar</button></div>
-      <p class="hint">O término é o último dia em que ele <b>não</b> pode ser escalado. Ex.: DM de 3 dias a partir de 29/11 vai até 01/12 e ele volta à escala em 02/12. Não lance diagnóstico ou CID.</p></section>
+      <p class="hint">O término é o último dia em que ele <b>não</b> pode ser escalado. Depois dele, ainda tem <b>mais um dia</b> fora da escala. Ex.: DM de 3 dias a partir de 06/12 vai até 08/12; 09/12 é o dia a mais e ele volta à escala em 10/12, entrando na frente para cumprir o serviço que perdeu. Não lance diagnóstico ou CID.</p></section>
     <section class="panel"><h2>Colar as alterações do dia</h2>
       <div class="field"><label for="alt-txt">Uma por linha</label><textarea id="alt-txt" rows="6" placeholder="1018 DM até 02/12&#10;AL SD PM 602 MANON fora do CFAP 01/12 a 05/12&#10;1520 licença 3 dias&#10;2030 missão curso externo"></textarea></div>
       <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div>
@@ -1651,9 +1680,9 @@ function vImp(){
   const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
   h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
     ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
-      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span>${i.ex?' <span class="pill ex">exemplo</span>':""} ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(addDias(i.fim,1))}</td><td>${v?`<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>`:'<span class="pill ok">Fora da escala</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</section>`;
-  const futuras = S.imp.filter(i=>i.fim>=hoje()).sort((a,b)=>a.ini<b.ini?-1:1);
-  h += `<section class="panel"><h2>Todas as alterações em curso e futuras</h2>${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}${i.ex?' <span class="pill ex">exemplo</span>':""}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(addDias(i.fim,1))}</td><td class="toolbar">${podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button><button class="btn ghost sm danger" data-act="rm-imp" data-id="${esc(i.id)}" data-confirm>Apagar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</section>`;
+      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span>${i.ex?' <span class="pill ex">exemplo</span>':""} ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td>${v?`<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>`:'<span class="pill ok">Fora da escala</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</section>`;
+  const futuras = S.imp.filter(i=>voltaEm(i)>hoje()).sort((a,b)=>a.ini<b.ini?-1:1);
+  h += `<section class="panel"><h2>Todas as alterações em curso e futuras</h2>${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}${i.ex?' <span class="pill ex">exemplo</span>':""}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td class="toolbar">${podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button><button class="btn ghost sm danger" data-act="rm-imp" data-id="${esc(i.id)}" data-confirm>Apagar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</section>`;
   return h;
 }
 function vAjustes(){
@@ -1837,7 +1866,7 @@ document.addEventListener("click", async ev=>{
     else if (act==="alt-cancelar"){ ui.altOrigem = null; ui.altPrevia = null; }
     else if (act==="alt-salvar"){ const l = (ui.altPrevia||[]).filter(x=>x.marcado && x.ok && x.fim>=x.ini); ui.altPrevia = null;
       if (l.length){ const afet = await registrarAlteracoes(l); flash(`${l.length} alteração(ões) registrada(s).` + (afet.length ? ` Atenção: ${afet.join(", ")} já estava escalado — abra a escala e use “Substituir”.` : ""), afet.length?"warn":""); } }
-    else if (act==="imp-encerrar"){ const i = S.imp.find(x=>x.id===b.dataset.id); if (i){ i.fim = addDias(hoje(),-1); if (i.fim < i.ini) S.imp = S.imp.filter(x=>x!==i); await salvarImp(); flash(`${nomeAl(i.n)} volta a poder ser escalado a partir de hoje.`); } }
+    else if (act==="imp-encerrar"){ const i = S.imp.find(x=>x.id===b.dataset.id); if (i){ i.fim = addDias(hoje(),-1); if (i.fim < i.ini) S.imp = S.imp.filter(x=>x!==i); await salvarImp(); flash(`${nomeAl(i.n)}: hoje é o dia a mais; pode ser escalado a partir de ${fmt(voltaEm(i))}.`); } }
     else if (act==="apagar-exemplos"){ const k = S.imp.filter(i=>i.ex).length; S.imp = S.imp.filter(i=>!i.ex); await salvarImp(); flash(`${k} alteração(ões) de exemplo apagada(s). As outras continuam.`); }
     else if (act==="rm-imp"){ S.imp = S.imp.filter(i=>i.id!==b.dataset.id); await salvarImp(); flash("Impedimento removido."); }
     else if (act==="apagar-alunos"){ S.alunos = []; await salvarAlunos(); flash("Todos os alunos foram apagados."); }

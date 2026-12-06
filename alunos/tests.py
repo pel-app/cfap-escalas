@@ -62,10 +62,11 @@ class AlteracoesTest(TestCase):
             "data": HOJE.isoformat(), "numero": "1001", "tipo": "dispensa_medica", "inicio": HOJE.isoformat(), "dias": "3"})
         imp = Impedimento.objects.get()
         self.assertEqual(imp.fim, date(2026, 12, 3))
-        self.assertEqual(imp.motivo, "DM até 03/12 (pode a partir de 04/12)")
+        self.assertEqual(imp.motivo, "DM até 03/12 (pode a partir de 05/12)")  # 04/12 é o dia a mais
         p = regras.Planejador(HOJE, HOJE + timedelta(days=5))
         self.assertTrue(p.situacao(imp.aluno_id, date(2026, 12, 3)).bloqueado)     # último dia: bloqueado
-        self.assertFalse(p.situacao(imp.aluno_id, date(2026, 12, 4)).bloqueado)    # dia seguinte: livre
+        self.assertTrue(p.situacao(imp.aluno_id, date(2026, 12, 4)).bloqueado)     # dia a mais: ainda fora
+        self.assertFalse(p.situacao(imp.aluno_id, date(2026, 12, 5)).bloqueado)    # volta à escala
 
     def test_registrar_lista_conferida(self):
         r = self.client.post(reverse("alteracoes_lista"), {"data": HOJE.isoformat(), "texto": "1001 DM até 02/12\n99999 férias"})
@@ -84,7 +85,19 @@ class AlteracoesTest(TestCase):
         self.client.post(reverse("impedimento_voltou", args=[imp.pk]), {"data": HOJE.isoformat()})
         imp.refresh_from_db()
         self.assertEqual(imp.fim, HOJE - timedelta(days=1))
-        self.assertFalse(regras.Planejador(HOJE).situacao(aluno.pk, HOJE).bloqueado)
+        # hoje é o dia a mais; amanhã já pode
+        self.assertTrue(regras.Planejador(HOJE).situacao(aluno.pk, HOJE).bloqueado)
+        self.assertFalse(regras.Planejador(HOJE).situacao(aluno.pk, HOJE + timedelta(days=1)).bloqueado)
+
+    def test_dia_a_mais_depois_da_alteracao(self):
+        aluno = Aluno.objects.get(numero=1001)
+        Impedimento.objects.create(aluno=aluno, tipo="dispensa_medica", inicio=HOJE, fim=HOJE + timedelta(days=2))
+        p = regras.Planejador(HOJE, HOJE + timedelta(days=5))
+        self.assertTrue(p.situacao(aluno.pk, HOJE + timedelta(days=2)).bloqueado)     # último dia da DM
+        s = p.situacao(aluno.pk, HOJE + timedelta(days=3))                            # dia a mais
+        self.assertTrue(s.bloqueado)
+        self.assertIn("Dia a mais", s.motivo)
+        self.assertFalse(p.situacao(aluno.pk, HOJE + timedelta(days=4)).bloqueado)    # volta à escala
 
     def test_tela_mostra_indisponiveis(self):
         Impedimento.objects.create(aluno=Aluno.objects.get(numero=1001), tipo="luto", inicio=HOJE, fim=HOJE)

@@ -15,7 +15,7 @@ from escalas import regras
 from escalas.models import Servico
 
 from .alteracoes import ler_lista, periodo_por_dias
-from .models import Aluno, Impedimento, Pelotao
+from .models import DIA_A_MAIS, Aluno, Impedimento, Pelotao
 
 
 class ImpedimentoForm(forms.Form):
@@ -78,7 +78,7 @@ def tela(request, form=None, previa=None, texto_lista=""):
     ctx = contexto_data(data)
     p = regras.Planejador(data)
 
-    impedimentos = Impedimento.objects.filter(fim__gte=data).select_related("aluno").order_by("inicio")
+    impedimentos = Impedimento.objects.filter(fim__gte=data - timedelta(days=DIA_A_MAIS)).select_related("aluno").order_by("inicio")
     for i in impedimentos:
         i.em_curso = i.inicio <= data
     indisponiveis = [i for i in impedimentos if i.em_curso]
@@ -182,7 +182,7 @@ def alteracoes_lista(request):
 @require_POST
 @exige("impedimento")
 def voltou_hoje(request, impedimento_id):
-    """O aluno voltou antes do previsto: a alteração termina ontem e ele já pode ser escalado hoje."""
+    """O aluno voltou antes do previsto: a alteração termina ontem; hoje é o dia a mais e ele pode ser escalado amanhã."""
     imp = get_object_or_404(Impedimento, pk=impedimento_id)
     hoje = data_da_tela(request)
     if imp.inicio >= hoje:
@@ -192,7 +192,8 @@ def voltou_hoje(request, impedimento_id):
         imp.fim = hoje - timedelta(days=1)
         imp.save(update_fields=["fim"])
         registrar(request.user, f"Alteração encerrada (voltou em {hoje:%d/%m}): {imp}", "impedimento")
-    messages.success(request, f"{imp.aluno} pode ser escalado a partir de {hoje:%d/%m}.")
+    volta = hoje if imp.pk is None else imp.volta_em
+    messages.success(request, f"{imp.aluno} pode ser escalado a partir de {volta:%d/%m}.")
     return _voltar_alunos(request)
 
 

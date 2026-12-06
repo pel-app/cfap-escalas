@@ -74,10 +74,16 @@ def pelotao_do_numero(numero):
     return numero // 100
 
 
+# Depois do último dia da alteração o aluno ainda tem MAIS UM DIA fora da escala (regra do CFAP):
+# DM de 06 a 08 → 09 é o dia a mais → pode ser escalado a partir de 10.
+DIA_A_MAIS = 1
+
+
 class ImpedimentoQuerySet(models.QuerySet):
     def em(self, data):
-        """Impedimentos que valem na data informada."""
-        return self.filter(inicio__lte=data, fim__gte=data)
+        """Impedimentos que valem na data informada (inclui o dia a mais depois do término)."""
+        from datetime import timedelta
+        return self.filter(inicio__lte=data, fim__gte=data - timedelta(days=DIA_A_MAIS))
 
 
 class Impedimento(models.Model):
@@ -134,13 +140,19 @@ class Impedimento(models.Model):
     def volta_em(self):
         """Primeiro dia em que o aluno pode ser escalado de novo."""
         from datetime import timedelta
-        return self.fim + timedelta(days=1)
+        return self.fim + timedelta(days=1 + DIA_A_MAIS)
 
     @property
     def motivo(self):
         """Texto do bloqueio, como na tela: “DM — curso até 29/11 (pode a partir de 30/11)”."""
         det = f" — {self.detalhe}" if self.detalhe else ""
         return f"{self.tipo_curto}{det} até {self.fim:%d/%m} (pode a partir de {self.volta_em:%d/%m})"
+
+    def motivo_em(self, data):
+        """Motivo na data: depois do término, é o dia a mais."""
+        if data > self.fim:
+            return f"Dia a mais depois de {self.tipo_curto} (terminou {self.fim:%d/%m}; pode a partir de {self.volta_em:%d/%m})"
+        return self.motivo
 
     def clean(self):
         if self.inicio and self.fim and self.fim < self.inicio:
