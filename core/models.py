@@ -101,9 +101,6 @@ class Configuracao(models.Model):
     disp_local_1 = models.CharField("local do Dispositivo 1", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
     disp_local_2 = models.CharField("local do Dispositivo 2", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
     disp_local_3 = models.CharField("local do Dispositivo 3", max_length=80, default="(PARQUE DA CIDADE)", blank=True)
-    disp_anexo = models.BooleanField(
-        "pôr o desenho do dispositivo na 2ª página do PDF", default=True,
-        help_text="O aluno toca no destaque amarelo da escala e vê a formação da tropa do dia.")
 
     def dispositivo_do(self, data):
         """Dispositivo (1, 2 ou 3) do dia útil, ou None (fim de semana / não usar)."""
