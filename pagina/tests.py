@@ -59,3 +59,16 @@ class PaginaTests(TestCase):
         self.client.logout()
         pub = self.client.get(reverse("pagina_publico")).content.decode()
         self.assertIn("/static/pagina/libs/a.js", pub)
+
+
+class ImportarServicoTest(TestCase):
+    def test_importa_escala_monitores_oficiais(self):
+        from django.contrib.auth import get_user_model
+        from .models import DocPagina
+        adm = get_user_model().objects.create_superuser("adm2", "a@b.c", "x")
+        self.client.force_login(adm)
+        copia = {"formato": "cfap-escalas-pagina", "alunos": [], "impedimentos": [], "escalas": {},
+                 "servico": {"oficiais": {"2026-12-07": {"oficial": "CAP PM SILVA", "adjunto": "SUB TEN SOUZA"}}, "monitores": {}, "docs": {}}}
+        r = self.client.post(reverse("pagina_api_importar"), data=json.dumps(copia), content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(DocPagina.objects.get(col="cfap", ident="servico").dados["oficiais"]["2026-12-07"]["oficial"], "CAP PM SILVA")

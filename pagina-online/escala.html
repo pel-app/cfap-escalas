@@ -243,6 +243,34 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
   .nav3 .conta{position:absolute;top:4px;left:calc(50% + 6px)}
   .ed-barra{display:none}
 }
+/* menu: no computador todas as abas no topo; no celular Início · Escala · Alterações · Mais embaixo */
+.nav3 a.so-cel{display:none}
+@media (max-width:799px){ .nav3 a.so-pc{display:none} .nav3 a.so-cel{display:flex} }
+@media (min-width:800px){ .nav3 .wrap{overflow-x:auto;scrollbar-width:none} .nav3 a{padding:11px 13px} }
+/* painel inicial */
+.dash-sub{color:var(--muted);margin:2px 0 0}
+.fluxo{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
+.fluxo .passo{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface2);display:flex;flex-direction:column;gap:2px}
+.fluxo .passo b{font-family:var(--font-d);font-size:1.05rem;letter-spacing:.02em}
+.fluxo .passo small{color:var(--muted)}
+.fluxo .seta{align-self:center;color:var(--muted);font-size:1.3rem}
+@media (max-width:700px){ .fluxo{grid-template-columns:minmax(0,1fr)} .fluxo .seta{transform:rotate(90deg);justify-self:center} }
+.fonte{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.fonte:last-child{border-bottom:0}
+.fonte .ic{width:32px;height:32px;border-radius:8px;background:var(--surface2);display:grid;place-items:center;flex:none}
+.fonte b{display:block}
+.fonte small{color:var(--muted)}
+.fonte .pill{margin-left:auto}
+.barra{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:.88rem;padding:3px 0}
+.barra .trilho{height:10px;border-radius:5px;background:var(--surface2);overflow:hidden}
+.barra .trilho span{display:block;height:100%;background:var(--accent);border-radius:5px}
+.barra .q{text-align:right;font-family:var(--font-m)}
+.semana7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+@media (max-width:700px){ .semana7{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.semana7 a{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface);text-decoration:none;color:var(--fg);display:flex;flex-direction:column;gap:3px;min-width:0}
+.semana7 a.hoje{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.semana7 .d{font-family:var(--font-m);font-size:.78rem;color:var(--muted);text-transform:uppercase}
+.semana7 small{color:var(--muted);font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ham{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:var(--hdr-fg);font-size:1.3rem;cursor:pointer;position:relative;flex:none}
 .ham .conta{position:absolute;top:-5px;right:-6px}
 .gaveta{border:0;padding:0;margin:0;max-width:none;max-height:none;width:min(330px,86vw);height:100%;background:var(--surface);color:var(--fg);box-shadow:4px 0 24px rgba(0,0,0,.25)}
@@ -263,6 +291,7 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .xerifes .ph b{font-family:var(--font-d);font-size:1.25rem}
 .pill.ex{color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--surface))}
 .drop-alt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hint a{color:var(--accent);font-weight:600}
 .proto{background:#5b3d00;color:#ffe7b0;font-size:.82rem;padding:6px 0}
 .proto .wrap{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}
 .proto .seg{display:inline-flex;border:1px solid #ffe7b0;border-radius:7px;overflow:hidden}
@@ -384,7 +413,7 @@ const copia = o => JSON.parse(JSON.stringify(o));  // os dados recebidos vêm co
 
 /* ===================== estado ===================== */
 let db = null, downloads = null, podeEscrever = true;
-const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, pronto:{alunos:false, escalas:false} };
+const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}}, pronto:{alunos:false, escalas:false} };
 const ui = { view:"escala", data:hoje(), flash:null, previa:null, destaque:false, filtro:"", esc:null, busca2:"", altPrevia:null };
 
 function aluno(n){ return S.alunosMap.get(n); }
@@ -623,6 +652,9 @@ async function salvarAlunos(){
   if (db) await db.doc("cfap/alunos").set({lista: S.alunos.map(a=>[a.n,a.g,a.a===0?0:1])});
 }
 async function salvarImp(){ if (db) await db.doc("cfap/impedimentos").set({lista:S.imp}); }
+async function salvarServ(){ if (db) await db.doc("cfap/servico").set(S.serv); }
+// Oficial de Dia / Adjunto / monitores do dia vindos dos documentos enviados em “Monitores e oficiais”
+function servDia(d){ const o = (S.serv.oficiais||{})[d] || {}; return {oficial: o.oficial || "", adjunto: o.adjunto || "", monitores: (S.serv.monitores||{})[d] || []}; }
 async function salvarCfg(){ reindex(); if (db) await db.doc("cfap/config").set(S.cfg); }
 
 // geração automática: hoje e os próximos dias sempre prontos (nunca altera dia já gerado)
@@ -785,7 +817,7 @@ async function garantirGeradorPDF(){
 }
 async function exportarTudo(){
   const dados = {formato:"cfap-escalas-pagina", versao:1, exportado_em:new Date().toISOString(),
-    config:copia(S.cfg), alunos:S.alunos.map(a=>[a.n,a.g,a.a]), impedimentos:copia(S.imp), escalas:copia(S.escalas), brasoes:copia(S.bras)};
+    config:copia(S.cfg), alunos:S.alunos.map(a=>[a.n,a.g,a.a]), impedimentos:copia(S.imp), escalas:copia(S.escalas), brasoes:copia(S.bras), servico:copia(S.serv)};
   const nome = `cfap-dados-${hoje()}.json`;
   const blob = new Blob([JSON.stringify(dados)], {type:"application/json"});
   if (downloads){
@@ -937,9 +969,14 @@ function navMontar(){
   if (NAV) document.body.classList.add("nav-"+NAV);
   if (NAV==="A"){
     const n = document.createElement("nav"); n.className = "nav3"; n.setAttribute("aria-label","Seções");
-    n.innerHTML = `<div class="wrap"><a href="#documento" data-v="documento escala"><span class="ico" aria-hidden="true">▤</span>Escala</a>
+    n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio"><span class="ico" aria-hidden="true">⌂</span>Início</a>
+      <a href="#documento" data-v="documento"><span class="ico" aria-hidden="true">▤</span>Escala</a>
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
-      <a href="#mais" data-v="mais alunos ajustes"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
+      <a class="so-pc" href="#escala" data-v="escala"><span class="ico" aria-hidden="true">📋</span>Lista das escalas</a>
+      <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Monitores e oficiais</a>
+      <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
+      <a class="so-pc" href="#ajustes" data-v="ajustes"><span class="ico" aria-hidden="true">⚙</span>Ajustes</a>
+      <a class="so-cel" href="#mais" data-v="mais escala servico alunos ajustes"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
   }
   if (NAV==="B"){
@@ -959,9 +996,10 @@ function navContar(){ const n = altHoje(); document.querySelectorAll(".nav3 .con
 function itensMenu(tudo){
   const n = altHoje();
   const it = (href, ic, t, sub) => `<a href="${href}"><span class="ic" aria-hidden="true">${ic}</span><span><b>${t}</b><small>${sub}</small></span><span class="seta" aria-hidden="true">›</span></a>`;
-  return (tudo ? it("#documento","▤","Escala do dia","O documento oficial, pronto para conferir e baixar")
+  return (tudo ? it("#inicio","⌂","Início","Resumo de tudo o que acontece no CFAP hoje") + it("#documento","▤","Escala do dia","O documento oficial, pronto para conferir e baixar")
               + it("#alteracoes","✚","Alterações", n ? `${n} aluno(s) com alteração hoje` : "Faltas, DM, dispensas, fora do CFAP…") : "")
     + it("#escala","📋","Lista das escalas","Dias gerados, rascunhos e publicadas; trocar aluno")
+    + it("#servico","🗂","Monitores e oficiais","Enviar o documento da escala dos monitores e dos oficiais")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
     + it("#ajustes","⚙","Ajustes","Assinatura, escalante, dispositivo, brasões, cópia dos dados");
 }
@@ -970,10 +1008,16 @@ function vMais(){
     <p class="hint">O dia a dia fica em <b>Escala</b> e <b>Alterações</b>. Aqui fica o que se usa de vez em quando.</p>`;
 }
 function vXerifes(){
-  return `<section class="panel xerifes"><div class="ph"><b>Sistema dos Xerifes</b><span class="pill warn">pronto para ligar</span></div>
-    <p class="hint" style="margin:0">Quando a ligação for feita, as alterações lançadas pelos xerifes, monitores e oficiais (faltas, DM, dispensas…) aparecem aqui sozinhas. Até lá, use o documento de alterações ou lance à mão.</p>
-    ${podeEscrever ? `<label class="drop-alt"><span class="btn">Enviar documento de alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
-      <span class="muted" style="font-size:.85rem">PDF, Word ou planilha. Entra marcado como <b>exemplo</b>.</span></label>` : ""}
+  return `<section class="panel xerifes"><div class="ph"><b>De onde vêm as alterações</b><span class="pill warn">ligação em preparação</span></div>
+    <div class="fluxo">
+      <div class="passo"><b>Quem registra</b><small>Xerifes, monitores, oficiais e qualquer pessoa com login no sistema do CFAP</small></div><span class="seta" aria-hidden="true">→</span>
+      <div class="passo"><b>Sistema do CFAP</b><small>Alunos, FP e alterações (DM, licença, férias, missão, fora do CFAP…)</small></div><span class="seta" aria-hidden="true">→</span>
+      <div class="passo"><b>Esta escala</b><small>Recebe sozinha e tira o aluno da escala do primeiro ao último dia</small></div>
+    </div>
+    <p class="hint" style="margin:0">Depois de ligado, <b>ninguém precisa lançar alteração aqui</b>: o que for registrado no sistema do CFAP aparece nesta tela. Aqui só entram por documento a <a href="#servico">escala dos monitores e dos oficiais</a>.</p>
+    ${podeEscrever ? `<details class="recolhe"><summary><b>Até a ligação: lançar por documento</b></summary>
+      <label class="drop-alt"><span class="btn">Enviar documento de alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
+      <span class="muted" style="font-size:.85rem">PDF, Word ou planilha. Entra marcado como <b>exemplo</b>.</span></label></details>` : ""}
     ${S.imp.some(i=>i.ex) && podeEscrever ? `<div><button class="btn ghost sm danger" data-act="apagar-exemplos" data-confirm>Apagar as alterações de exemplo (${S.imp.filter(i=>i.ex).length})</button></div>` : ""}</section>`;
 }
 // planilha de alterações: uma linha por alteração (número, tipo, início, fim, detalhe)
@@ -1002,18 +1046,179 @@ document.addEventListener("change", async ev=>{
   render();
 });
 
+/* ===================== Início: painel geral ===================== */
+function vInicio(){
+  if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
+  const d = hoje(), w = parse(d).getDay(), e = S.escalas[d], sv = servDia(d);
+  const alt = S.imp.filter(i=>i.ini<=d && d<=i.fim), altFut = S.imp.filter(i=>i.ini>d);
+  const disp = e ? dispositivoDaEscala(e) : dispositivoDo(d);
+  const prox = Array.from({length:7}, (_,k)=>addDias(d,k));
+  const geradas = prox.filter(x=>S.escalas[x]).length;
+  const sit = !e ? ["crit","Não gerada"] : e.situacao==="publicada" ? ["ok","Publicada"] : ["warn","Rascunho"];
+  const of = (e && e.oficial) || sv.oficial, adj = (e && e.adjunto) || sv.adjunto;
+  let h = `<div class="pagehead"><div><h1>Início</h1><p class="dash-sub">${DIAS[w].charAt(0)+DIAS[w].slice(1).toLowerCase()}, ${fmtLongo(d)} · resumo do CFAP</p></div>
+    <div class="toolbar"><a class="btn" href="#documento">Abrir a escala de hoje</a></div></div>`;
+  if (!S.ativos.length) return h + vazioAlunos();
+  const tile = (cls, lbl, val, sub, href) => `<a class="tile ${cls}" href="${href}" style="text-decoration:none;color:inherit"><span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
+  h += `<div class="tiles">
+    ${tile(sit[0], "Escala de hoje", sit[1], e ? (disp ? `Dispositivo ${disp}` : MODELOS[e.modelo].nome.split(" (")[0]) : "toque para gerar", "#documento")}
+    ${tile("info", "Alunos", S.ativos.length, `${S.cias.length} companhias · ${S.ativos.length - alt.length} disponíveis hoje`, "#alunos")}
+    ${tile(alt.length ? "warn" : "ok", "Com alteração hoje", alt.length, altFut.length ? `${altFut.length} começam nos próximos dias` : "fora da escala até voltar", "#alteracoes")}
+    ${tile(geradas===7 ? "ok" : "warn", "Próximos 7 dias", `${geradas}/7`, "escalas já geradas", "#escala")}
+    ${tile(of ? "ok" : "warn", "Oficial de Dia", of ? esc(of) : "—", adj ? `Adjunto: ${esc(adj)}` : "envie a escala dos oficiais", "#servico")}
+    ${tile(sv.monitores.length ? "ok" : "warn", "Monitores de serviço", sv.monitores.length || "—", sv.monitores.length ? esc(sv.monitores.slice(0,2).join(" · ")) + (sv.monitores.length>2 ? "…" : "") : "envie a escala dos monitores", "#servico")}
+  </div>`;
+  // serviço de hoje
+  const vs = (e && e.vagas) || [];
+  const nome = v => v && v.n ? esc(nomeAl(v.n)) : '<span class="muted">—</span>';
+  const aux = vs.find(v=>v.f==="aux" && v.t==="tit"), auxS = vs.find(v=>v.f==="aux" && v.t==="sob");
+  h += `<div class="cols2"><section class="panel"><div class="ph"><h2>Serviço de hoje</h2><a class="btn ghost sm" href="#documento">Ver documento</a></div>
+    ${e ? `<div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Função</th><th>Titular</th><th>Sobreaviso</th></tr></thead><tbody>
+      ${aux ? `<tr><th>Auxiliar ao Oficial de Dia</th><td>${nome(aux)}</td><td>${nome(auxS)}</td></tr>` : ""}
+      ${S.cias.map(c=>{ const t = vs.find(v=>v.f==="adia" && v.cia===c.nome && v.t==="tit"), so = vs.find(v=>v.f==="adia" && v.cia===c.nome && v.t==="sob");
+        return t ? `<tr><th>Aluno de Dia · ${esc(c.nome)}</th><td>${nome(t)}</td><td>${nome(so)}</td></tr>` : ""; }).join("")}
+    </tbody></table></div>` : `<div class="empty"><p>A escala de hoje ainda não foi gerada.</p><a class="btn" href="#documento">Gerar agora</a></div>`}</section>`;
+  // alterações por tipo
+  const porTipo = {}; alt.forEach(i=>{ porTipo[i.tipo] = (porTipo[i.tipo]||0) + 1; });
+  const maxT = Math.max(1, ...Object.values(porTipo));
+  h += `<section class="panel"><div class="ph"><h2>Alterações de hoje</h2><a class="btn ghost sm" href="#alteracoes">Ver todas</a></div>
+    ${alt.length ? Object.entries(porTipo).sort((a,b)=>b[1]-a[1]).map(([t,q])=>`<div class="barra"><span>${esc(t)}</span><span class="trilho"><span style="width:${Math.round(q/maxT*100)}%"></span></span><span class="q">${q}</span></div>`).join("")
+      + `<p class="hint" style="margin-top:6px">${alt.slice(0,6).map(i=>esc(nomeAl(i.n))+` (até ${fmt(i.fim)})`).join(" · ")}${alt.length>6 ? " …" : ""}</p>`
+      : `<p class="muted" style="margin:0">Nenhum aluno com alteração hoje.</p>`}</section></div>`;
+  // semana
+  h += `<section class="panel"><div class="ph"><h2>Próximos dias</h2><a class="btn ghost sm" href="#escala">Lista das escalas</a></div><div class="semana7">
+    ${prox.map(x=>{ const ex = S.escalas[x], dx = ex ? dispositivoDaEscala(ex) : dispositivoDo(x), o = (ex && ex.oficial) || servDia(x).oficial;
+      const p = !ex ? '<span class="pill mute">não gerada</span>' : ex.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
+      return `<a href="#documento" data-act="ir" data-d="${x}"${x===d?' class="hoje"':""}><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}</span>${p}<small>${dx ? "Dispositivo "+dx : "—"}</small><small title="Oficial de Dia">${o ? esc(o) : "Of. de Dia: —"}</small></a>`; }).join("")}
+  </div></section>`;
+  // de onde vêm os dados
+  const doc = t => { const x = (S.serv.docs||{})[t]; return x ? `<span class="pill ok">enviado ${fmt(String(x.em).slice(0,10))}</span>` : '<span class="pill warn">não enviado</span>'; };
+  h += `<div class="cols2"><section class="panel"><h2>Vem do sistema do CFAP</h2>
+      <div class="fonte"><span class="ic" aria-hidden="true">👥</span><span><b>Alunos e FP</b><small>Cadastro e situação de cada aluno</small></span><span class="pill warn">ligação em preparação</span></div>
+      <div class="fonte"><span class="ic" aria-hidden="true">✚</span><span><b>Alterações</b><small>Registradas por xerifes, monitores e quem tem login</small></span><span class="pill warn">ligação em preparação</span></div>
+      <p class="hint" style="margin:6px 0 0">Até a ligação, estes dados são os lançados aqui na escala.</p></section>
+    <section class="panel"><h2>Vem por documento enviado aqui</h2>
+      <div class="fonte"><span class="ic" aria-hidden="true">🎖</span><span><b>Escala dos oficiais</b><small>Oficial de Dia e Adjunto de cada dia</small></span>${doc("oficiais")}</div>
+      <div class="fonte"><span class="ic" aria-hidden="true">🗂</span><span><b>Escala dos monitores</b><small>Monitores de serviço de cada dia</small></span>${doc("monitores")}</div>
+      <div class="toolbar" style="margin-top:6px"><a class="btn ghost sm" href="#servico">Enviar documento</a></div></section></div>`;
+  return h;
+}
+
+/* ===================== Monitores e oficiais (por documento) ===================== */
+const POSTOS_RX = /\b(TEN(?:ENTE)?[\s-]*CEL|CEL|MAJ|CAP|[12][º°O]?\s*TEN|ASP(?:\s*OF)?|SUB[\s-]*TEN|S\s*TEN|[123][º°O]?\s*SGT|SGT|CB|SD)\b\.?\s*(?:PM\s+|QOPM\s+|QPMP\S*\s+)?/i;
+function dataDoTexto(t, base){
+  const m = /\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\b/.exec(t); if (!m) return null;
+  const by = +base.slice(0,4), bm = +base.slice(5,7);
+  let y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : by;
+  if (!m[3] && +m[2] < bm - 6) y = by + 1;
+  const dd = +m[1], mm = +m[2]; if (dd<1 || dd>31 || mm<1 || mm>12) return null;
+  return `${y}-${pad(mm)}-${pad(dd)}`;
+}
+function nomesDoTexto(t){   // pedaços com posto/graduação: “1º TEN PM FULANO”, “SUB TEN SICRANO”
+  const out = [], rx = new RegExp(POSTOS_RX.source, "gi"); let m, ini = [];
+  while ((m = rx.exec(t))){ ini.push(m.index); if (m[0].length === 0) rx.lastIndex++; }
+  ini.forEach((p,i)=>{ const pedaco = t.slice(p, ini[i+1] != null ? ini[i+1] : undefined).split(/\s*(?:[|;\t]|\s{2,}|\/\s|\s-\s|ADJUNTO|OFICIAL DE DIA|MONITOR)\s*/i)[0].trim().replace(/[,:.]+$/,"");
+    if (pedaco.replace(POSTOS_RX,"").trim().length >= 2) out.push(pedaco.toUpperCase()); });
+  return out;
+}
+function parseServico(texto, tipo, base){
+  const linhas = String(texto).split(/\r?\n/).map(x=>x.trim()).filter(Boolean), por = {};
+  let atual = null;
+  linhas.forEach(l=>{
+    const d = dataDoTexto(l, base); if (d) atual = d; if (!atual) return;
+    const nomes = nomesDoTexto(l); if (!nomes.length) return;
+    const r = por[atual] = por[atual] || {data: atual, a: "", b: "", lista: []};
+    if (tipo==="oficiais"){
+      nomes.forEach(n=>{ const ctx = l.slice(0, l.toUpperCase().indexOf(n)).toUpperCase();
+        if (/ADJ/.test(ctx.slice(-25)) && !r.b) r.b = n; else if (!r.a) r.a = n; else if (!r.b) r.b = n; });
+    } else r.lista.push(...nomes.filter(n=>!r.lista.includes(n)));
+  });
+  return Object.values(por).sort((x,y)=>x.data<y.data?-1:1).map(r=>({data:r.data, a: tipo==="oficiais" ? r.a : r.lista.join(" / "), b: r.b, marcado:true}));
+}
+async function textoServico(file){
+  if (!/\.(xlsx|xls|ods|csv)$/i.test(file.name)) return textoDoArquivo(file);
+  const wb = window.XLSX.read(await file.arrayBuffer(), {type:"array", cellDates:true});
+  const dt = v => v instanceof Date ? `${pad(v.getDate())}/${pad(v.getMonth()+1)}/${v.getFullYear()}` : String(v==null?"":v).trim();
+  return wb.SheetNames.map(n=>window.XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:""}).map(l=>l.map(dt).join(" | ")).join("\n")).join("\n");
+}
+function vServico(){
+  const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje();
+  let h = `<div class="pagehead"><div><h1>Monitores e oficiais</h1><p class="dash-sub">Escalas que chegam por documento: envie o arquivo e confira antes de guardar.</p></div></div>`;
+  if (p){
+    const of = p.tipo==="oficiais";
+    return h + `<section class="panel destaque"><h2>Conferir: ${of ? "escala dos oficiais" : "escala dos monitores"} <span class="pill info">${esc(p.nome)}</span></h2>
+      <p class="hint">${p.linhas.length ? "Confira e corrija o que for preciso. Só as linhas marcadas são guardadas." : "Não encontrei datas com nomes neste documento. Preencha abaixo ou mande o documento para ajustarmos a leitura."}</p>
+      <div class="tblwrap"><table class="tbl"><thead><tr><th></th><th>Data</th><th>${of ? "Oficial de Dia" : "Monitores (separe com /)"}</th>${of ? "<th>Adjunto</th>" : ""}</tr></thead><tbody>
+      ${p.linhas.map((x,i)=>`<tr><td><input type="checkbox" data-serv-campo="marcado" data-i="${i}"${x.marcado?" checked":""} aria-label="Guardar linha"></td>
+        <td><input type="date" value="${x.data}" data-serv-campo="data" data-i="${i}" aria-label="Data"></td>
+        <td><input value="${esc(x.a)}" data-serv-campo="a" data-i="${i}" aria-label="${of ? "Oficial de Dia" : "Monitores"}" style="width:100%"></td>
+        ${of ? `<td><input value="${esc(x.b)}" data-serv-campo="b" data-i="${i}" aria-label="Adjunto" style="width:100%"></td>` : ""}</tr>`).join("")}
+      </tbody></table></div>
+      <div class="toolbar"><button class="btn grande" data-serv="guardar">Guardar ${p.linhas.filter(x=>x.marcado).length} dia(s)</button><button class="btn ghost" data-serv="linha">+ Acrescentar dia</button><button class="btn ghost" data-serv="cancelar">Cancelar</button></div>
+      <details class="recolhe"><summary>Texto lido do documento</summary><pre style="white-space:pre-wrap;font-size:.8rem;max-height:240px;overflow:auto">${esc(String(p.texto||"").slice(0,6000))}</pre></details></section>`;
+  }
+  const painel = (tipo, tit, sub) => {
+    const x = (S.serv.docs||{})[tipo], dados = tipo==="oficiais" ? S.serv.oficiais||{} : S.serv.monitores||{};
+    const dias = Object.keys(dados).filter(d=>d>=addDias(base,-1)).sort().slice(0,14);
+    return `<section class="panel"><div class="ph"><h2>${tit}</h2>${x ? `<span class="pill ok">${esc(x.nome)} · ${fmt(String(x.em).slice(0,10))}</span>` : '<span class="pill warn">não enviado</span>'}</div>
+      <p class="hint" style="margin:0">${sub}</p>
+      ${podeEscrever ? `<label class="drop-alt"><span class="btn">Enviar documento</span><input type="file" data-serv-arq="${tipo}" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
+        <span class="muted" style="font-size:.85rem">PDF, Word ou planilha</span><button class="btn ghost sm" data-serv="manual" data-tipo="${tipo}">ou preencher à mão</button></label>` : ""}
+      ${dias.length ? `<div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Data</th><th>${tipo==="oficiais" ? "Oficial de Dia" : "Monitores"}</th>${tipo==="oficiais" ? "<th>Adjunto</th>" : ""}<th></th></tr></thead><tbody>
+        ${dias.map(d=>`<tr><th class="num">${DIAS_C[parse(d).getDay()]} ${fmt(d)}</th>${tipo==="oficiais" ? `<td>${esc(dados[d].oficial||"—")}</td><td>${esc(dados[d].adjunto||"—")}</td>` : `<td>${esc((dados[d]||[]).join(" · "))}</td>`}
+          <td>${podeEscrever ? `<button class="btn ghost sm danger" data-serv="apagar" data-tipo="${tipo}" data-d="${d}" aria-label="Apagar ${fmt(d)}">✕</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="muted" style="margin:0">Nada guardado para os próximos dias.</p>`}</section>`;
+  };
+  h += `<div class="cols2">${painel("oficiais", "Escala dos oficiais", "Oficial de Dia e Adjunto de cada dia. Entram sozinhos no documento da escala (se o campo da escala estiver vazio).")}
+    ${painel("monitores", "Escala dos monitores", "Monitores de serviço de cada dia. Aparecem no Início.")}</div>
+    <p class="hint">A escala dos alunos e as alterações virão do sistema do CFAP; aqui entram só as escalas que chegam em documento.</p>`;
+  return h;
+}
+document.addEventListener("change", async ev=>{
+  const el = ev.target;
+  if (el.dataset && el.dataset.servArq && el.files && el.files[0]){
+    const f = el.files[0], tipo = el.dataset.servArq;
+    try { const texto = await textoServico(f); ui.servPrevia = {tipo, nome: f.name, texto, linhas: parseServico(texto, tipo, ui.data || hoje())}; }
+    catch(err){ flash(`Não foi possível ler “${f.name}”.`, "crit"); }
+    render(); return;
+  }
+  if (el.dataset && el.dataset.servCampo && ui.servPrevia){
+    const x = ui.servPrevia.linhas[+el.dataset.i]; if (!x) return;
+    x[el.dataset.servCampo] = el.type==="checkbox" ? el.checked : el.value.trim().toUpperCase().replace(/^(\d{4}-\d{2}-\d{2})$/i, v=>v.toLowerCase());
+    if (el.dataset.servCampo==="data") x.data = el.value;
+    if (el.type==="checkbox") render();
+  }
+});
+document.addEventListener("click", async ev=>{
+  const b = ev.target.closest && ev.target.closest("[data-serv]"); if (!b) return;
+  const a = b.dataset.serv, p = ui.servPrevia;
+  if (a==="manual"){ ui.servPrevia = {tipo: b.dataset.tipo, nome: "preenchido à mão", texto: "", linhas: [{data: hoje(), a: "", b: "", marcado: true}]}; }
+  else if (a==="linha" && p){ const ult = p.linhas.length ? p.linhas[p.linhas.length-1].data : hoje(); p.linhas.push({data: addDias(ult,1), a: "", b: "", marcado: true}); }
+  else if (a==="cancelar"){ ui.servPrevia = null; }
+  else if (a==="guardar" && p){
+    const l = p.linhas.filter(x=>x.marcado && x.data && (x.a || x.b));
+    if (p.tipo==="oficiais") l.forEach(x=>{ S.serv.oficiais[x.data] = {oficial: x.a, adjunto: x.b}; });
+    else l.forEach(x=>{ S.serv.monitores[x.data] = x.a.split(/\s*\/\s*/).filter(Boolean); });
+    S.serv.docs[p.tipo] = {nome: p.nome, em: new Date().toISOString(), dias: l.length};
+    ui.servPrevia = null;
+    try { await salvarServ(); flash(`${l.length} dia(s) guardado(s).`); } catch(_){ flash("Não foi possível guardar. Tente de novo.", "crit"); }
+  }
+  else if (a==="apagar"){ const t = b.dataset.tipo; delete (t==="oficiais" ? S.serv.oficiais : S.serv.monitores)[b.dataset.d]; try { await salvarServ(); } catch(_){} }
+  render();
+});
+
 /* ===================== telas ===================== */
 const main = $("#main");
 function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
 function setView(){
   const h = location.hash.replace("#","");
-  ui.view = ["escala","documento","alunos","alteracoes","ajustes","mais"].includes(h) ? h : (NAV ? "documento" : "escala");
+  ui.view = ["inicio","escala","documento","alunos","alteracoes","servico","ajustes","mais"].includes(h) ? h : (NAV ? "inicio" : "escala");
   navMarcar();
   document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===ui.view ? "page":"false"));
   render();
 }
 function render(){
-  const v = {escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, ajustes:vAjustes, mais:vMais}[ui.view];
+  const v = {inicio:vInicio, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, mais:vMais}[ui.view];
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
@@ -1265,7 +1470,7 @@ function vImp(){
       </tbody></table></div></section>`;
   }
   h += vXerifes();
-  if (podeEscrever) h += `<div class="cols2">
+  if (podeEscrever) h += `<details class="panel recolhe"><summary><b>Lançar aqui à mão (provisório, até ligar o sistema do CFAP)</b></summary><div class="cols2">
     <section class="panel"><h2>Lançar uma alteração</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="field"><label for="i-n">Nº do aluno</label><input id="i-n" inputmode="numeric" list="lista-al" autocomplete="off" placeholder="1018"></div>
       <div class="field"><label for="i-t">Tipo</label><select id="i-t">${TIPOS_IMP.map(t=>`<option value="${esc(t.t)}">${esc(t.nome)}</option>`).join("")}</select></div>
@@ -1278,7 +1483,7 @@ function vImp(){
     <section class="panel"><h2>Colar as alterações do dia</h2>
       <div class="field"><label for="alt-txt">Uma por linha</label><textarea id="alt-txt" rows="6" placeholder="1018 DM até 02/12&#10;AL SD PM 602 MANON fora do CFAP 01/12 a 05/12&#10;1520 licença 3 dias&#10;2030 missão curso externo"></textarea></div>
       <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div>
-      <p class="hint">Pode colar <b>direto do grupo do WhatsApp</b> (selecione as mensagens › Copiar): data, hora e nome de quem mandou são ignorados. Sem data, vale para ${fmt(d)}. Aceita “até 02/12”, “01/12 a 05/12”, “3 dias”, “amanhã” e vários números na mesma linha. Você confere tudo antes de registrar.</p></section></div>`;
+      <p class="hint">Pode colar <b>direto do grupo do WhatsApp</b> (selecione as mensagens › Copiar): data, hora e nome de quem mandou são ignorados. Sem data, vale para ${fmt(d)}. Aceita “até 02/12”, “01/12 a 05/12”, “3 dias”, “amanhã” e vários números na mesma linha. Você confere tudo antes de registrar.</p></section></div></details>`;
   const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
   h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
     ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
@@ -1650,7 +1855,7 @@ function montarGrade(e){
   });
 
   L("titulo", "cabecalho", [C(I.titulo,0,4,{tam:9.4, fundo:VERM})]);
-  L("data", "cabecalho", [C(`DATA: ${fmtLongo(e.data)} (${DIAS[parse(e.data).getDay()]})\nOFICIAL DE DIA: ${e.oficial||"________________"}\nADJUNTO AO OF. DE DIA: ${e.adjunto||"________________"}`,0,4,{tam:7.6, fundo:CIN, tipo:"oficial"})]);
+  L("data", "cabecalho", [C(`DATA: ${fmtLongo(e.data)} (${DIAS[parse(e.data).getDay()]})\nOFICIAL DE DIA: ${e.oficial||servDia(e.data).oficial||"________________"}\nADJUNTO AO OF. DE DIA: ${e.adjunto||servDia(e.data).adjunto||"________________"}`,0,4,{tam:7.6, fundo:CIN, tipo:"oficial"})]);
   if (M.funcoes.includes("aux")){
     const a1 = get("aux",null,1,"tit"), a2 = get("aux",null,1,"sob");
     L("aux", "cabecalho", [C(`${I.nomes.aux}: ${al(a1)}${a2 ? "  / SOBREAVISO: "+al(a2) : ""}`,0,4,{tam:7.6, tipo:"aluno",
@@ -2486,6 +2691,7 @@ setView();
   db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
   db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
+  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
   db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
 })();

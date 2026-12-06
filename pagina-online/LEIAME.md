@@ -11,13 +11,22 @@
 O sistema existe para **facilitar**: toda mudança deve deixar o uso mais simples (menos passos, funciona bem
 no celular, opções onde a pessoa está mexendo, textos claros). Veja "Regra principal" no CLAUDE.md.
 
-## Navegação (Proposta A, escolhida pelo usuário)
+## Navegação e Início (painel)
 
-Três botões: **Escala** (abre direto na folha oficial do dia, editável, com "Baixar PDF"), **Alterações**
-(bolinha vermelha com quantos alunos têm alteração hoje) e **Mais** (Lista das escalas, Alunos, Ajustes).
-No celular ficam embaixo da tela; no computador, no topo. As abas antigas (`.tabs`, dentro de `MARCACAO`) continuam
-no HTML, só escondidas. Código: `navMontar`, `vMais`, `itensMenu`, `altHoje` e o CSS `.nav3`. Quem abre o link
-sem login (versão pública) não vê a barra: só a escala.
+- A página **sempre abre no Início** (`vInicio`): painel com a escala de hoje, alunos, alterações de hoje, próximos 7 dias,
+  Oficial de Dia e monitores de serviço, serviço de hoje, alterações por tipo e "de onde vêm os dados".
+- **Computador:** todas as abas no topo (Início, Escala, Alterações, Lista das escalas, Monitores e oficiais, Alunos, Ajustes).
+  **Celular:** barra embaixo com Início, Escala, Alterações e Mais (o resto fica no Mais). CSS `.so-pc`/`.so-cel` em `.nav3`.
+- Quem abre o link sem login (versão pública) não vê a barra: só a escala.
+
+## Monitores e oficiais (por documento)
+
+- Aba **Monitores e oficiais** (`vServico`): envia o documento (PDF, Word, planilha) da escala dos **oficiais**
+  (Oficial de Dia e Adjunto) e dos **monitores**; a página lê datas e nomes com posto/graduação (`parseServico`),
+  mostra para conferir/corrigir e guarda em `cfap/servico` (`{oficiais:{data:{oficial,adjunto}}, monitores:{data:[nomes]}, docs}`).
+- O Oficial de Dia e o Adjunto entram sozinhos no documento da escala quando o campo da escala está vazio (`servDia`).
+- Alunos, FP e alterações vão vir do **sistema do CFAP** (login de xerifes, monitores, oficiais); a aba Alterações mostra
+  isso e deixa o lançamento por documento/à mão como provisório.
 
 ## Alterações: Sistema dos Xerifes e exemplos
 
