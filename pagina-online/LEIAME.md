@@ -171,3 +171,10 @@ Numeração padrão = alunos de teste (40 por pelotão, 601…3040); aceita a c�
 template `templates/pagina/sistema_teste.html`). Grava com `sistema_cfap.aplicar` (origem "sistema", id `sis-teste-…`) e a
 página vê sozinha (a ponte busca o que mudou). Um artifact do claude.ai não pode mandar dados ao site: o claude.ai bloqueia
 (`connect-src 'self'`). A tela `#sistema` e o item 🧪 do menu foram tirados da página. Documento de alterações (`#alt-arq`) entra como alteração real (sem "exemplo").
+
+## Seções que abrem e fecham (aba Alterações)
+
+Cada opção da aba Alterações é um `<details class="panel sec" data-sec="…">` criado por `secAbre(id, título, extra, aberta)`:
+Subir documento, Lançar uma alteração, Colar as alterações do dia, Indisponíveis no dia (aberta por padrão) e Todas
+as alterações. O que a pessoa abre/fecha fica guardado no aparelho (`localStorage` "cfap-secoes"; sem ele, vale o padrão).
+Para usar em outra aba, é só trocar `<section class="panel"><h2>…</h2>` por `${secAbre(...)}` e fechar com `</details>`.

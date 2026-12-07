@@ -428,6 +428,14 @@ details.rod{background:var(--card,#fff);border:1px solid var(--line,#dfe3ee);bor
 @media (min-width:800px){.esc-atalhos .btn{flex:0 0 auto}}
 @media (max-width:479px){.esc-atalhos .so-largo{display:none}}
 .gerar-box{display:grid;gap:12px;max-width:520px}.gerar-box .btn{width:100%;justify-content:center}
+details.sec>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:44px;margin:-6px 0}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary h2{margin:0;flex:1;min-width:0}
+details.sec .sec-extra{font-size:.85rem;white-space:nowrap}
+details.sec .sec-seta{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);flex:none;display:grid;place-items:center}
+details.sec .sec-seta::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+details.sec[open] .sec-seta::before{transform:translateY(2px) rotate(-135deg)}
+details.sec:not([open]){gap:0}
 /* ===== cores do brasão do CFAP (iguais ao site) ===== */
 :root{
   --cfap-azul:#0b1f7e;--cfap-vermelho:#d0101b;--cfap-ouro:#f2c921;
@@ -1901,6 +1909,15 @@ async function registrarAlteracoes(lista){
   await salvarImp();
   return afetados;
 }
+// Seções que abrem e fecham (o que fica aberto é lembrado neste aparelho)
+let SEC_ABERTAS = null;
+function secEstado(){ if (!SEC_ABERTAS){ SEC_ABERTAS = {}; try { SEC_ABERTAS = JSON.parse(localStorage.getItem("cfap-secoes") || "{}") || {}; } catch(_){} } return SEC_ABERTAS; }
+function secAbre(id, titulo, extra, padrao){
+  const st = secEstado(), aberta = id in st ? st[id] : !!padrao;
+  return `<details class="panel sec" data-sec="${id}"${aberta ? " open" : ""}><summary><h2>${titulo}</h2>${extra != null && extra !== "" ? `<span class="muted sec-extra">${extra}</span>` : ""}<span class="sec-seta" aria-hidden="true"></span></summary>`;
+}
+document.addEventListener("toggle", ev=>{ const t = ev.target; if (!t || !t.dataset || !t.dataset.sec) return;
+  secEstado()[t.dataset.sec] = t.open; try { localStorage.setItem("cfap-secoes", JSON.stringify(SEC_ABERTAS)); } catch(_){} }, true);
 function vImp(){
   const dis = podeEscrever ? "" : " disabled", d = ui.data;
   let h = `<div class="pagehead"><h1>Alterações dos alunos</h1>
@@ -1924,11 +1941,10 @@ function vImp(){
   }
   // o quadro "De onde vêm as alterações" foi tirado a pedido do usuário (vXerifes fica sem uso); o sistema de teste fica em Mais
   if (podeEscrever && S.imp.some(i=>i.ex)) h += `<div><button class="btn ghost sm danger" data-act="apagar-exemplos" data-confirm>Apagar as alterações de exemplo (${S.imp.filter(i=>i.ex).length})</button></div>`;
-  if (podeEscrever) h += `<section class="panel"><h2>Lançar alterações aqui</h2>
+  if (podeEscrever) h += `${secAbre("alt-doc", "Subir documento com as alterações")}
     <label class="drop-alt"><span class="btn">Subir documento com as alterações</span><input type="file" id="alt-arq" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
-      <span class="muted" style="font-size:.85rem">PDF, Word ou planilha, uma alteração por linha começando pelo número do aluno. Você confere antes de registrar.</span></label>
-    <div class="cols2">
-    <section class="panel"><h2>Lançar uma alteração</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <span class="muted" style="font-size:.85rem">PDF, Word ou planilha, uma alteração por linha começando pelo número do aluno. Você confere antes de registrar.</span></label></details>
+    ${secAbre("alt-uma", "Lançar uma alteração")}<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="field"><label for="i-n">Nº do aluno</label><input id="i-n" inputmode="numeric" list="lista-al" autocomplete="off" placeholder="1018"></div>
       <div class="field"><label for="i-t">Tipo</label><select id="i-t">${TIPOS_IMP.map(t=>`<option value="${esc(t.t)}">${esc(t.nome)}</option>`).join("")}</select></div>
       <div class="field"><label for="i-det">Detalhe</label><input id="i-det" placeholder="Ex.: curso externo, BI nº…" autocomplete="off"></div>
@@ -1936,16 +1952,16 @@ function vImp(){
       <div class="field"><label for="i-dias">Quantos dias</label><input type="number" id="i-dias" min="1" max="365" value="1" data-chg="alt-dias"></div>
       <div class="field"><label for="i-fim">Término (último dia)</label><input type="date" id="i-fim" value="${d}"></div>
       <button class="btn" data-act="imp">Registrar</button></div>
-      <p class="hint">O término é o último dia em que ele <b>não</b> pode ser escalado. Depois dele, ainda tem <b>mais um dia</b> fora da escala. Ex.: DM de 3 dias a partir de 06/12 vai até 08/12; 09/12 é o dia a mais e ele volta à escala em 10/12, entrando na frente para cumprir o serviço que perdeu. Não lance diagnóstico ou CID.</p></section>
-    <section class="panel"><h2>Colar as alterações do dia</h2>
+      <p class="hint">O término é o último dia em que ele <b>não</b> pode ser escalado. Depois dele, ainda tem <b>mais um dia</b> fora da escala. Ex.: DM de 3 dias a partir de 06/12 vai até 08/12; 09/12 é o dia a mais e ele volta à escala em 10/12, entrando na frente para cumprir o serviço que perdeu. Não lance diagnóstico ou CID.</p></details>
+    ${secAbre("alt-colar", "Colar as alterações do dia")}
       <div class="field"><label for="alt-txt">Uma por linha</label><textarea id="alt-txt" rows="6" placeholder="1018 DM até 02/12&#10;AL SD PM 602 MANON fora do CFAP 01/12 a 05/12&#10;1520 licença 3 dias&#10;2030 missão curso externo"></textarea></div>
-      <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div></section></div></section>`;
+      <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div></details>`;
   const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
-  h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
+  h += `${secAbre("alt-dia", `Indisponíveis em ${fmt(d)}`, `${doDia.length} aluno(s)`, true)}
     ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
-      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span>${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)} ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td>${v?`<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>`:'<span class="pill ok">Fora da escala</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</section>`;
+      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span>${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)} ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td>${v?`<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>`:'<span class="pill ok">Fora da escala</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</details>`;
   const futuras = S.imp.filter(i=>voltaEm(i)>hoje()).sort((a,b)=>a.ini<b.ini?-1:1);
-  h += `<section class="panel"><h2>Todas as alterações em curso e futuras</h2>${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td class="toolbar">${doSistema(i) ? '<small class="muted">corrigir no sistema do CFAP</small>' : podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button><button class="btn ghost sm danger" data-act="rm-imp" data-id="${esc(i.id)}" data-confirm>Apagar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</section>`;
+  h += `${secAbre("alt-todas", "Todas as alterações em curso e futuras", `${futuras.length}`)}${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td class="toolbar">${doSistema(i) ? '<small class="muted">corrigir no sistema do CFAP</small>' : podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button><button class="btn ghost sm danger" data-act="rm-imp" data-id="${esc(i.id)}" data-confirm>Apagar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</details>`;
   return h;
 }
 function vAjustes(){
