@@ -13,8 +13,7 @@ from datetime import date
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, JsonResponse
-from django.templatetags.static import static
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
@@ -77,23 +76,20 @@ def _br(iso):
     return f"{d}/{m}"
 
 
-def _ler(request):
-    arq = request.FILES.get("arquivo")
+def ler_documento(arq, data_txt=""):
+    """Lê o documento e devolve (prévia, erro). Usado pela tela e pelo app Xerifes (GitHub)."""
     if not arq:
-        messages.error(request, "Escolha o documento com as alterações.")
-        return
+        return None, "Escolha o documento com as alterações."
     if arq.size > LIMITE_ARQUIVO:
-        messages.error(request, "Documento grande demais (até 10 MB).")
-        return
+        return None, "Documento grande demais (até 10 MB)."
     try:
-        base = date.fromisoformat(request.POST.get("data") or timezone.localdate().isoformat())
+        base = date.fromisoformat(data_txt or timezone.localdate().isoformat())
     except ValueError:
         base = timezone.localdate()
     try:
         texto = _texto_do_arquivo(arq)
     except Exception as e:  # documento que não abre
-        messages.error(request, f"Não consegui ler “{arq.name}”: {e}")
-        return
+        return None, f"Não consegui ler “{arq.name}”: {e}"
     alunos = _alunos()
     previa = []
     for x in ler_lista(texto, base, {n: _Aluno(nm) for n, nm in alunos.items()}):
@@ -103,56 +99,72 @@ def _ler(request):
                        "det": x.get("detalhe", ""), "ini": x["inicio"].isoformat(), "fim": x["fim"].isoformat(),
                        "ok": not x.get("erro"), "erro": x.get("erro", ""), "linha": x["linha"][:160]})
     if not previa:
-        messages.error(request, f"Não encontrei alterações em “{arq.name}”. Cada linha precisa ter o número do aluno.")
-        return
-    request.session["xer_previa"] = {"arquivo": arq.name[:120], "data": base.isoformat(), "itens": previa}
+        return None, f"Não encontrei alterações em “{arq.name}”. Cada linha precisa ter o número do aluno."
+    return {"arquivo": arq.name[:120], "data": base.isoformat(), "itens": previa}, ""
+
+
+def enviar(arquivo, escolhidos):
+    """escolhidos: [{n, tipo, ini, fim, det}] já conferidos → grava (página e /escala/). Devolve (quantas, sem_aluno)."""
+    alunos, itens, carimbo = _alunos(), [], timezone.now().strftime("%Y%m%d%H%M%S%f")
+    for k, x in enumerate(escolhidos):
+        try:
+            n = int(x.get("n"))
+        except (TypeError, ValueError):
+            continue
+        if n not in alunos:
+            continue
+        ini = str(x.get("ini") or "")[:10]
+        fim = max(ini, str(x.get("fim") or ini)[:10])
+        tipo = x.get("tipo") if x.get("tipo") in TIPOS else "Outro"
+        itens.append(_converter({"id": f"{PREFIXO}{carimbo}-{k}", "numero": n, "tipo": tipo, "inicio": ini, "fim": fim,
+                                 "detalhe": str(x.get("det") or "")[:200],
+                                 "registrado_por": f"Xerifes (teste) · {str(arquivo)[:60]}"}))
+    if not itens:
+        return 0, []
+    return len(itens), aplicar(itens).get("sem_aluno", [])
+
+
+def apagar(ident=None, todas=False):
+    ids = [i["id"] for i in _registradas() if str(i.get("id", "")).startswith("sis-" + PREFIXO)]
+    if not todas:
+        ids = [i for i in ids if i == ident]
+    if ids:
+        aplicar([(i, None) for i in ids])
+    return len(ids)
+
+
+def enviadas():
+    alunos = _alunos()
+    lista = sorted(_registradas(), key=lambda i: (i.get("ini", ""), i.get("n", 0)), reverse=True)
+    for i in lista:
+        i["nome"] = alunos.get(i.get("n"), "")
+        i["ini_br"], i["fim_br"] = _br(i["ini"]), _br(i["fim"])
+    return lista
+
+
+def _ler(request):
+    previa, erro = ler_documento(request.FILES.get("arquivo"), request.POST.get("data"))
+    if erro:
+        messages.error(request, erro)
+    else:
+        request.session["xer_previa"] = previa
 
 
 def _registrar(request):
     p = request.session.pop("xer_previa", None)
     if not p:
         return
-    alunos, itens, carimbo = _alunos(), [], timezone.now().strftime("%Y%m%d%H%M%S%f")
-    for k, x in enumerate(p["itens"]):
-        if not request.POST.get(f"m{k}") or x["n"] not in alunos:
-            continue
-        ini = request.POST.get(f"i{k}") or x["ini"]
-        fim = max(ini, request.POST.get(f"f{k}") or x["fim"])
-        itens.append(_converter({"id": f"{PREFIXO}{carimbo}-{k}", "numero": x["n"], "tipo": request.POST.get(f"t{k}") or x["tipo"],
-                                 "inicio": ini, "fim": fim, "detalhe": request.POST.get(f"d{k}", x["det"]),
-                                 "registrado_por": f"Xerifes (teste) · {p['arquivo']}"}))
-    if not itens:
+    escolhidos = [{"n": x["n"], "tipo": request.POST.get(f"t{k}") or x["tipo"], "ini": request.POST.get(f"i{k}") or x["ini"],
+                   "fim": request.POST.get(f"f{k}") or x["fim"], "det": request.POST.get(f"d{k}", x["det"])}
+                  for k, x in enumerate(p["itens"]) if request.POST.get(f"m{k}")]
+    n, sem_aluno = enviar(p["arquivo"], escolhidos)
+    if not n:
         messages.error(request, "Nenhuma alteração marcada.")
         return
-    r = aplicar(itens)
-    messages.success(request, f"{len(itens)} alteração(ões) enviada(s). Já estão na escala (página e /escala/).")
-    if r.get("sem_aluno"):
+    messages.success(request, f"{n} alteração(ões) enviada(s). Já estão na escala (página e /escala/).")
+    if sem_aluno:
         messages.error(request, "Não cadastrados na escala completa (/escala/), ficaram só na página: AL "
-                       + ", ".join(map(str, r["sem_aluno"])) + ". Cadastre esses alunos lá.")
-
-
-def manifesto(request):
-    """App próprio, separado do app CFAP: outro nome, outro ícone, só esta tela."""
-    if getattr(settings, "CFAP_SISTEMA_LIGADO", False):
-        raise Http404("o sistema real do CFAP já está ligado")
-    ic = "app/xerifes/"
-    return JsonResponse({
-        "id": "/sistema-cfap-teste/",
-        "name": "Sistema dos Xerifes (teste)",
-        "short_name": "Xerifes",
-        "description": "Envio das alterações dos alunos para a escala do CFAP (teste).",
-        "lang": "pt-BR",
-        "start_url": "/sistema-cfap-teste/?app=1",
-        "scope": "/sistema-cfap-teste/",
-        "display": "standalone",
-        "background_color": "#24401f",
-        "theme_color": "#24401f",
-        "icons": [
-            {"src": static(ic + "icone-192.png"), "sizes": "192x192", "type": "image/png"},
-            {"src": static(ic + "icone-512.png"), "sizes": "512x512", "type": "image/png"},
-            {"src": static(ic + "icone-mascara-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
-        ],
-    }, content_type="application/manifest+json", json_dumps_params={"ensure_ascii": False})
+                       + ", ".join(map(str, sem_aluno)) + ". Cadastre esses alunos lá.")
 
 
 @login_required
@@ -175,20 +187,17 @@ def tela(request):
             aplicar([(str(request.POST.get("id", "")), None)])
             messages.success(request, "Apagada; saiu também da escala.")
         elif acao == "apagar-todas":
-            ids = [i["id"] for i in _registradas() if str(i.get("id", "")).startswith("sis-" + PREFIXO)]
-            aplicar([(i, None) for i in ids])
-            messages.success(request, f"{len(ids)} alteração(ões) de teste apagada(s); saíram também da escala.")
+            n = apagar(todas=True)
+            messages.success(request, f"{n} alteração(ões) de teste apagada(s); saíram também da escala.")
         return redirect("sistema_teste")
     previa = request.session.get("xer_previa")
     if previa:
         for x in previa["itens"]:
             x["ini_br"], x["fim_br"] = _br(x["ini"]), _br(x["fim"])
-    alunos = _alunos()
-    lista = sorted(_registradas(), key=lambda i: (i.get("ini", ""), i.get("n", 0)), reverse=True)
-    for i in lista:
-        i["nome"] = alunos.get(i.get("n"), "")
-        i["ini_br"], i["fim_br"] = _br(i["ini"]), _br(i["fim"])
+    lista = enviadas()
+    from .xerifes_api import link_app
     return render(request, "pagina/sistema_teste.html", {
         "tipos": TIPOS, "hoje": timezone.localdate().isoformat(), "lista": lista, "previa": previa, "pode": pode,
+        "link_app": link_app(request) if pode else "",
         "n_ok": sum(1 for x in (previa or {}).get("itens", []) if x["ok"]),
     })

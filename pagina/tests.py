@@ -200,12 +200,29 @@ class SistemaTesteTest(TestCase):
         r = self.enviar("Nada aqui")
         self.assertContains(r, "Não encontrei alterações")
 
-    def test_app_separado(self):
-        r = self.client.get("/sistema-cfap-teste/manifest.webmanifest")
-        m = r.json()
-        self.assertEqual((m["scope"], m["start_url"], m["short_name"]), ("/sistema-cfap-teste/", "/sistema-cfap-teste/?app=1", "Xerifes"))
-        self.assertNotEqual(m["id"], self.client.get("/manifest.webmanifest").json().get("id", "/"))
-        self.assertContains(self.client.get("/sistema-cfap-teste/"), 'href="/sistema-cfap-teste/manifest.webmanifest"')
+    def test_app_xerifes_no_github(self):
+        """O app fica em outro endereço (GitHub); usa a chave criada aqui e mexe só nas alterações de teste."""
+        import base64, json
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import Client
+        r = self.client.get("/sistema-cfap-teste/")
+        link = r.context["link_app"]
+        self.assertTrue(link.startswith("https://pel-app.github.io/cfap-escalas/xerifes/#ligar="))
+        cod = link.split("#ligar=")[1]
+        site, chave = base64.urlsafe_b64decode(cod + "=" * (-len(cod) % 4)).decode().split("|")
+        c, aut = Client(), {"HTTP_AUTHORIZATION": f"Bearer {chave}", "HTTP_ORIGIN": "https://pel-app.github.io"}
+        self.assertEqual(c.get("/api/xerifes-teste/", HTTP_AUTHORIZATION="Bearer errada").status_code, 401)
+        r = c.options("/api/xerifes-teste/ler/", HTTP_ORIGIN="https://pel-app.github.io")
+        self.assertEqual(r["Access-Control-Allow-Origin"], "https://pel-app.github.io")
+        self.assertNotIn("Access-Control-Allow-Origin", c.options("/api/xerifes-teste/", HTTP_ORIGIN="https://outro.com"))
+        r = c.post("/api/xerifes-teste/ler/", {"data": "2026-12-07",
+                   "arquivo": SimpleUploadedFile("a.txt", b"1018 DM 3 dias")}, **aut).json()
+        self.assertEqual((r["itens"][0]["n"], r["itens"][0]["fim"]), (1018, "2026-12-09"))
+        r = c.post("/api/xerifes-teste/enviar/", json.dumps({"arquivo": "a.txt", "itens": [r["itens"][0]]}),
+                   content_type="application/json", **aut).json()
+        self.assertEqual((r["enviadas"], len(self.lista())), (1, 1))
+        r = c.post("/api/xerifes-teste/apagar/", json.dumps({"todas": True}), content_type="application/json", **aut).json()
+        self.assertEqual((r["apagadas"], self.lista()), (1, []))
 
     def test_some_quando_ligado(self):
         with self.settings(CFAP_SISTEMA_LIGADO=True):

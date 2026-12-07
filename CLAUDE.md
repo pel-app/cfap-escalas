@@ -98,8 +98,10 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   só SOBE DOCUMENTO (PDF/Word/planilha/texto) → confere → envia; dia simulado em `simulacao/`. Grava pelo mesmo
   caminho do sistema real (`sistema_cfap.aplicar`) e aparece sozinho na página E no /escala/ (`Impedimento` com
   `documento="sistema:<id>"`; cria o `Aluno` que só existe na lista da página); some (404) quando ligado.
-  É um **app separado** do app CFAP (pedido do usuário): manifesto próprio `/sistema-cfap-teste/manifest.webmanifest`
-  (nome "Xerifes", ícone verde em static/app/xerifes/, scope só da tela). Fica fora do menu do site.
+  **App separado no celular = app Xerifes no GitHub Pages** (`docs/xerifes/`, https://pel-app.github.io/cfap-escalas/xerifes/,
+  Pages: branch main, pasta /docs). No mesmo endereço do site o Android abre tudo no app CFAP, por isso fica em outro endereço.
+  Ele chama `/api/xerifes-teste/` (ler/enviar/apagar; `pagina/xerifes_api.py`, CORS só para CFAP_XERIFES_ORIGENS) com a chave
+  `ChaveXerifes` (criada sozinha no banco), recebida pelo botão “Abrir o app Xerifes” da tela /sistema-cfap-teste/ (#ligar=base64(site|chave)).
   Artifact do claude.ai NÃO consegue enviar dados para o site (CSP connect-src 'self' — testado), por isso o teste fica no site.
   O quadro "De onde vêm as alterações" foi tirado da aba Alterações a pedido do usuário.
 - **Página → /escala/ no mesmo site** (`pagina/ponte_escala.py`): alunos da página viram `Aluno` (quem sai fica inativo),

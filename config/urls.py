@@ -15,7 +15,7 @@ from materiais import views as materiais
 from monitores import views as monitores
 from pagina import views as pagina
 from pagina import sistema_cfap
-from pagina import sistema_teste
+from pagina import sistema_teste, xerifes_api
 
 admin.site.site_header = "CFAP · Administração"
 admin.site.site_title = "CFAP"
@@ -45,7 +45,10 @@ urlpatterns = [
     path("pagina/api/publicar/", pagina.api_publicar, name="pagina_api_publicar"),
     path("pagina/api/importar/", pagina.api_importar, name="pagina_api_importar"),
     path("sistema-cfap-teste/", sistema_teste.tela, name="sistema_teste"),
-    path("sistema-cfap-teste/manifest.webmanifest", sistema_teste.manifesto, name="sistema_teste_manifesto"),
+    path("api/xerifes-teste/", xerifes_api.estado, name="xerifes_estado"),
+    path("api/xerifes-teste/ler/", xerifes_api.ler, name="xerifes_ler"),
+    path("api/xerifes-teste/enviar/", xerifes_api.enviar, name="xerifes_enviar"),
+    path("api/xerifes-teste/apagar/", xerifes_api.apagar, name="xerifes_apagar"),
     path("api/sistema-cfap/alteracoes/", sistema_cfap.receber_alteracoes, name="sistema_cfap_alteracoes"),
 
     # Painel do dia (sistema completo: monitores, material, relatórios)

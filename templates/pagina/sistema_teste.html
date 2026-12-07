@@ -1,13 +1,7 @@
 {% load static %}<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sistema dos Xerifes (teste)</title>
-<!-- app próprio (separado do app CFAP): Android “Instalar app”; iPhone Compartilhar › Adicionar à Tela de Início -->
-<link rel="manifest" href="/sistema-cfap-teste/manifest.webmanifest">
-<meta name="theme-color" content="#24401f">
 <link rel="icon" type="image/png" href="{% static 'app/xerifes/favicon-32.png' %}">
-<link rel="apple-touch-icon" href="{% static 'app/xerifes/apple-touch-icon.png' %}">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Xerifes">
 <style>
 :root{--bg:#f3f1ea;--fg:#1d2a1a;--muted:#5d6a58;--line:#d5d9cc;--card:#fff;--acc:#2f5d2a;--crit:#b3261e;--ok:#2b7a34}
 @media (prefers-color-scheme:dark){:root{--bg:#121811;--fg:#e2e8dc;--muted:#9aa694;--line:#2c3529;--card:#192118;--acc:#8fc285;--crit:#ff8a80;--ok:#7bd283}}
@@ -38,10 +32,9 @@ a.botao{font-weight:600;border-radius:8px;padding:11px 16px;background:var(--acc
 </style></head><body>
 <header><b>Sistema dos Xerifes <small>(teste)</small></b><small>Envio das alterações dos alunos para a escala do CFAP</small></header>
 <main>
-<div class="card instalar" id="instalar" hidden><b id="instalar-tit">Instalar como app</b>
-  <span class="muted" id="instalar-txt">Fica um ícone próprio “Xerifes” no celular, separado do app CFAP.</span>
-  <button type="button" id="instalar-btn" hidden>Instalar</button>
-  <a class="botao" id="instalar-chrome" hidden href="#">Abrir no Chrome</a></div>
+{% if link_app %}<div class="card instalar"><b>App Xerifes separado</b>
+  <span class="muted">Abre o app Xerifes (fica no GitHub, com ícone próprio, separado do app CFAP) já ligado a este site. Lá, instale: Chrome ⋮ › “Instalar app”; iPhone: Compartilhar › “Adicionar à Tela de Início”.</span>
+  <a class="botao" id="abrir-app" href="{{ link_app }}" data-link="{{ link_app }}" target="_blank" rel="noopener">Abrir o app Xerifes</a></div>{% endif %}
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 {% if previa %}
 <form class="card" method="post">{% csrf_token %}
@@ -82,32 +75,12 @@ a.botao{font-weight:600;border-radius:8px;padding:11px 16px;background:var(--acc
 </section>
 </main>
 <script>
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-(function () {
-  const $ = id => document.getElementById(id), box = $("instalar"), btn = $("instalar-btn"), chrome = $("instalar-chrome");
+(function () {   // dentro do app CFAP no Android: abrir no Chrome (lá dá para instalar o app Xerifes)
+  const a = document.getElementById("abrir-app");
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  const android = /Android/i.test(navigator.userAgent), iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  try { if (new URLSearchParams(location.search).has("app")) sessionStorage.setItem("xerifes-app", "1"); } catch (e) {}
-  let noXerifes = false;
-  try { noXerifes = sessionStorage.getItem("xerifes-app") === "1"; } catch (e) {}
-  if (standalone && noXerifes) return;            // já está no app Xerifes
-  if (standalone) {                               // aberto dentro do app CFAP: mandar para o navegador instalar
-    $("instalar-tit").textContent = "Você está dentro do app CFAP";
-    $("instalar-txt").textContent = android
-      ? "Para ter o app Xerifes separado: toque em “Abrir no Chrome” e lá, no menu ⋮, toque em “Instalar app”."
-      : "Para ter o app Xerifes separado: abra este endereço no Safari e toque em Compartilhar › “Adicionar à Tela de Início”.";
-    if (android) {
-      chrome.href = "intent://" + location.host + "/sistema-cfap-teste/#Intent;scheme=https;package=com.android.chrome;end";
-      chrome.hidden = false;
-    }
-    box.hidden = false;
-    return;
-  }
-  let pedido = null;
-  addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedido = e; box.hidden = false; btn.hidden = false; });
-  btn.addEventListener("click", async () => { if (!pedido) return; pedido.prompt(); await pedido.userChoice; pedido = null; box.hidden = true; });
-  if (android) { $("instalar-txt").textContent = "No Chrome: menu ⋮ › “Instalar app” (ou “Adicionar à tela inicial”). Fica um ícone próprio “Xerifes”, separado do app CFAP."; box.hidden = false; }
-  if (iphone) { $("instalar-txt").textContent = "No Safari: toque em Compartilhar e depois em “Adicionar à Tela de Início”. Fica um ícone próprio “Xerifes”, separado do app CFAP."; box.hidden = false; }
+  if (!a || !standalone || !/Android/i.test(navigator.userAgent)) return;
+  const u = new URL(a.dataset.link), lig = u.hash.replace("#ligar=", "");
+  a.href = "intent://" + u.host + u.pathname + "?ligar=" + lig + "#Intent;scheme=https;package=com.android.chrome;end";
 })();
 </script>
 </body></html>

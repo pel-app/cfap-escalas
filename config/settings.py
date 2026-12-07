@@ -126,6 +126,9 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = not _dias
 # CFAP_CHAVE_SISTEMA: chave secreta que o sistema do CFAP usa para mandar as alterações para cá.
 CFAP_CHAVE_SISTEMA = os.environ.get("CFAP_CHAVE_SISTEMA", "").strip()
 # Ligado = o lançamento à mão some da tela de Alterações (tudo vem do sistema do CFAP).
+# App Xerifes (teste) no GitHub Pages: de onde ele pode chamar este site e o endereço dele.
+CFAP_XERIFES_ORIGENS = os.environ.get("CFAP_XERIFES_ORIGENS", "https://pel-app.github.io")
+CFAP_XERIFES_URL = os.environ.get("CFAP_XERIFES_URL", "https://pel-app.github.io/cfap-escalas/xerifes/")
 CFAP_SISTEMA_LIGADO = os.environ.get("CFAP_SISTEMA_LIGADO", "1" if CFAP_CHAVE_SISTEMA else "0") == "1"
 
 # --- Idioma e fuso ---------------------------------------------------------

@@ -36,3 +36,13 @@ class PublicoPagina(models.Model):
     """Versão pública (link sem login), atualizada ao tocar “Marcar como publicada”."""
     html = models.TextField()
     atualizado = models.DateTimeField(auto_now=True)
+
+
+class ChaveXerifes(models.Model):
+    """Chave do app Xerifes (teste) que fica no GitHub (outro endereço) para mandar alterações para cá."""
+    chave = models.CharField(max_length=80, unique=True)
+    criada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "chave do app Xerifes (teste)"
+        verbose_name_plural = "chaves do app Xerifes (teste)"

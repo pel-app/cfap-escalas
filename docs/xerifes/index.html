@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Xerifes (teste)</title>
+<!-- App Xerifes (teste): fica no GitHub Pages, separado do app CFAP. Os documentos são lidos e gravados
+     pelo site do CFAP (pagina/xerifes_api.py); a ligação (site + chave) vem do botão “Abrir o app Xerifes”. -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#24401f">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xerifes">
+<style>
+:root{--bg:#f3f1ea;--fg:#1d2a1a;--muted:#5d6a58;--line:#d5d9cc;--card:#fff;--acc:#2f5d2a;--crit:#b3261e;--ok:#2b7a34;--ouro:#f2c921}
+@media (prefers-color-scheme:dark){:root{--bg:#121811;--fg:#e2e8dc;--muted:#9aa694;--line:#2c3529;--card:#192118;--acc:#8fc285;--crit:#ff8a80;--ok:#7bd283}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#24401f;color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 14px;border-bottom:4px solid var(--ouro)}
+header b{font-size:1.25rem;display:block}header small{opacity:.85}
+main{max-width:860px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+h2{margin:0 0 10px;font-size:1.05rem}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+input,select{font:inherit;color:inherit;background:var(--card);padding:9px 10px;border:1px solid var(--line);border-radius:8px;width:100%;min-width:0}
+input[type=checkbox]{width:22px;height:22px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:11px 16px;background:var(--acc);color:#fff;cursor:pointer}
+@media (prefers-color-scheme:dark){button{color:#0f150d}}
+button:disabled{opacity:.55}
+button.sec{background:transparent;color:var(--crit);border:1px solid var(--line);padding:6px 10px;font-size:.85rem}
+button.sec.armado{background:var(--crit);color:#fff;border-color:var(--crit)}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.botoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.msg{padding:10px 14px;border-radius:8px;border-left:4px solid var(--ok);background:var(--card)}
+.msg.erro{border-left-color:var(--crit)}.muted{color:var(--muted)}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.item:first-child{border-top:0}
+.tag{display:inline-block;border:1px solid var(--crit);color:var(--crit);border-radius:99px;padding:0 8px;font-size:.8rem;font-weight:600}
+.conf{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start}
+.conf:first-child{border-top:0}.conf .campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:6px}
+.conf.ruim{opacity:.7}.linha{font-size:.8rem;color:var(--muted);grid-column:2;overflow-wrap:anywhere}
+.arq{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
+footer{max-width:860px;margin:0 auto;padding:0 16px 32px;font-size:.82rem;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+</style></head><body>
+<header><b>Sistema dos Xerifes <small>(teste)</small></b><small>Envio das alterações dos alunos para a escala do CFAP</small></header>
+<main>
+  <div id="msgs"></div>
+  <section class="card" id="sem-ligacao" hidden><h2>Ligar ao site do CFAP</h2>
+    <p class="muted" style="margin:0">Este app ainda não está ligado. No site do CFAP, abra <b>Sistema dos Xerifes (teste)</b>
+      (endereço <b>/sistema-cfap-teste/</b>) e toque em <b>Abrir o app Xerifes</b>. Pronto: fica ligado neste celular.</p></section>
+  <form class="card" id="f-ler" hidden><h2>Enviar documento com as alterações</h2>
+    <div class="grade">
+      <label class="arq">Documento (PDF, Word, planilha ou texto)<input type="file" name="arquivo" accept=".pdf,.doc,.docx,.odt,.xlsx,.txt,.csv" required></label>
+      <label>Dia das alterações<input type="date" name="data" id="data"></label>
+    </div>
+    <p class="muted" style="font-size:.85rem;margin:8px 0 0">Uma alteração por linha, com o número do aluno. Ex.: “1018 DM 3 dias”, “2101 férias 01/12 a 30/12”. Você confere antes de enviar.</p>
+    <div class="botoes"><button id="b-ler">Ler documento</button></div>
+  </form>
+  <section class="card" id="previa" hidden></section>
+  <section class="card" id="enviadas" hidden></section>
+</main>
+<footer id="rodape" hidden><span id="ligado"></span><button class="sec" id="b-desligar" type="button">Desligar</button></footer>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CHAVE_LS = "xerifes-ligacao";
+let lig = null, tipos = ["DM","Fora do CFAP","Licença","Férias","Missão","Baixa hospitalar","Luto / núpcias","Outro"], previa = null;
+
+function lerLs(){ try { return JSON.parse(localStorage.getItem(CHAVE_LS) || "null"); } catch (e) { return null; } }
+function gravarLs(v){ try { v ? localStorage.setItem(CHAVE_LS, JSON.stringify(v)) : localStorage.removeItem(CHAVE_LS); } catch (e) {} }
+
+// ligação vinda do botão do site: #ligar=… (ou ?ligar=… quando aberto pelo Android) → guarda e limpa o endereço
+(function(){
+  const m = (location.hash + "&" + location.search).match(/ligar=([A-Za-z0-9_-]+)/);
+  if (m){
+    try {
+      const b = m[1].replace(/-/g,"+").replace(/_/g,"/"), txt = atob(b + "===".slice((b.length + 3) % 4));
+      const [site, chave] = txt.split("|");
+      if (/^https?:\/\//.test(site) && chave) gravarLs({site, chave});
+    } catch (e) {}
+    history.replaceState(null, "", location.pathname);
+  }
+  lig = lerLs();
+})();
+
+function msg(texto, erro){
+  const d = document.createElement("div"); d.className = "msg" + (erro ? " erro" : ""); d.textContent = texto;
+  $("msgs").replaceChildren(d); d.scrollIntoView({block:"nearest"});
+}
+async function api(caminho, corpo){
+  const op = {headers: {Authorization: "Bearer " + lig.chave}};
+  if (corpo instanceof FormData){ op.method = "POST"; op.body = corpo; }
+  else if (corpo){ op.method = "POST"; op.body = JSON.stringify(corpo); op.headers["Content-Type"] = "application/json"; }
+  let r;
+  try { r = await fetch(lig.site + "/api/xerifes-teste/" + caminho, op); }
+  catch (e) { throw new Error("Sem ligação com o site do CFAP. Confira a internet e tente de novo."); }
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status === 404) throw new Error("O site do CFAP não aceitou: o sistema real do CFAP já está ligado ou o site está desatualizado.");
+  if (!r.ok) throw new Error(j.erro || ("Erro do site (" + r.status + ")."));
+  return j;
+}
+
+function hojeIso(){ const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
+
+function mostrar(){
+  const ok = !!lig;
+  $("sem-ligacao").hidden = ok; $("f-ler").hidden = !ok; $("rodape").hidden = !ok;
+  if (!ok){ $("previa").hidden = $("enviadas").hidden = true; return; }
+  $("ligado").textContent = "Ligado a: " + lig.site.replace(/^https?:\/\//, "");
+  if (!$("data").value) $("data").value = hojeIso();
+  carregar();
+}
+
+async function carregar(){
+  try { const j = await api(""); if (j.tipos) tipos = j.tipos; lista(j.enviadas || []); }
+  catch (e) { msg(e.message, true); }
+}
+
+function lista(itens){
+  const s = $("enviadas"); s.hidden = false;
+  s.innerHTML = `<h2>Enviadas para a escala (${itens.length})</h2>` + (itens.length ? itens.map(i =>
+    `<div class="item"><span><b>AL ${esc(i.n)} ${esc(i.nome)}</b><br><span class="tag">${esc(i.tipo)}</span> ${esc(i.ini_br)} a ${esc(i.fim_br)}${i.det ? " · " + esc(i.det) : ""}${i.por ? `<br><small class="muted">${esc(i.por)}</small>` : ""}</span>
+      <button class="sec" type="button" data-apagar="${esc(i.id)}">Apagar</button></div>`).join("")
+    + `<div class="botoes"><button class="sec" type="button" data-apagar-todas>Apagar todas as de teste (${itens.length})</button></div>`
+    : `<p class="muted" style="margin:0">Nada enviado ainda.</p>`);
+}
+
+// apagar: primeiro toque arma, segundo confirma (sem janelas do navegador)
+$("enviadas").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (!b.classList.contains("armado")){
+    document.querySelectorAll("button.armado").forEach(x => { x.classList.remove("armado"); x.textContent = x.dataset.txt; });
+    b.dataset.txt = b.textContent; b.classList.add("armado"); b.textContent = "Toque de novo para apagar";
+    setTimeout(() => { if (b.isConnected && b.classList.contains("armado")){ b.classList.remove("armado"); b.textContent = b.dataset.txt; } }, 5000);
+    return;
+  }
+  b.disabled = true;
+  try {
+    const j = await api("apagar/", "apagarTodas" in b.dataset ? {todas: true} : {id: b.dataset.apagar});
+    msg(j.apagadas + " alteração(ões) apagada(s); saíram também da escala."); lista(j.lista || []);
+  } catch (err) { msg(err.message, true); b.disabled = false; }
+});
+
+$("f-ler").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, b = $("b-ler");
+  if (!f.arquivo.files.length){ msg("Escolha o documento com as alterações.", true); return; }
+  b.disabled = true; b.textContent = "Lendo…";
+  try {
+    const fd = new FormData(); fd.append("arquivo", f.arquivo.files[0]); fd.append("data", f.data.value);
+    previa = await api("ler/", fd); $("msgs").replaceChildren(); verPrevia();
+  } catch (err) { msg(err.message, true); }
+  b.disabled = false; b.textContent = "Ler documento";
+});
+
+function verPrevia(){
+  const s = $("previa"), n = previa.itens.filter(x => x.ok).length;
+  $("f-ler").hidden = true; s.hidden = false;
+  s.innerHTML = `<h2>Conferir: ${esc(previa.arquivo)}</h2><p class="muted" style="margin:0 0 6px">Corrija o que for preciso. Só as marcadas vão para a escala.</p>
+    <div>${previa.itens.map((x, k) => `<div class="conf${x.ok ? "" : " ruim"}" data-k="${k}">
+      <input type="checkbox" data-c="m"${x.ok ? " checked" : " disabled"} aria-label="Enviar">
+      <div><b>AL ${esc(x.n)} ${esc(x.nome)}</b>${x.ok ? "" : ` <span class="tag">${esc(x.erro)}</span>`}
+      ${x.ok ? `<div class="campos">
+        <label>Tipo<select data-c="tipo">${tipos.map(t => `<option${t === x.tipo ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+        <label>Início<input type="date" data-c="ini" value="${esc(x.ini)}"></label>
+        <label>Último dia<input type="date" data-c="fim" value="${esc(x.fim)}"></label>
+        <label>Detalhe<input data-c="det" value="${esc(x.det)}" autocomplete="off"></label></div>` : ""}</div>
+      <div class="linha">Linha lida: “${esc(x.linha)}”</div></div>`).join("")}</div>
+    <div class="botoes"><button type="button" id="b-enviar">Enviar ${n} para a escala</button><button type="button" class="ghost" id="b-cancelar">Cancelar</button></div>`;
+  s.scrollIntoView({block:"start"});
+}
+
+$("previa").addEventListener("change", () => {
+  const n = $("previa").querySelectorAll('input[data-c="m"]:checked').length, b = $("b-enviar");
+  if (b) b.textContent = `Enviar ${n} para a escala`;
+});
+$("previa").addEventListener("click", async e => {
+  if (e.target.id === "b-cancelar"){ previa = null; $("previa").hidden = true; $("f-ler").hidden = false; $("f-ler").reset(); $("data").value = hojeIso(); return; }
+  if (e.target.id !== "b-enviar") return;
+  const itens = [...$("previa").querySelectorAll(".conf")].filter(d => d.querySelector('[data-c="m"]').checked).map(d => {
+    const x = previa.itens[+d.dataset.k], v = c => d.querySelector(`[data-c="${c}"]`).value;
+    return {n: x.n, tipo: v("tipo"), ini: v("ini"), fim: v("fim"), det: v("det")};
+  });
+  if (!itens.length){ msg("Nenhuma alteração marcada.", true); return; }
+  const b = e.target; b.disabled = true; b.textContent = "Enviando…";
+  try {
+    const j = await api("enviar/", {arquivo: previa.arquivo, itens});
+    let t = j.enviadas + " alteração(ões) enviada(s). Já estão na escala do CFAP.";
+    if (j.sem_aluno && j.sem_aluno.length) t += " Não cadastrados na escala completa: AL " + j.sem_aluno.join(", ") + ".";
+    previa = null; $("previa").hidden = true; $("f-ler").hidden = false; $("f-ler").reset(); $("data").value = hojeIso();
+    msg(t); lista(j.lista || []);
+  } catch (err) { msg(err.message, true); b.disabled = false; b.textContent = `Enviar ${itens.length} para a escala`; }
+});
+
+$("b-desligar").addEventListener("click", e => {
+  const b = e.target;
+  if (!b.classList.contains("armado")){ b.classList.add("armado"); b.textContent = "Toque de novo para desligar"; setTimeout(() => { b.classList.remove("armado"); b.textContent = "Desligar"; }, 5000); return; }
+  gravarLs(null); lig = null; $("msgs").replaceChildren(); mostrar();
+});
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+mostrar();
+</script>
+</body></html>
