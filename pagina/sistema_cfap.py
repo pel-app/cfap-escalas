@@ -44,6 +44,11 @@ TIPOS = [
 ]
 
 
+# tipos da página → tipos do sistema completo (alunos.models.Impedimento.TIPOS)
+TIPO_COMPLETO = {"DM": "dispensa_medica", "Fora do CFAP": "fora_cfap", "Licença": "licenca", "Férias": "ferias",
+                 "Missão": "missao", "Baixa hospitalar": "baixa", "Luto / núpcias": "luto", "Outro": "outro"}
+
+
 def _tipo(texto):
     t = str(texto or "").strip()
     for nome, rx in TIPOS:
@@ -127,7 +132,57 @@ def aplicar(itens, completo=False):
                     apagadas += 1
         lista = [i for i in lista if i]
         _gravar("cfap", "impedimentos", {"lista": lista}, None)
-    return {"novas": novas, "atualizadas": atualizadas, "apagadas": apagadas}
+        sem_aluno = _no_sistema_completo(itens, completo)
+    out = {"novas": novas, "atualizadas": atualizadas, "apagadas": apagadas}
+    if sem_aluno:
+        out["sem_aluno"] = sem_aluno
+    return out
+
+
+MARCA = "sistema:"  # Impedimento.documento das alterações que vieram do sistema do CFAP
+
+
+def _no_sistema_completo(itens, completo):
+    """Repete as alterações no sistema completo (/escala/, tabela de impedimentos), ligadas pelo id.
+    O aluno que falta lá, mas está na lista de alunos da página, é cadastrado sozinho (mesmo nome e pelotão).
+    Devolve os números que não estão em nenhum dos dois (essas ficam só na página)."""
+    from alunos.models import Aluno, Impedimento, Pelotao, pelotao_do_numero
+
+    numeros = {i["n"] for _, i in itens if i}
+    alunos = {a.numero: a for a in Aluno.objects.filter(numero__in=numeros)}
+    faltam = numeros - set(alunos)
+    if faltam:
+        doc = DocPagina.objects.filter(col="cfap", ident="alunos").first()
+        for x in ((doc.dados or {}).get("lista") or []) if doc and doc.dados else []:
+            try:
+                n, nome = int(x[0]), str(x[1]).strip().upper()
+            except (TypeError, ValueError, IndexError):
+                continue
+            if n in faltam and nome:
+                pel, _ = Pelotao.objects.get_or_create(numero=pelotao_do_numero(n))
+                alunos[n] = Aluno.objects.create(numero=n, nome_guerra=nome, pelotao=pel,
+                                                 ativo=bool(x[2]) if len(x) > 2 else True)
+    sem_aluno = []
+    for ident, imp in itens:
+        doc = MARCA + ident
+        if imp is None:
+            Impedimento.objects.filter(documento=doc).delete()
+            continue
+        aluno = alunos.get(imp["n"])
+        if not aluno:
+            Impedimento.objects.filter(documento=doc).delete()
+            sem_aluno.append(imp["n"])
+            continue
+        det = imp.get("det") or ""
+        if imp.get("por"):
+            det = f"{det} · {imp['por']}" if det else imp["por"]
+        Impedimento.objects.update_or_create(documento=doc, defaults={
+            "aluno": aluno, "tipo": TIPO_COMPLETO.get(imp["tipo"], "outro"), "detalhe": det[:80],
+            "inicio": date.fromisoformat(imp["ini"]), "fim": date.fromisoformat(imp["fim"])})
+    if completo:
+        vieram = {MARCA + ident for ident, imp in itens if imp is not None}
+        Impedimento.objects.filter(documento__startswith=MARCA).exclude(documento__in=vieram).delete()
+    return sorted(set(sem_aluno))
 
 
 def _chave_ok(request):

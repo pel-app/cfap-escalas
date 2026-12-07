@@ -169,6 +169,28 @@ class SistemaTesteTest(TestCase):
         self.client.post("/sistema-cfap-teste/", {"acao": "apagar-todas"})
         self.assertEqual(self.lista(), [])
 
+    def test_chega_no_sistema_completo(self):
+        """O que é enviado aparece também em /escala/ (impedimentos do sistema completo) e sai junto ao apagar."""
+        from alunos.models import Aluno, Impedimento, Pelotao
+        Aluno.objects.create(numero=1018, nome_guerra="SILVA", pelotao=Pelotao.objects.create(numero=10))
+        self.enviar("1018 DM 3 dias\n1101 férias")
+        r = self.client.post("/sistema-cfap-teste/", {"acao": "registrar", "m0": "1"}, follow=True)
+        self.assertNotContains(r, "Não cadastrados")
+        imp = Impedimento.objects.get()
+        self.assertEqual((imp.aluno.numero, imp.tipo, str(imp.inicio), str(imp.fim)),
+                         (1018, "dispensa_medica", "2026-12-07", "2026-12-09"))
+        self.assertIn("Xerifes (teste)", imp.detalhe)
+        self.client.post("/sistema-cfap-teste/", {"acao": "apagar-todas"})
+        self.assertFalse(Impedimento.objects.exists())
+
+    def test_aluno_so_da_pagina_e_cadastrado_no_sistema_completo(self):
+        from alunos.models import Impedimento
+        self.enviar("1018 DM")
+        r = self.client.post("/sistema-cfap-teste/", {"acao": "registrar", "m0": "1"}, follow=True)
+        self.assertNotContains(r, "Não cadastrados")
+        imp = Impedimento.objects.get()
+        self.assertEqual((imp.aluno.numero, imp.aluno.nome_guerra, imp.aluno.pelotao.numero), (1018, "SILVA", 10))
+
     def test_ano_por_extenso_nao_e_aluno(self):
         r = self.enviar("1018 DM\nBelém, 07 de dezembro de 2026.\nAno de 2026")
         self.assertContains(r, "AL 1018")

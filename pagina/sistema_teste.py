@@ -1,7 +1,8 @@
 """Sistema dos Xerifes (TESTE): uma tela separada, no próprio site, que faz o papel do sistema do CFAP onde
 os xerifes mandam as alterações dos alunos. Aqui só se SOBE O DOCUMENTO (PDF, Word, planilha ou texto) com as
 alterações do dia; a tela lê, mostra para conferir e grava pelo MESMO caminho do sistema real
-(sistema_cfap.aplicar, origem "sistema"). O que for confirmado aparece sozinho na escala (aba Alterações).
+(sistema_cfap.aplicar, origem "sistema"). O que for confirmado aparece sozinho na escala: na página (aba
+Alterações) e no sistema completo /escala/ (impedimentos dos alunos, ligados pelo id).
 
 Endereço: /sistema-cfap-teste/ (precisa entrar com usuário e senha do site). Quando o sistema real do CFAP
 estiver ligado (CFAP_SISTEMA_LIGADO=1), esta tela some (404)."""
@@ -37,9 +38,15 @@ class _Aluno:
 
 
 def _alunos():
+    """Alunos da página e do sistema completo (/escala/)."""
+    from alunos.models import Aluno
+
     doc = DocPagina.objects.filter(col="cfap", ident="alunos").first()
     lista = (doc.dados or {}).get("lista", []) if doc and doc.dados else []
-    return {int(x[0]): str(x[1]) for x in lista if x and len(x) >= 2 and str(x[0]).isdigit() and (len(x) < 3 or x[2] != 0)}
+    out = {a.numero: a.nome_guerra for a in Aluno.objects.filter(ativo=True)}
+    out.update({int(x[0]): str(x[1]) for x in lista
+                if x and len(x) >= 2 and str(x[0]).isdigit() and (len(x) < 3 or x[2] != 0)})
+    return out
 
 
 def _registradas():
@@ -116,8 +123,11 @@ def _registrar(request):
     if not itens:
         messages.error(request, "Nenhuma alteração marcada.")
         return
-    aplicar(itens)
-    messages.success(request, f"{len(itens)} alteração(ões) enviada(s). Já estão na escala, na aba Alterações.")
+    r = aplicar(itens)
+    messages.success(request, f"{len(itens)} alteração(ões) enviada(s). Já estão na escala (página e /escala/).")
+    if r.get("sem_aluno"):
+        messages.error(request, "Não cadastrados na escala completa (/escala/), ficaram só na página: AL "
+                       + ", ".join(map(str, r["sem_aluno"])) + ". Cadastre esses alunos lá.")
 
 
 @login_required

@@ -21,11 +21,13 @@ documento e à mão continua disponível).
 No site, abra **/sistema-cfap-teste/** (ex.: `https://cfapescalas.pythonanywhere.com/sistema-cfap-teste/`) e entre com
 o mesmo usuário. É uma tela separada que faz o papel do sistema dos xerifes: você **sobe o documento** com as alterações
 do dia (PDF, Word, planilha ou texto copiado do WhatsApp), confere o que foi lido e toca em **Enviar para a escala**.
-As alterações vão sozinhas para a escala (aba Alterações), pelo mesmo caminho que o sistema real usará.
+As alterações vão sozinhas para a escala, pelo mesmo caminho que o sistema real usará: na página (aba Alterações)
+e no sistema completo **/escala/** (os alunos ficam impedidos nas datas). Se o aluno ainda não estiver cadastrado no
+sistema completo, mas estiver na lista de alunos da página, ele é cadastrado lá sozinho.
 Lá mesmo dá para apagar uma ou todas as de teste. Depois de ligar o sistema real, essa tela some.
 
 Documentos de um dia simulado (07/12/2026) para testar estão na pasta `simulacao/` (um PDF, um Word, uma planilha e
-um texto do WhatsApp, com 17 alterações de alunos de teste).
+um texto do WhatsApp, com 19 alterações de alunos de teste).
 
 ## 2. O que o sistema do CFAP precisa fazer
 
