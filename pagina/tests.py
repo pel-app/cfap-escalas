@@ -141,22 +141,42 @@ class SistemaTesteTest(TestCase):
         from .models import DocPagina
         return DocPagina.objects.get(col="cfap", ident="impedimentos").dados["lista"]
 
-    def test_registra_e_apaga(self):
+    def enviar(self, texto, nome="alteracoes.txt"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return self.client.post("/sistema-cfap-teste/", {"acao": "ler", "data": "2026-12-07",
+                                "arquivo": SimpleUploadedFile(nome, texto.encode())}, follow=True)
+
+    def test_documento_confere_e_envia(self):
         url = "/sistema-cfap-teste/"
-        self.assertContains(self.client.get(url), "Registrar alteração")
-        r = self.client.post(url, {"acao": "registrar", "numero": "1018", "tipo": "DM", "inicio": "2026-12-06",
-                                   "dias": "3", "por": "Xerife 10º pel"}, follow=True)
-        self.assertContains(r, "Já está na escala")
+        self.assertContains(self.client.get(url), "Enviar documento com as alterações")
+        r = self.enviar("ALTERAÇÕES DO 10º PEL\n1018 DM 3 dias\n9999 férias")
+        self.assertContains(r, "Conferir")
+        self.assertContains(r, "Aluno não cadastrado")
+        r = self.client.post(url, {"acao": "registrar", "m0": "1"}, follow=True)
+        self.assertContains(r, "Já estão na escala")
         i = self.lista()[0]
-        self.assertEqual((i["n"], i["tipo"], i["ini"], i["fim"], i["origem"], i["por"]),
-                         (1018, "DM", "2026-12-06", "2026-12-08", "sistema", "Xerife 10º pel"))
+        self.assertEqual((i["n"], i["tipo"], i["ini"], i["fim"], i["origem"]), (1018, "DM", "2026-12-07", "2026-12-09", "sistema"))
+        self.assertIn("alteracoes.txt", i["por"])
         self.client.post(url, {"acao": "apagar", "id": i["id"]})
         self.assertEqual(self.lista(), [])
 
-    def test_aluno_desconhecido(self):
-        r = self.client.post("/sistema-cfap-teste/", {"acao": "registrar", "numero": "9999", "tipo": "DM",
-                                                      "inicio": "2026-12-06"}, follow=True)
-        self.assertContains(r, "aluno cadastrado")
+    def test_corrige_antes_de_enviar_e_apaga_todas(self):
+        self.enviar("1018 licença")
+        self.client.post("/sistema-cfap-teste/", {"acao": "registrar", "m0": "1", "t0": "Férias", "i0": "2026-12-10",
+                                                  "f0": "2026-12-20", "d0": "corrigido"})
+        i = self.lista()[0]
+        self.assertEqual((i["tipo"], i["ini"], i["fim"], i["det"]), ("Férias", "2026-12-10", "2026-12-20", "corrigido"))
+        self.client.post("/sistema-cfap-teste/", {"acao": "apagar-todas"})
+        self.assertEqual(self.lista(), [])
+
+    def test_ano_por_extenso_nao_e_aluno(self):
+        r = self.enviar("1018 DM\nBelém, 07 de dezembro de 2026.\nAno de 2026")
+        self.assertContains(r, "AL 1018")
+        self.assertNotContains(r, "AL 2026")
+
+    def test_documento_sem_alteracoes(self):
+        r = self.enviar("Nada aqui")
+        self.assertContains(r, "Não encontrei alterações")
 
     def test_some_quando_ligado(self):
         with self.settings(CFAP_SISTEMA_LIGADO=True):

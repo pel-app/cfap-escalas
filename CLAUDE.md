@@ -94,7 +94,8 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   com `Authorization: Bearer CFAP_CHAVE_SISTEMA` (`pagina/sistema_cfap.py`, guia `LIGAR-SISTEMA-CFAP.md`). Ativar no servidor:
   `python3.13 preparar_servidor.py ligar-sistema-cfap` (cria a chave e `CFAP_SISTEMA_LIGADO=1`). O lançamento aqui (documento e
   à mão) fica sempre na tela; alterações com `origem:"sistema"` (id `sis-…`) não se apagam aqui.
-  Teste: tela SEPARADA no site, `/sistema-cfap-teste/` (`pagina/sistema_teste.py`, login do site), grava pelo mesmo
+  Teste: "Sistema dos Xerifes (teste)", tela SEPARADA no site, `/sistema-cfap-teste/` (`pagina/sistema_teste.py`, login do site):
+  só SOBE DOCUMENTO (PDF/Word/planilha/texto) → confere → envia; dia simulado em `simulacao/`. Grava pelo mesmo
   caminho do sistema real (`sistema_cfap.aplicar`) e aparece sozinho na escala; some (404) quando ligado.
   Artifact do claude.ai NÃO consegue enviar dados para o site (CSP connect-src 'self' — testado), por isso o teste fica no site.
   O quadro "De onde vêm as alterações" foi tirado da aba Alterações a pedido do usuário.

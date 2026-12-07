@@ -16,11 +16,16 @@ Depois toque em **Reload** na aba *Web*. O comando mostra o **endereço** e a **
 quem cuida do sistema do CFAP (a chave é secreta, como uma senha). A partir daí a tela Alterações mostra "ligado ao sistema do CFAP" (o lançamento por
 documento e à mão continua disponível).
 
-## Antes de ligar: testar com o sistema de teste
+## Antes de ligar: testar com o Sistema dos Xerifes (teste)
 
 No site, abra **/sistema-cfap-teste/** (ex.: `https://cfapescalas.pythonanywhere.com/sistema-cfap-teste/`) e entre com
-o mesmo usuário. É uma tela separada que faz o papel do sistema do CFAP: o que for registrado ali vai sozinho para a
-escala (aba Alterações), pelo mesmo caminho que o sistema real usará. Depois de ligar, essa tela some.
+o mesmo usuário. É uma tela separada que faz o papel do sistema dos xerifes: você **sobe o documento** com as alterações
+do dia (PDF, Word, planilha ou texto copiado do WhatsApp), confere o que foi lido e toca em **Enviar para a escala**.
+As alterações vão sozinhas para a escala (aba Alterações), pelo mesmo caminho que o sistema real usará.
+Lá mesmo dá para apagar uma ou todas as de teste. Depois de ligar o sistema real, essa tela some.
+
+Documentos de um dia simulado (07/12/2026) para testar estão na pasta `simulacao/` (um PDF, um Word, uma planilha e
+um texto do WhatsApp, com 17 alterações de alunos de teste).
 
 ## 2. O que o sistema do CFAP precisa fazer
 

@@ -1,12 +1,13 @@
-"""Sistema do CFAP (TESTE): uma tela separada, no próprio site, que faz o papel do sistema onde os xerifes
-registram as alterações. Ela grava pelo MESMO caminho do sistema real (sistema_cfap.aplicar, origem "sistema"),
-então o que for registrado aqui aparece sozinho na escala (aba Alterações), sem arquivo e sem chave.
+"""Sistema dos Xerifes (TESTE): uma tela separada, no próprio site, que faz o papel do sistema do CFAP onde
+os xerifes mandam as alterações dos alunos. Aqui só se SOBE O DOCUMENTO (PDF, Word, planilha ou texto) com as
+alterações do dia; a tela lê, mostra para conferir e grava pelo MESMO caminho do sistema real
+(sistema_cfap.aplicar, origem "sistema"). O que for confirmado aparece sozinho na escala (aba Alterações).
 
 Endereço: /sistema-cfap-teste/ (precisa entrar com usuário e senha do site). Quando o sistema real do CFAP
 estiver ligado (CFAP_SISTEMA_LIGADO=1), esta tela some (404)."""
 
-import re
-from datetime import date, timedelta
+import io
+from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
@@ -15,11 +16,24 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from alunos.alteracoes import ler_lista
+from core.importacao import extrair_texto
+
 from .models import DocPagina
-from .sistema_cfap import TIPOS, _converter, aplicar
+from .sistema_cfap import _converter, aplicar
 from .views import pode_escrever
 
 PREFIXO = "teste-"
+LIMITE_ARQUIVO = 10 * 1024 * 1024
+# tipos lidos (alunos.alteracoes) → nomes da página
+TIPO_PAGINA = {"dispensa_medica": "DM", "fora_cfap": "Fora do CFAP", "licenca": "Licença", "ferias": "Férias",
+               "missao": "Missão", "baixa": "Baixa hospitalar", "luto": "Luto / núpcias", "outro": "Outro"}
+TIPOS = ["DM", "Fora do CFAP", "Licença", "Férias", "Missão", "Baixa hospitalar", "Luto / núpcias", "Outro"]
+
+
+class _Aluno:
+    def __init__(self, nome):
+        self.nome_guerra = nome
 
 
 def _alunos():
@@ -34,49 +48,112 @@ def _registradas():
     return [i for i in lista if i.get("origem") == "sistema"]
 
 
+def _texto_do_arquivo(arquivo):
+    nome = (arquivo.name or "").lower()
+    if nome.endswith((".xlsx", ".xlsm")):
+        from openpyxl import load_workbook
+
+        wb = load_workbook(io.BytesIO(arquivo.read()), read_only=True, data_only=True)
+        linhas = []
+        for ws in wb.worksheets:
+            for row in ws.iter_rows(values_only=True):
+                cel = [c.strftime("%d/%m/%Y") if hasattr(c, "strftime") else str(c) for c in row if c not in (None, "")]
+                if cel:
+                    linhas.append(" ".join(cel))
+        return "\n".join(linhas)
+    return extrair_texto(arquivo)
+
+
+def _br(iso):
+    a, m, d = iso.split("-")
+    return f"{d}/{m}"
+
+
+def _ler(request):
+    arq = request.FILES.get("arquivo")
+    if not arq:
+        messages.error(request, "Escolha o documento com as alterações.")
+        return
+    if arq.size > LIMITE_ARQUIVO:
+        messages.error(request, "Documento grande demais (até 10 MB).")
+        return
+    try:
+        base = date.fromisoformat(request.POST.get("data") or timezone.localdate().isoformat())
+    except ValueError:
+        base = timezone.localdate()
+    try:
+        texto = _texto_do_arquivo(arq)
+    except Exception as e:  # documento que não abre
+        messages.error(request, f"Não consegui ler “{arq.name}”: {e}")
+        return
+    alunos = _alunos()
+    previa = []
+    for x in ler_lista(texto, base, {n: _Aluno(nm) for n, nm in alunos.items()}):
+        if x.get("numero") is None:
+            continue  # cabeçalhos, assinaturas e linhas sem número de aluno
+        previa.append({"n": x["numero"], "nome": alunos.get(x["numero"], ""), "tipo": TIPO_PAGINA.get(x["tipo"], "Outro"),
+                       "det": x.get("detalhe", ""), "ini": x["inicio"].isoformat(), "fim": x["fim"].isoformat(),
+                       "ok": not x.get("erro"), "erro": x.get("erro", ""), "linha": x["linha"][:160]})
+    if not previa:
+        messages.error(request, f"Não encontrei alterações em “{arq.name}”. Cada linha precisa ter o número do aluno.")
+        return
+    request.session["xer_previa"] = {"arquivo": arq.name[:120], "data": base.isoformat(), "itens": previa}
+
+
+def _registrar(request):
+    p = request.session.pop("xer_previa", None)
+    if not p:
+        return
+    alunos, itens, carimbo = _alunos(), [], timezone.now().strftime("%Y%m%d%H%M%S%f")
+    for k, x in enumerate(p["itens"]):
+        if not request.POST.get(f"m{k}") or x["n"] not in alunos:
+            continue
+        ini = request.POST.get(f"i{k}") or x["ini"]
+        fim = max(ini, request.POST.get(f"f{k}") or x["fim"])
+        itens.append(_converter({"id": f"{PREFIXO}{carimbo}-{k}", "numero": x["n"], "tipo": request.POST.get(f"t{k}") or x["tipo"],
+                                 "inicio": ini, "fim": fim, "detalhe": request.POST.get(f"d{k}", x["det"]),
+                                 "registrado_por": f"Xerifes (teste) · {p['arquivo']}"}))
+    if not itens:
+        messages.error(request, "Nenhuma alteração marcada.")
+        return
+    aplicar(itens)
+    messages.success(request, f"{len(itens)} alteração(ões) enviada(s). Já estão na escala, na aba Alterações.")
+
+
 @login_required
 def tela(request):
     if getattr(settings, "CFAP_SISTEMA_LIGADO", False):
         raise Http404("o sistema real do CFAP já está ligado")
-    alunos = _alunos()
+    pode = pode_escrever(request.user)
     if request.method == "POST":
-        if not pode_escrever(request.user):
-            messages.error(request, "Seu usuário não pode registrar alterações.")
+        if not pode:
+            messages.error(request, "Seu usuário não pode enviar alterações.")
             return redirect("sistema_teste")
         acao = request.POST.get("acao")
-        if acao == "apagar":
-            ident = str(request.POST.get("id", ""))
-            aplicar([(ident, None)])
-            messages.success(request, "Apagada no sistema do CFAP; saiu também da escala.")
-            return redirect("sistema_teste")
-        num = re.sub(r"\D", "", request.POST.get("numero", ""))
-        por = request.POST.get("por", "").strip()[:80]
-        request.session["sis_teste_por"] = por
-        if not num or int(num) not in alunos:
-            messages.error(request, "Informe o número de um aluno cadastrado na escala.")
-            return redirect("sistema_teste")
-        try:
-            ini = date.fromisoformat(request.POST.get("inicio", ""))
-            dias = max(1, min(365, int(request.POST.get("dias") or 1)))
-            fim_txt = request.POST.get("fim", "")
-            fim = date.fromisoformat(fim_txt) if fim_txt else ini + timedelta(days=dias - 1)
-            item = _converter({"id": PREFIXO + timezone.now().strftime("%Y%m%d%H%M%S%f"), "numero": num,
-                               "tipo": request.POST.get("tipo", ""), "inicio": ini.isoformat(), "fim": fim.isoformat(),
-                               "detalhe": request.POST.get("detalhe", ""), "registrado_por": por})
-        except ValueError as e:
-            messages.error(request, f"Confira as datas: {e}.")
-            return redirect("sistema_teste")
-        aplicar([item])
-        messages.success(request, f"Registrado. Já está na escala: AL {num} {alunos[int(num)]} fora de "
-                                  f"{ini:%d/%m} a {fim:%d/%m}.")
+        if acao == "ler":
+            _ler(request)
+        elif acao == "registrar":
+            _registrar(request)
+        elif acao == "cancelar":
+            request.session.pop("xer_previa", None)
+        elif acao == "apagar":
+            aplicar([(str(request.POST.get("id", "")), None)])
+            messages.success(request, "Apagada; saiu também da escala.")
+        elif acao == "apagar-todas":
+            ids = [i["id"] for i in _registradas() if str(i.get("id", "")).startswith("sis-" + PREFIXO)]
+            aplicar([(i, None) for i in ids])
+            messages.success(request, f"{len(ids)} alteração(ões) de teste apagada(s); saíram também da escala.")
         return redirect("sistema_teste")
-    hoje = timezone.localdate()
-    lista = sorted(_registradas(), key=lambda i: i.get("ini", ""), reverse=True)
+    previa = request.session.get("xer_previa")
+    if previa:
+        for x in previa["itens"]:
+            x["ini_br"], x["fim_br"] = _br(x["ini"]), _br(x["fim"])
+    alunos = _alunos()
+    lista = sorted(_registradas(), key=lambda i: (i.get("ini", ""), i.get("n", 0)), reverse=True)
     for i in lista:
         i["nome"] = alunos.get(i.get("n"), "")
-        i["ini_br"] = "/".join(reversed(i["ini"].split("-")))[:5]
-        i["fim_br"] = "/".join(reversed(i["fim"].split("-")))[:5]
+        i["ini_br"], i["fim_br"] = _br(i["ini"]), _br(i["fim"])
     return render(request, "pagina/sistema_teste.html", {
-        "tipos": [t for t, _ in TIPOS] + ["Outro"], "hoje": hoje.isoformat(), "lista": lista,
-        "por": request.session.get("sis_teste_por", ""), "pode": pode_escrever(request.user),
+        "tipos": TIPOS, "hoje": timezone.localdate().isoformat(), "lista": lista, "previa": previa, "pode": pode,
+        "n_ok": sum(1 for x in (previa or {}).get("itens", []) if x["ok"]),
     })

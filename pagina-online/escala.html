@@ -1876,7 +1876,7 @@ function parseAlteracoes(texto, base){
     if (!datas.length){                                                   // "hoje" / "amanhã"
       if (/(^|[^a-zà-ú])amanh[ãa](?![a-zà-ú])/i.test(l)) datas.push(addDias(base, 1)); else if (/\bhoje\b/i.test(l) && /AT[ÉE]/i.test(l)) datas.push(base);
     }
-    const semDatas = l.replace(RX_DATA, " ").replace(/\d+\s*DIAS?/ig, " ").replace(/\d{1,2}:\d{2}/g, " ").replace(/\d+\s*[ºª°]/g, " ");
+    const semDatas = l.replace(/\bano\s+(?:de\s+)?\d{4}|(?:\d{1,2}\s+de\s+)?(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de)?\s+\d{4}/ig, " ").replace(RX_DATA, " ").replace(/\d+\s*DIAS?/ig, " ").replace(/\d{1,2}:\d{2}/g, " ").replace(/\d+\s*[ºª°]/g, " ");
     const nums = [...new Set([...semDatas.matchAll(/(?:^|[^\d])(\d{3,5})(?!\d)/g)].map(m=>+m[1]))];
     if (!nums.length) return;
     const tipo = (TIPOS_IMP.find(t=>t.rx.test(l)) || TIPOS_IMP[TIPOS_IMP.length-1]).t;

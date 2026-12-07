@@ -38,6 +38,8 @@ RX_AVISO = re.compile(r"m[íi]dia oculta|omitted|imagem|figurinha|apagou|deleted
 RX_AMANHA = re.compile(r"(?<![A-Za-zÀ-ú])amanh[ãa](?![A-Za-zÀ-ú])", re.I)
 RX_DATA = re.compile(r"(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?")
 RX_DIAS = re.compile(r"(\d+)\s*DIAS?\b", re.I)
+# "07 de dezembro de 2026", "dezembro de 2026": o ano não é número de aluno
+RX_DATA_EXTENSO = re.compile(r"\bano\s+(?:de\s+)?\d{4}|(?:\d{1,2}\s+de\s+)?(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de)?\s+\d{4}", re.I)
 PALAVRAS_FORA = {
     "AL", "SD", "PM", "ATÉ", "ATE", "A", "DE", "DO", "DA", "DIA", "DIAS", "E", "DM", "FORA", "CFAP", "LICENÇA", "LICENCA",
     "FÉRIAS", "FERIAS", "MISSÃO", "MISSAO", "DISPENSA", "MÉDICA", "MEDICA", "BAIXA", "HOSPITALAR", "LUTO", "NÚPCIAS",
@@ -74,7 +76,7 @@ def ler_lista(texto, base, alunos_por_numero):
         datas = [d for d in (_data(*m.groups(), base) for m in RX_DATA.finditer(linha)) if d]
         if not datas and RX_AMANHA.search(linha):
             datas = [base + timedelta(days=1)]
-        sem_datas = re.sub(r"\d+\s*[ºª°]", " ", re.sub(r"\d{1,2}:\d{2}", " ", RX_DIAS.sub(" ", RX_DATA.sub(" ", linha))))
+        sem_datas = re.sub(r"\d+\s*[ºª°]", " ", re.sub(r"\d{1,2}:\d{2}", " ", RX_DIAS.sub(" ", RX_DATA.sub(" ", RX_DATA_EXTENSO.sub(" ", linha)))))
         numeros = list(dict.fromkeys(int(m.group(1)) for m in RX_NUMERO.finditer(sem_datas)))
         if not numeros:
             out.append({"linha": linha, "erro": "Número do aluno não encontrado"})

@@ -1,44 +1,69 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sistema do CFAP (teste)</title>
+<title>Sistema dos Xerifes (teste)</title>
 <style>
 :root{--bg:#f3f1ea;--fg:#1d2a1a;--muted:#5d6a58;--line:#d5d9cc;--card:#fff;--acc:#2f5d2a;--crit:#b3261e;--ok:#2b7a34}
 @media (prefers-color-scheme:dark){:root{--bg:#121811;--fg:#e2e8dc;--muted:#9aa694;--line:#2c3529;--card:#192118;--acc:#8fc285;--crit:#ff8a80;--ok:#7bd283}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{background:#24401f;color:#fff;padding:14px 16px}header b{font-size:1.25rem;display:block}header small{opacity:.8}
-main{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+main{max-width:860px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
 h2{margin:0 0 10px;font-size:1.05rem}
-.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end}
 label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 input,select{font:inherit;color:inherit;background:var(--card);padding:9px 10px;border:1px solid var(--line);border-radius:8px;width:100%}
+input[type=checkbox]{width:22px;height:22px}
 button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:11px 16px;background:var(--acc);color:#fff;cursor:pointer}
 button.sec{background:transparent;color:var(--crit);border:1px solid var(--line);padding:6px 10px;font-size:.85rem}
-.full{grid-column:1/-1}.msg{padding:10px 14px;border-radius:8px;border-left:4px solid var(--ok);background:var(--card)}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.botoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.msg{padding:10px 14px;border-radius:8px;border-left:4px solid var(--ok);background:var(--card)}
 .msg.error{border-left-color:var(--crit)}.muted{color:var(--muted)}
 .item{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
 .item:first-of-type{border-top:0}.tag{display:inline-block;border:1px solid var(--crit);color:var(--crit);border-radius:99px;padding:0 8px;font-size:.8rem;font-weight:600}
+.conf{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:start}
+.conf:first-of-type{border-top:0}.conf .campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.conf.ruim{opacity:.7}.linha{font-size:.8rem;color:var(--muted);grid-column:2}
+.arq{display:flex;flex-direction:column;gap:6px;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
 </style></head><body>
-<header><b>Sistema do CFAP <small>(teste)</small></b><small>Onde os xerifes registram as alterações dos alunos</small></header>
+<header><b>Sistema dos Xerifes <small>(teste)</small></b><small>Envio das alterações dos alunos para a escala do CFAP</small></header>
 <main>
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
-<p class="muted" style="margin:0">É um sistema separado da escala. O que você registrar aqui <b>vai sozinho para a escala</b> (aba Alterações) e tira o aluno do serviço, igual ao sistema real do CFAP fará.</p>
-{% if pode %}
-<form class="card" method="post">{% csrf_token %}<h2>Registrar alteração</h2>
+{% if previa %}
+<form class="card" method="post">{% csrf_token %}
+  <h2>Conferir: {{ previa.arquivo }}</h2>
+  <p class="muted" style="margin:0 0 6px">Corrija o que for preciso. Só as marcadas vão para a escala.</p>
+  {% for x in previa.itens %}
+  <div class="conf{% if not x.ok %} ruim{% endif %}">
+    <input type="checkbox" name="m{{ forloop.counter0 }}" value="1"{% if x.ok %} checked{% else %} disabled{% endif %} aria-label="Enviar">
+    <div><b>AL {{ x.n }} {{ x.nome }}</b>{% if not x.ok %} <span class="tag">{{ x.erro }}</span>{% endif %}
+      {% if x.ok %}<div class="campos" style="margin-top:6px">
+        <label>Tipo<select name="t{{ forloop.counter0 }}">{% for t in tipos %}<option{% if t == x.tipo %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+        <label>Início<input type="date" name="i{{ forloop.counter0 }}" value="{{ x.ini }}"></label>
+        <label>Último dia<input type="date" name="f{{ forloop.counter0 }}" value="{{ x.fim }}"></label>
+        <label>Detalhe<input name="d{{ forloop.counter0 }}" value="{{ x.det }}" autocomplete="off"></label>
+      </div>{% endif %}</div>
+    <div class="linha">Linha lida: “{{ x.linha }}”</div>
+  </div>
+  {% endfor %}
+  <div class="botoes"><button name="acao" value="registrar">Enviar {{ n_ok }} para a escala</button>
+    <button class="ghost" name="acao" value="cancelar" formnovalidate>Cancelar</button></div>
+</form>
+{% elif pode %}
+<form class="card" method="post" enctype="multipart/form-data">{% csrf_token %}<h2>Enviar documento com as alterações</h2>
 <div class="grade">
-  <label>Quem registra<input name="por" value="{{ por }}" placeholder="Ex.: Xerife 10º pel" autocomplete="off"></label>
-  <label>Nº do aluno<input name="numero" inputmode="numeric" placeholder="1018" required autocomplete="off"></label>
-  <label>Tipo<select name="tipo">{% for t in tipos %}<option>{{ t }}</option>{% endfor %}</select></label>
-  <label>Início<input type="date" name="inicio" value="{{ hoje }}" required></label>
-  <label>Quantos dias<input type="number" name="dias" min="1" max="365" value="1"></label>
-  <label>Término (opcional)<input type="date" name="fim"></label>
-  <label class="full">Detalhe<input name="detalhe" placeholder="Opcional" autocomplete="off"></label>
-  <button class="full" name="acao" value="registrar">Registrar no sistema do CFAP</button>
-</div></form>
+  <label class="arq">Documento (PDF, Word, planilha ou texto)<input type="file" name="arquivo" accept=".pdf,.doc,.docx,.odt,.xlsx,.txt,.csv" required></label>
+  <label>Dia das alterações<input type="date" name="data" value="{{ hoje }}"></label>
+</div>
+<p class="muted" style="font-size:.85rem;margin:8px 0 0">Uma alteração por linha, com o número do aluno. Ex.: “1018 DM 3 dias”, “2101 férias 01/12 a 30/12”. Você confere antes de enviar.</p>
+<div class="botoes"><button name="acao" value="ler">Ler documento</button></div>
+</form>
 {% endif %}
-<section class="card"><h2>Registradas ({{ lista|length }})</h2>
-{% for i in lista %}<div class="item"><span><b>AL {{ i.n }} {{ i.nome }}</b><br><span class="tag">{{ i.tipo }}</span> {{ i.ini_br }} a {{ i.fim_br }}{% if i.det %} · {{ i.det }}{% endif %}{% if i.por %}<br><small class="muted">por {{ i.por }}</small>{% endif %}</span>
+<section class="card"><h2>Enviadas para a escala ({{ lista|length }})</h2>
+{% for i in lista %}<div class="item"><span><b>AL {{ i.n }} {{ i.nome }}</b><br><span class="tag">{{ i.tipo }}</span> {{ i.ini_br }} a {{ i.fim_br }}{% if i.det %} · {{ i.det }}{% endif %}{% if i.por %}<br><small class="muted">{{ i.por }}</small>{% endif %}</span>
 {% if pode %}<form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ i.id }}"><button class="sec" name="acao" value="apagar">Apagar</button></form>{% endif %}</div>
-{% empty %}<p class="muted" style="margin:0">Nada registrado ainda.</p>{% endfor %}
+{% empty %}<p class="muted" style="margin:0">Nada enviado ainda.</p>{% endfor %}
+{% if pode and lista %}<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Apagar todas as de teste…</summary>
+<form method="post" style="margin-top:8px">{% csrf_token %}<button class="sec" name="acao" value="apagar-todas">Confirmar: apagar todas ({{ lista|length }})</button></form></details>{% endif %}
 </section>
 </main></body></html>
