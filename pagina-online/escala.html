@@ -1522,7 +1522,7 @@ function parseMonitores(texto){
 }
 function vServico(){
   const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje();
-  let h = `<div class="pagehead"><div><h1>Servidores do CFAP</h1><p class="dash-sub">Servidores do CFAP que podem ser escalados na Escala de Expediente e Serviço Interno (Oficial de Dia, Adjunto e monitores), com o rodízio de cada um.</p></div></div>`;
+  let h = `<div class="pagehead"><div><h1>Servidores do CFAP</h1></div></div>`;
   if (p && p.tipo==="lista"){
     const K = LISTAS[p.chave], ja = (S.serv[p.chave]||[]).length, n = p.linhas.filter(x=>x.marcado && x.nome.trim()).length;
     return h + `<section class="panel destaque"><h2>Conferir: ${K.tit.toLowerCase()} <span class="pill info">${esc(p.nome)}</span></h2>
