@@ -1,14 +1,19 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Xerifes (teste)</title>
-<!-- App Xerifes (teste): fica no GitHub Pages, separado do app CFAP. Os documentos são lidos e gravados
-     pelo site do CFAP (pagina/xerifes_api.py); a ligação (site + chave) vem do botão “Abrir o app Xerifes”. -->
+<!-- App Xerifes (teste): fica no GitHub Pages, separado do app CFAP, com banco próprio (Supabase, config.js).
+     Lê o documento aqui no celular, grava no banco dos Xerifes; o banco avisa o site do CFAP sozinho
+     (gatilho do SQL mostrado em /sistema-cfap-teste/ → pagina/xerifes_api.py). -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#24401f">
 <link rel="icon" type="image/png" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Xerifes">
+<script src="config.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f3f1ea;--fg:#1d2a1a;--muted:#5d6a58;--line:#d5d9cc;--card:#fff;--acc:#2f5d2a;--crit:#b3261e;--ok:#2b7a34;--ouro:#f2c921}
 @media (prefers-color-scheme:dark){:root{--bg:#121811;--fg:#e2e8dc;--muted:#9aa694;--line:#2c3529;--card:#192118;--acc:#8fc285;--crit:#ff8a80;--ok:#7bd283}}
@@ -44,12 +49,15 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 32px;font-size:.82rem;color:
 <header><b>Sistema dos Xerifes <small>(teste)</small></b><small>Envio das alterações dos alunos para a escala do CFAP</small></header>
 <main>
   <div id="msgs"></div>
-  <section class="card" id="sem-ligacao" hidden><h2>Ligar ao site do CFAP</h2>
-    <p class="muted" style="margin:0">Este app ainda não está ligado. No site do CFAP, abra <b>Sistema dos Xerifes (teste)</b>
-      (endereço <b>/sistema-cfap-teste/</b>) e toque em <b>Abrir o app Xerifes</b>. Pronto: fica ligado neste celular.</p></section>
+  <section class="card" id="sem-banco" hidden><h2>Falta ligar o banco dos Xerifes</h2>
+    <p class="muted" style="margin:0">O endereço do banco (Supabase) ainda não foi colocado no app. Peça para configurar o arquivo <b>config.js</b>.</p></section>
+  <form class="card" id="f-entrar" hidden><h2>Entrar</h2>
+    <div class="grade"><label>E-mail<input type="email" name="email" autocomplete="username" required></label>
+      <label>Senha<input type="password" name="senha" autocomplete="current-password" required></label></div>
+    <div class="botoes"><button id="b-entrar">Entrar</button></div></form>
   <form class="card" id="f-ler" hidden><h2>Enviar documento com as alterações</h2>
     <div class="grade">
-      <label class="arq">Documento (PDF, Word, planilha ou texto)<input type="file" name="arquivo" accept=".pdf,.doc,.docx,.odt,.xlsx,.txt,.csv" required></label>
+      <label class="arq">Documento (PDF, Word, planilha ou texto)<input type="file" name="arquivo" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" required></label>
       <label>Dia das alterações<input type="date" name="data" id="data"></label>
     </div>
     <p class="muted" style="font-size:.85rem;margin:8px 0 0">Uma alteração por linha, com o número do aluno. Ex.: “1018 DM 3 dias”, “2101 férias 01/12 a 30/12”. Você confere antes de enviar.</p>
@@ -58,147 +66,223 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 32px;font-size:.82rem;color:
   <section class="card" id="previa" hidden></section>
   <section class="card" id="enviadas" hidden></section>
 </main>
-<footer id="rodape" hidden><span id="ligado"></span><button class="sec" id="b-desligar" type="button">Desligar</button></footer>
+<footer id="rodape" hidden><span id="quem"></span><button class="ghost" id="b-reenviar" type="button" style="padding:6px 10px;font-size:.85rem">Reenviar tudo ao CFAP</button><button class="sec" id="b-sair" type="button">Sair</button></footer>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const CHAVE_LS = "xerifes-ligacao";
-let lig = null, tipos = ["DM","Fora do CFAP","Licença","Férias","Missão","Baixa hospitalar","Luto / núpcias","Outro"], previa = null;
+const CFG = window.XERIFES || {}, URLB = String(CFG.supabaseUrl || "").replace(/\/+$/, ""), ANON = CFG.supabaseAnon || "";
+const TIPOS = [
+  {t:"DM", rx:/\b(DM|DISPENSA|ATESTADO|MEDIC)/i}, {t:"Fora do CFAP", rx:/FORA/i}, {t:"Licença", rx:/LICEN/i},
+  {t:"Férias", rx:/F[ÉE]RIAS/i}, {t:"Missão", rx:/MISS|REPRESENT|CURSO|EVENTO/i}, {t:"Baixa hospitalar", rx:/BAIXA|HOSPITAL|INTERNA/i},
+  {t:"Luto / núpcias", rx:/LUTO|N[ÚU]PCIAS|NOJO|GALA/i}, {t:"Outro", rx:/$^/}];
+let sessao = null, previa = null;
 
-function lerLs(){ try { return JSON.parse(localStorage.getItem(CHAVE_LS) || "null"); } catch (e) { return null; } }
-function gravarLs(v){ try { v ? localStorage.setItem(CHAVE_LS, JSON.stringify(v)) : localStorage.removeItem(CHAVE_LS); } catch (e) {} }
+// ---------- datas ----------
+const pad = n => String(n).padStart(2, "0");
+const iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDias = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const br = s => s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "";
+const hojeIso = () => iso(new Date());
 
-// ligação vinda do botão do site: #ligar=… (ou ?ligar=… quando aberto pelo Android) → guarda e limpa o endereço
-(function(){
-  const m = (location.hash + "&" + location.search).match(/ligar=([A-Za-z0-9_-]+)/);
-  if (m){
-    try {
-      const b = m[1].replace(/-/g,"+").replace(/_/g,"/"), txt = atob(b + "===".slice((b.length + 3) % 4));
-      const [site, chave] = txt.split("|");
-      if (/^https?:\/\//.test(site) && chave) gravarLs({site, chave});
-    } catch (e) {}
-    history.replaceState(null, "", location.pathname);
+// ---------- leitura do documento (aqui no celular) ----------
+async function textoDoArquivo(file){
+  const nome = file.name.toLowerCase(), buf = await file.arrayBuffer();
+  if (nome.endsWith(".pdf")){
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
+    const pdf = await window.pdfjsLib.getDocument({data: new Uint8Array(buf)}).promise;
+    let t = "";
+    for (let i = 1; i <= pdf.numPages; i++){ const c = await (await pdf.getPage(i)).getTextContent(); t += c.items.map(it => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n"; }
+    return t;
   }
-  lig = lerLs();
-})();
-
-function msg(texto, erro){
-  const d = document.createElement("div"); d.className = "msg" + (erro ? " erro" : ""); d.textContent = texto;
-  $("msgs").replaceChildren(d); d.scrollIntoView({block:"nearest"});
+  if (nome.endsWith(".docx") || nome.endsWith(".odt")){
+    const zip = await window.JSZip.loadAsync(buf);
+    const xml = await zip.file(nome.endsWith(".docx") ? "word/document.xml" : "content.xml").async("string");
+    const sep = xml.replace(/<\/w:p>|<\/w:tc>|<w:br\/>|<\/text:p>|<\/text:h>|<\/table:table-cell>|<text:line-break\/>/g, "\n").replace(/<[^>]+>/g, "");
+    const ta = document.createElement("textarea"); ta.innerHTML = sep; return ta.value;
+  }
+  if (nome.endsWith(".doc")){
+    const a = new TextDecoder("utf-16le").decode(buf), b = new TextDecoder("windows-1252").decode(buf);
+    return (a + "\n" + b).replace(/[^\wÀ-ÿ\s.,;:\/()ºª°'’\-–]/g, "\n");
+  }
+  if (/\.(xlsx|xls|ods)$/.test(nome)){
+    const wb = window.XLSX.read(buf, {type: "array", cellDates: true});
+    const dt = v => v instanceof Date ? `${pad(v.getDate())}/${pad(v.getMonth() + 1)}/${v.getFullYear()}` : String(v == null ? "" : v).trim();
+    return wb.SheetNames.map(n => window.XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: ""}).map(l => l.map(dt).join(" ")).join("\n")).join("\n");
+  }
+  return new TextDecoder("utf-8").decode(buf);
 }
-async function api(caminho, corpo){
-  const op = {headers: {Authorization: "Bearer " + lig.chave}};
-  if (corpo instanceof FormData){ op.method = "POST"; op.body = corpo; }
-  else if (corpo){ op.method = "POST"; op.body = JSON.stringify(corpo); op.headers["Content-Type"] = "application/json"; }
+const RX_ZAP = /^\s*\[?\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\]?\s*(?:[-–]\s*)?(?:[^:\n]{1,60}:\s+)?/i;
+const RX_DATA = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g;
+function lerData(dd, mm, aa, base){
+  const b = parse(base); let y = aa ? (+aa < 100 ? 2000 + +aa : +aa) : b.getFullYear();
+  if (!aa && +mm < b.getMonth() + 1 - 6) y++;
+  return `${y}-${pad(+mm)}-${pad(+dd)}`;
+}
+function lerAlteracoes(texto, base){   // mesma leitura da página do CFAP (parseAlteracoes)
+  const out = [];
+  texto.split(/\n+/).forEach(l0 => {
+    const l = l0.replace(RX_ZAP, "").replace(/[*~]/g, "").replace(/(^|\s)_+|_+(?=\s|$)/g, "$1").trim();
+    if (!l || /m[íi]dia oculta|omitted|imagem|figurinha|apagou|deleted|criou o grupo|adicionou|entrou usando|saiu$/i.test(l)) return;
+    const datas = [...l.matchAll(RX_DATA)].map(m => lerData(m[1], m[2], m[3], base));
+    if (!datas.length){ if (/(^|[^a-zà-ú])amanh[ãa](?![a-zà-ú])/i.test(l)) datas.push(addDias(base, 1)); else if (/\bhoje\b/i.test(l) && /AT[ÉE]/i.test(l)) datas.push(base); }
+    const semDatas = l.replace(/\bano\s+(?:de\s+)?\d{4}|(?:\d{1,2}\s+de\s+)?(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de)?\s+\d{4}/ig, " ")
+      .replace(RX_DATA, " ").replace(/\d+\s*DIAS?/ig, " ").replace(/\d{1,2}:\d{2}/g, " ").replace(/\d+\s*[ºª°]/g, " ");
+    const nums = [...new Set([...semDatas.matchAll(/(?:^|[^\d])(\d{3,5})(?!\d)/g)].map(m => +m[1]))];
+    if (!nums.length) return;
+    const tipo = (TIPOS.find(t => t.rx.test(l)) || TIPOS[TIPOS.length - 1]).t;
+    let ini = base, fim = base;
+    if (datas.length >= 2){ ini = datas[0]; fim = datas[1]; }
+    else if (datas.length === 1){ if (/AT[ÉE]/i.test(l)) fim = datas[0]; else { ini = datas[0]; fim = datas[0]; } }
+    const mD = l.match(/(\d+)\s*DIAS?/i); if (mD && datas.length < 2) fim = addDias(ini, Math.max(1, +mD[1]) - 1);
+    if (fim < ini) fim = ini;
+    const fora = new Set(["AL","SD","PM","ATÉ","ATE","A","DE","DO","DA","DIA","DIAS","E","DM","FORA","CFAP","LICENÇA","LICENCA","FÉRIAS","FERIAS",
+      "MISSÃO","MISSAO","DISPENSA","MÉDICA","MEDICA","BAIXA","HOSPITALAR","LUTO","NÚPCIAS","NUPCIAS","ATESTADO","OUTRO","-","–","HOJE","AMANHÃ","AMANHA","PEL","PELOTÃO","PELOTAO","O","OS","AO","EM","COM","NO","NA"]);
+    const det = semDatas.replace(/\d+/g, " ").split(/[\s,;:()]+/).filter(w => w && !fora.has(w.toUpperCase())).join(" ");
+    nums.forEach(n => out.push({n, tipo, ini, fim, det: det.length > 2 ? det.slice(0, 80).toUpperCase() : "", linha: l.slice(0, 160)}));
+  });
+  return out;
+}
+
+// ---------- banco dos Xerifes (Supabase) ----------
+function lerSessao(){ try { return JSON.parse(localStorage.getItem("xerifes-sessao") || "null"); } catch (e) { return null; } }
+function gravarSessao(v){ sessao = v; try { v ? localStorage.setItem("xerifes-sessao", JSON.stringify(v)) : localStorage.removeItem("xerifes-sessao"); } catch (e) {} }
+async function auth(tipo, corpo){
+  const r = await fetch(`${URLB}/auth/v1/token?grant_type=${tipo}`, {method: "POST", headers: {apikey: ANON, "Content-Type": "application/json"}, body: JSON.stringify(corpo)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(/invalid/i.test(j.error_description || j.msg || "") ? "E-mail ou senha errados." : (j.error_description || j.msg || "Não consegui entrar."));
+  return {token: j.access_token, renova: j.refresh_token, ate: Date.now() + (j.expires_in || 3600) * 1000 - 60000, email: (j.user || {}).email || corpo.email};
+}
+async function token(){
+  if (!sessao) throw new Error("Entre de novo.");
+  if (Date.now() > sessao.ate){
+    try { gravarSessao({...await auth("refresh_token", {refresh_token: sessao.renova}), email: sessao.email}); }
+    catch (e) { gravarSessao(null); mostrar(); throw new Error("Entre de novo."); }
+  }
+  return sessao.token;
+}
+async function banco(caminho, op = {}){
   let r;
-  try { r = await fetch(lig.site + "/api/xerifes-teste/" + caminho, op); }
-  catch (e) { throw new Error("Sem ligação com o site do CFAP. Confira a internet e tente de novo."); }
-  let j = {}; try { j = await r.json(); } catch (e) {}
-  if (r.status === 404) throw new Error("O site do CFAP não aceitou: o sistema real do CFAP já está ligado ou o site está desatualizado.");
-  if (!r.ok) throw new Error(j.erro || ("Erro do site (" + r.status + ")."));
+  try {
+    r = await fetch(`${URLB}/rest/v1/${caminho}`, {...op, headers: {apikey: ANON, Authorization: "Bearer " + await token(),
+      "Content-Type": "application/json", Prefer: "return=representation", ...(op.headers || {})}});
+  } catch (e) { if (/Entre de novo/.test(e.message)) throw e; throw new Error("Sem internet. Tente de novo."); }
+  const j = await r.json().catch(() => null);
+  if (r.status === 401){ gravarSessao(null); mostrar(); throw new Error("Entre de novo."); }
+  if (!r.ok) throw new Error((j && (j.message || j.hint)) || ("Erro do banco (" + r.status + ")."));
   return j;
 }
 
-function hojeIso(){ const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
-
+// ---------- tela ----------
+function msg(texto, erro){
+  const d = document.createElement("div"); d.className = "msg" + (erro ? " erro" : ""); d.textContent = texto;
+  $("msgs").replaceChildren(d); d.scrollIntoView({block: "nearest"});
+}
 function mostrar(){
-  const ok = !!lig;
-  $("sem-ligacao").hidden = ok; $("f-ler").hidden = !ok; $("rodape").hidden = !ok;
-  if (!ok){ $("previa").hidden = $("enviadas").hidden = true; return; }
-  $("ligado").textContent = "Ligado a: " + lig.site.replace(/^https?:\/\//, "");
+  const temBanco = !!(URLB && ANON), dentro = temBanco && !!sessao;
+  $("sem-banco").hidden = temBanco; $("f-entrar").hidden = !temBanco || dentro;
+  $("f-ler").hidden = !dentro || !!previa; $("rodape").hidden = !dentro;
+  if (!dentro){ $("previa").hidden = $("enviadas").hidden = true; return; }
+  $("quem").textContent = sessao.email || "";
   if (!$("data").value) $("data").value = hojeIso();
   carregar();
 }
-
 async function carregar(){
-  try { const j = await api(""); if (j.tipos) tipos = j.tipos; lista(j.enviadas || []); }
+  try { lista(await banco("alteracoes?select=*&order=criado_em.desc&limit=500")); }
   catch (e) { msg(e.message, true); }
 }
-
 function lista(itens){
   const s = $("enviadas"); s.hidden = false;
-  s.innerHTML = `<h2>Enviadas para a escala (${itens.length})</h2>` + (itens.length ? itens.map(i =>
-    `<div class="item"><span><b>AL ${esc(i.n)} ${esc(i.nome)}</b><br><span class="tag">${esc(i.tipo)}</span> ${esc(i.ini_br)} a ${esc(i.fim_br)}${i.det ? " · " + esc(i.det) : ""}${i.por ? `<br><small class="muted">${esc(i.por)}</small>` : ""}</span>
+  s.innerHTML = `<h2>Lançadas no banco dos Xerifes (${itens.length})</h2>` + (itens.length ? itens.map(i =>
+    `<div class="item"><span><b>AL ${esc(i.numero)}</b> <span class="tag">${esc(i.tipo)}</span> ${esc(br(i.inicio))} a ${esc(br(i.fim))}${i.detalhe ? " · " + esc(i.detalhe) : ""}
+      <br><small class="muted">${esc([i.registrado_por, i.documento].filter(Boolean).join(" · "))}</small></span>
       <button class="sec" type="button" data-apagar="${esc(i.id)}">Apagar</button></div>`).join("")
-    + `<div class="botoes"><button class="sec" type="button" data-apagar-todas>Apagar todas as de teste (${itens.length})</button></div>`
-    : `<p class="muted" style="margin:0">Nada enviado ainda.</p>`);
+    + `<div class="botoes"><button class="sec" type="button" data-apagar-todas>Apagar todas (${itens.length})</button></div>`
+    : `<p class="muted" style="margin:0">Nada lançado ainda.</p>`);
 }
-
-// apagar: primeiro toque arma, segundo confirma (sem janelas do navegador)
+function armar(b, txt){   // primeiro toque arma, segundo confirma (sem janelas do navegador)
+  if (b.classList.contains("armado")) return true;
+  document.querySelectorAll("button.armado").forEach(x => { x.classList.remove("armado"); x.textContent = x.dataset.txt; });
+  b.dataset.txt = b.textContent; b.classList.add("armado"); b.textContent = txt;
+  setTimeout(() => { if (b.isConnected && b.classList.contains("armado")){ b.classList.remove("armado"); b.textContent = b.dataset.txt; } }, 5000);
+  return false;
+}
 $("enviadas").addEventListener("click", async e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (!b.classList.contains("armado")){
-    document.querySelectorAll("button.armado").forEach(x => { x.classList.remove("armado"); x.textContent = x.dataset.txt; });
-    b.dataset.txt = b.textContent; b.classList.add("armado"); b.textContent = "Toque de novo para apagar";
-    setTimeout(() => { if (b.isConnected && b.classList.contains("armado")){ b.classList.remove("armado"); b.textContent = b.dataset.txt; } }, 5000);
-    return;
-  }
+  const b = e.target.closest("button"); if (!b || !armar(b, "Toque de novo para apagar")) return;
   b.disabled = true;
   try {
-    const j = await api("apagar/", "apagarTodas" in b.dataset ? {todas: true} : {id: b.dataset.apagar});
-    msg(j.apagadas + " alteração(ões) apagada(s); saíram também da escala."); lista(j.lista || []);
+    const todas = "apagarTodas" in b.dataset;
+    const r = await banco(todas ? "alteracoes?id=not.is.null" : "alteracoes?id=eq." + encodeURIComponent(b.dataset.apagar), {method: "DELETE"});
+    msg((r || []).length + " alteração(ões) apagada(s). O banco avisa o site do CFAP sozinho."); carregar();
   } catch (err) { msg(err.message, true); b.disabled = false; }
 });
-
+$("f-entrar").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target, b = $("b-entrar"); b.disabled = true;
+  try { gravarSessao(await auth("password", {email: f.email.value.trim(), password: f.senha.value})); f.reset(); $("msgs").replaceChildren(); mostrar(); }
+  catch (err) { msg(err.message, true); }
+  b.disabled = false;
+});
 $("f-ler").addEventListener("submit", async e => {
   e.preventDefault();
-  const f = e.target, b = $("b-ler");
-  if (!f.arquivo.files.length){ msg("Escolha o documento com as alterações.", true); return; }
+  const f = e.target, b = $("b-ler"), arq = f.arquivo.files[0];
+  if (!arq){ msg("Escolha o documento com as alterações.", true); return; }
   b.disabled = true; b.textContent = "Lendo…";
   try {
-    const fd = new FormData(); fd.append("arquivo", f.arquivo.files[0]); fd.append("data", f.data.value);
-    previa = await api("ler/", fd); $("msgs").replaceChildren(); verPrevia();
-  } catch (err) { msg(err.message, true); }
+    const itens = lerAlteracoes(await textoDoArquivo(arq), f.data.value || hojeIso());
+    if (!itens.length) msg(`Não encontrei alterações em “${arq.name}”. Cada linha precisa ter o número do aluno.`, true);
+    else { previa = {arquivo: arq.name.slice(0, 120), itens}; $("msgs").replaceChildren(); verPrevia(); }
+  } catch (err) { msg(`Não consegui ler “${arq.name}”. Envie PDF, Word, planilha ou texto.`, true); }
   b.disabled = false; b.textContent = "Ler documento";
 });
-
 function verPrevia(){
-  const s = $("previa"), n = previa.itens.filter(x => x.ok).length;
+  const s = $("previa");
   $("f-ler").hidden = true; s.hidden = false;
-  s.innerHTML = `<h2>Conferir: ${esc(previa.arquivo)}</h2><p class="muted" style="margin:0 0 6px">Corrija o que for preciso. Só as marcadas vão para a escala.</p>
-    <div>${previa.itens.map((x, k) => `<div class="conf${x.ok ? "" : " ruim"}" data-k="${k}">
-      <input type="checkbox" data-c="m"${x.ok ? " checked" : " disabled"} aria-label="Enviar">
-      <div><b>AL ${esc(x.n)} ${esc(x.nome)}</b>${x.ok ? "" : ` <span class="tag">${esc(x.erro)}</span>`}
-      ${x.ok ? `<div class="campos">
-        <label>Tipo<select data-c="tipo">${tipos.map(t => `<option${t === x.tipo ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+  s.innerHTML = `<h2>Conferir: ${esc(previa.arquivo)}</h2><p class="muted" style="margin:0 0 6px">Corrija o que for preciso. Só as marcadas vão para o banco.</p>
+    <div>${previa.itens.map((x, k) => `<div class="conf" data-k="${k}">
+      <input type="checkbox" data-c="m" checked aria-label="Enviar">
+      <div><b>AL <input data-c="n" value="${esc(x.n)}" inputmode="numeric" style="width:6em;display:inline-block;padding:4px 6px" aria-label="Número do aluno"></b>
+      <div class="campos">
+        <label>Tipo<select data-c="tipo">${TIPOS.map(t => `<option${t.t === x.tipo ? " selected" : ""}>${esc(t.t)}</option>`).join("")}</select></label>
         <label>Início<input type="date" data-c="ini" value="${esc(x.ini)}"></label>
         <label>Último dia<input type="date" data-c="fim" value="${esc(x.fim)}"></label>
-        <label>Detalhe<input data-c="det" value="${esc(x.det)}" autocomplete="off"></label></div>` : ""}</div>
+        <label>Detalhe<input data-c="det" value="${esc(x.det)}" autocomplete="off"></label></div></div>
       <div class="linha">Linha lida: “${esc(x.linha)}”</div></div>`).join("")}</div>
-    <div class="botoes"><button type="button" id="b-enviar">Enviar ${n} para a escala</button><button type="button" class="ghost" id="b-cancelar">Cancelar</button></div>`;
-  s.scrollIntoView({block:"start"});
+    <div class="botoes"><button type="button" id="b-enviar">Enviar ${previa.itens.length} para o banco</button><button type="button" class="ghost" id="b-cancelar">Cancelar</button></div>`;
+  s.scrollIntoView({block: "start"});
 }
-
+function fecharPrevia(){ previa = null; $("previa").hidden = true; $("f-ler").hidden = false; $("f-ler").reset(); $("data").value = hojeIso(); }
 $("previa").addEventListener("change", () => {
   const n = $("previa").querySelectorAll('input[data-c="m"]:checked').length, b = $("b-enviar");
-  if (b) b.textContent = `Enviar ${n} para a escala`;
+  if (b) b.textContent = `Enviar ${n} para o banco`;
 });
 $("previa").addEventListener("click", async e => {
-  if (e.target.id === "b-cancelar"){ previa = null; $("previa").hidden = true; $("f-ler").hidden = false; $("f-ler").reset(); $("data").value = hojeIso(); return; }
+  if (e.target.id === "b-cancelar"){ fecharPrevia(); return; }
   if (e.target.id !== "b-enviar") return;
-  const itens = [...$("previa").querySelectorAll(".conf")].filter(d => d.querySelector('[data-c="m"]').checked).map(d => {
-    const x = previa.itens[+d.dataset.k], v = c => d.querySelector(`[data-c="${c}"]`).value;
-    return {n: x.n, tipo: v("tipo"), ini: v("ini"), fim: v("fim"), det: v("det")};
+  const linhas = [...$("previa").querySelectorAll(".conf")].filter(d => d.querySelector('[data-c="m"]').checked).map(d => {
+    const v = c => d.querySelector(`[data-c="${c}"]`).value.trim(), ini = v("ini"), fim = v("fim") < ini ? ini : v("fim");
+    return {numero: +v("n").replace(/\D/g, ""), tipo: v("tipo"), inicio: ini, fim, detalhe: v("det").slice(0, 200),
+            documento: previa.arquivo, registrado_por: (sessao && sessao.email) || ""};
   });
-  if (!itens.length){ msg("Nenhuma alteração marcada.", true); return; }
+  if (!linhas.length){ msg("Nenhuma alteração marcada.", true); return; }
+  if (linhas.some(x => !(x.numero >= 100 && x.numero <= 99999) || !x.inicio)){ msg("Confira o número do aluno e as datas.", true); return; }
   const b = e.target; b.disabled = true; b.textContent = "Enviando…";
   try {
-    const j = await api("enviar/", {arquivo: previa.arquivo, itens});
-    let t = j.enviadas + " alteração(ões) enviada(s). Já estão na escala do CFAP.";
-    if (j.sem_aluno && j.sem_aluno.length) t += " Não cadastrados na escala completa: AL " + j.sem_aluno.join(", ") + ".";
-    previa = null; $("previa").hidden = true; $("f-ler").hidden = false; $("f-ler").reset(); $("data").value = hojeIso();
-    msg(t); lista(j.lista || []);
-  } catch (err) { msg(err.message, true); b.disabled = false; b.textContent = `Enviar ${itens.length} para a escala`; }
+    const r = await banco("alteracoes", {method: "POST", body: JSON.stringify(linhas)});
+    fecharPrevia(); msg((r || []).length + " alteração(ões) gravada(s) no banco dos Xerifes. O banco já avisou o site do CFAP."); carregar();
+  } catch (err) { msg(err.message, true); b.disabled = false; b.textContent = `Enviar ${linhas.length} para o banco`; }
 });
-
-$("b-desligar").addEventListener("click", e => {
-  const b = e.target;
-  if (!b.classList.contains("armado")){ b.classList.add("armado"); b.textContent = "Toque de novo para desligar"; setTimeout(() => { b.classList.remove("armado"); b.textContent = "Desligar"; }, 5000); return; }
-  gravarLs(null); lig = null; $("msgs").replaceChildren(); mostrar();
+$("b-reenviar").addEventListener("click", async e => {
+  const b = e.target; if (!armar(b, "Toque de novo para reenviar")) return;
+  b.disabled = true;
+  try { const n = await banco("rpc/reenviar_ao_cfap", {method: "POST", body: "{}"}); msg(`Lista inteira (${n}) reenviada ao site do CFAP.`); }
+  catch (err) { msg(err.message, true); }
+  b.disabled = false; b.classList.remove("armado"); b.textContent = b.dataset.txt || "Reenviar tudo ao CFAP";
 });
+$("b-sair").addEventListener("click", e => { if (!armar(e.target, "Toque de novo para sair")) return; gravarSessao(null); previa = null; $("msgs").replaceChildren(); mostrar(); });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+sessao = lerSessao();
 mostrar();
 </script>
 </body></html>

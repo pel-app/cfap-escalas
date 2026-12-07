@@ -195,9 +195,9 @@ def tela(request):
         for x in previa["itens"]:
             x["ini_br"], x["fim_br"] = _br(x["ini"]), _br(x["fim"])
     lista = enviadas()
-    from .xerifes_api import link_app
+    from .xerifes_api import APP_URL, sql_supabase
     return render(request, "pagina/sistema_teste.html", {
         "tipos": TIPOS, "hoje": timezone.localdate().isoformat(), "lista": lista, "previa": previa, "pode": pode,
-        "link_app": link_app(request) if pode else "",
+        "app_url": APP_URL, "sql_supabase": sql_supabase(request) if pode else "",
         "n_ok": sum(1 for x in (previa or {}).get("itens", []) if x["ok"]),
     })

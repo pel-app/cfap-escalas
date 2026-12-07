@@ -200,29 +200,29 @@ class SistemaTesteTest(TestCase):
         r = self.enviar("Nada aqui")
         self.assertContains(r, "Não encontrei alterações")
 
-    def test_app_xerifes_no_github(self):
-        """O app fica em outro endereço (GitHub); usa a chave criada aqui e mexe só nas alterações de teste."""
-        import base64, json
-        from django.core.files.uploadedfile import SimpleUploadedFile
+    def test_banco_dos_xerifes_avisa_o_site(self):
+        """O banco dos Xerifes (Supabase) manda as alterações; só mexe nas de teste; completo acerta a lista."""
+        import json
         from django.test import Client
+        from .xerifes_api import chave
         r = self.client.get("/sistema-cfap-teste/")
-        link = r.context["link_app"]
-        self.assertTrue(link.startswith("https://pel-app.github.io/cfap-escalas/xerifes/#ligar="))
-        cod = link.split("#ligar=")[1]
-        site, chave = base64.urlsafe_b64decode(cod + "=" * (-len(cod) % 4)).decode().split("|")
-        c, aut = Client(), {"HTTP_AUTHORIZATION": f"Bearer {chave}", "HTTP_ORIGIN": "https://pel-app.github.io"}
-        self.assertEqual(c.get("/api/xerifes-teste/", HTTP_AUTHORIZATION="Bearer errada").status_code, 401)
-        r = c.options("/api/xerifes-teste/ler/", HTTP_ORIGIN="https://pel-app.github.io")
-        self.assertEqual(r["Access-Control-Allow-Origin"], "https://pel-app.github.io")
-        self.assertNotIn("Access-Control-Allow-Origin", c.options("/api/xerifes-teste/", HTTP_ORIGIN="https://outro.com"))
-        r = c.post("/api/xerifes-teste/ler/", {"data": "2026-12-07",
-                   "arquivo": SimpleUploadedFile("a.txt", b"1018 DM 3 dias")}, **aut).json()
-        self.assertEqual((r["itens"][0]["n"], r["itens"][0]["fim"]), (1018, "2026-12-09"))
-        r = c.post("/api/xerifes-teste/enviar/", json.dumps({"arquivo": "a.txt", "itens": [r["itens"][0]]}),
-                   content_type="application/json", **aut).json()
-        self.assertEqual((r["enviadas"], len(self.lista())), (1, 1))
-        r = c.post("/api/xerifes-teste/apagar/", json.dumps({"todas": True}), content_type="application/json", **aut).json()
-        self.assertEqual((r["apagadas"], self.lista()), (1, []))
+        self.assertIn(chave(), r.context["sql_supabase"])
+        self.assertIn("http://testserver/api/xerifes-teste/receber/", r.context["sql_supabase"])
+        c, aut = Client(), {"HTTP_AUTHORIZATION": f"Bearer {chave()}", "HTTP_ORIGIN": "https://pel-app.github.io"}
+        post = lambda d, **k: c.post("/api/xerifes-teste/receber/", json.dumps(d), content_type="application/json", **k)
+        self.assertEqual(post({"alteracoes": []}, HTTP_AUTHORIZATION="Bearer errada").status_code, 401)
+        from .sistema_cfap import aplicar, _converter
+        aplicar([_converter({"id": "real-1", "numero": 1018, "tipo": "DM", "inicio": "2026-12-01", "fim": "2026-12-01"})])
+        u = "6f1c2b9e-0000-4000-8000-000000000001"
+        post({"alteracoes": [{"id": u, "numero": 1018, "tipo": "Férias", "inicio": "2026-12-07", "fim": "2026-12-20",
+                              "detalhe": "", "registrado_por": "AL 1001 · doc.pdf"}]}, **aut)
+        i = [x for x in self.lista() if x["id"] == "sis-teste-" + u][0]
+        self.assertEqual((i["tipo"], i["fim"], i["por"]), ("Férias", "2026-12-20", "Xerifes · AL 1001 · doc.pdf"))
+        post({"alteracoes": [{"id": u, "cancelada": True}]}, **aut)
+        self.assertEqual([x["id"] for x in self.lista()], ["sis-real-1"])
+        post({"alteracoes": [{"id": u, "numero": 1018, "tipo": "DM", "inicio": "2026-12-07", "fim": "2026-12-07"}]}, **aut)
+        post({"completo": True, "alteracoes": []}, **aut)   # lista vazia lá: some daqui, a real fica
+        self.assertEqual([x["id"] for x in self.lista()], ["sis-real-1"])
 
     def test_some_quando_ligado(self):
         with self.settings(CFAP_SISTEMA_LIGADO=True):

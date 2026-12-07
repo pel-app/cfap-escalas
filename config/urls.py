@@ -45,10 +45,7 @@ urlpatterns = [
     path("pagina/api/publicar/", pagina.api_publicar, name="pagina_api_publicar"),
     path("pagina/api/importar/", pagina.api_importar, name="pagina_api_importar"),
     path("sistema-cfap-teste/", sistema_teste.tela, name="sistema_teste"),
-    path("api/xerifes-teste/", xerifes_api.estado, name="xerifes_estado"),
-    path("api/xerifes-teste/ler/", xerifes_api.ler, name="xerifes_ler"),
-    path("api/xerifes-teste/enviar/", xerifes_api.enviar, name="xerifes_enviar"),
-    path("api/xerifes-teste/apagar/", xerifes_api.apagar, name="xerifes_apagar"),
+    path("api/xerifes-teste/receber/", xerifes_api.receber, name="xerifes_receber"),
     path("api/sistema-cfap/alteracoes/", sistema_cfap.receber_alteracoes, name="sistema_cfap_alteracoes"),
 
     # Painel do dia (sistema completo: monitores, material, relatórios)

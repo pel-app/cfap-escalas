@@ -27,14 +27,18 @@ button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)
 .conf.ruim{opacity:.7}.linha{font-size:.8rem;color:var(--muted);grid-column:2}
 [hidden]{display:none!important}
 a.botao{font-weight:600;border-radius:8px;padding:11px 16px;background:var(--acc);color:#fff;text-decoration:none}
-.instalar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;border-color:#f2c921}.instalar .muted{flex:1 1 220px;font-size:.88rem}
+.instalar{border-color:#f2c921}.instalar summary{cursor:pointer}.instalar .muted{flex:1 1 220px;font-size:.88rem}
 .arq{display:flex;flex-direction:column;gap:6px;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
 </style></head><body>
 <header><b>Sistema dos Xerifes <small>(teste)</small></b><small>Envio das alterações dos alunos para a escala do CFAP</small></header>
 <main>
-{% if link_app %}<div class="card instalar"><b>App Xerifes separado</b>
-  <span class="muted">Abre o app Xerifes (fica no GitHub, com ícone próprio, separado do app CFAP) já ligado a este site. Lá, instale: Chrome ⋮ › “Instalar app”; iPhone: Compartilhar › “Adicionar à Tela de Início”.</span>
-  <a class="botao" id="abrir-app" href="{{ link_app }}" data-link="{{ link_app }}" target="_blank" rel="noopener">Abrir o app Xerifes</a></div>{% endif %}
+{% if sql_supabase %}<details class="card instalar"><summary><b>App Xerifes e banco dos Xerifes (Supabase)</b></summary>
+  <p class="muted" style="margin:8px 0">O app Xerifes fica em <a href="{{ app_url }}" target="_blank" rel="noopener">{{ app_url }}</a>
+    e grava no banco próprio dos Xerifes (Supabase). O banco avisa este site sozinho. Para ligar: no Supabase, abra
+    <b>SQL Editor</b>, cole o texto abaixo e toque em <b>Run</b> (uma vez).</p>
+  <button type="button" id="copiar-sql">Copiar texto para o Supabase</button>
+  <textarea id="sql" readonly rows="6" style="width:100%;margin-top:8px;font:12px/1.35 ui-monospace,monospace">{{ sql_supabase }}</textarea>
+</details>{% endif %}
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 {% if previa %}
 <form class="card" method="post">{% csrf_token %}
@@ -75,12 +79,13 @@ a.botao{font-weight:600;border-radius:8px;padding:11px 16px;background:var(--acc
 </section>
 </main>
 <script>
-(function () {   // dentro do app CFAP no Android: abrir no Chrome (lá dá para instalar o app Xerifes)
-  const a = document.getElementById("abrir-app");
-  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  if (!a || !standalone || !/Android/i.test(navigator.userAgent)) return;
-  const u = new URL(a.dataset.link), lig = u.hash.replace("#ligar=", "");
-  a.href = "intent://" + u.host + u.pathname + "?ligar=" + lig + "#Intent;scheme=https;package=com.android.chrome;end";
+(function () {
+  const b = document.getElementById("copiar-sql"), t = document.getElementById("sql");
+  if (!b) return;
+  b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand("copy"); }
+    b.textContent = "Copiado! Agora cole no Supabase › SQL Editor";
+  });
 })();
 </script>
 </body></html>

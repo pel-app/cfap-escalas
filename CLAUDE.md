@@ -99,9 +99,11 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   caminho do sistema real (`sistema_cfap.aplicar`) e aparece sozinho na página E no /escala/ (`Impedimento` com
   `documento="sistema:<id>"`; cria o `Aluno` que só existe na lista da página); some (404) quando ligado.
   **App separado no celular = app Xerifes no GitHub Pages** (`docs/xerifes/`, https://pel-app.github.io/cfap-escalas/xerifes/,
-  Pages: branch main, pasta /docs). No mesmo endereço do site o Android abre tudo no app CFAP, por isso fica em outro endereço.
-  Ele chama `/api/xerifes-teste/` (ler/enviar/apagar; `pagina/xerifes_api.py`, CORS só para CFAP_XERIFES_ORIGENS) com a chave
-  `ChaveXerifes` (criada sozinha no banco), recebida pelo botão “Abrir o app Xerifes” da tela /sistema-cfap-teste/ (#ligar=base64(site|chave)).
+  Pages: branch main, pasta /docs), com **banco próprio no Supabase** (pedido do usuário; `docs/xerifes/config.js` = URL + anon key;
+  login e-mail/senha; lê o documento no celular com libs em docs/xerifes/lib). Um gatilho no banco (SQL pronto, com site e chave,
+  na tela /sistema-cfap-teste/; texto em `pagina/xerifes_api.SQL_SUPABASE`) chama `POST /api/xerifes-teste/receber/` (chave
+  `ChaveXerifes`, criada sozinha no banco do site) a cada lançamento/correção/exclusão; "Reenviar tudo" manda completo=true.
+  Só mexe nas alterações de teste (ids sis-teste-…). No mesmo endereço do site o Android abre tudo no app CFAP: por isso o GitHub.
   Artifact do claude.ai NÃO consegue enviar dados para o site (CSP connect-src 'self' — testado), por isso o teste fica no site.
   O quadro "De onde vêm as alterações" foi tirado da aba Alterações a pedido do usuário.
 - **Página → /escala/ no mesmo site** (`pagina/ponte_escala.py`): alunos da página viram `Aluno` (quem sai fica inativo),
