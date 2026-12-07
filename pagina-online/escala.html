@@ -1196,7 +1196,7 @@ function navMontar(){
     n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
       <a href="#documento" data-v="documento ajustes escala"><span class="ico" aria-hidden="true">▤</span>Escala</a>
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
-      <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Servidores do CFAP</a>
+      <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Serviço interno</a>
       <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
       <a class="so-cel" href="#mais" data-v="mais servico alunos"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
@@ -1221,7 +1221,7 @@ function itensMenu(tudo){
   return (tudo ? it("#inicio","⌂","Início","Resumo de tudo o que acontece no CFAP hoje") + it("#documento","▤","Escala do dia","O documento oficial, pronto para conferir e baixar")
               + it("#alteracoes","✚","Alterações", n ? `${n} aluno(s) com alteração hoje` : "Faltas, DM, dispensas, fora do CFAP…") : "")
     + (NAV==="A" ? "" : it("#escala","📅","Todas as escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
-    + it("#servico","🗂","Servidores do CFAP","Quem pode ser escalado no serviço interno: oficiais, adjuntos e monitores")
+    + it("#servico","🗂","Serviço interno","Quem pode ser escalado no serviço interno: oficiais, adjuntos e monitores")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
     + (NAV==="A" ? "" : it("#ajustes","⚙","Configurações","Assinatura, escalante, dispositivo, brasões, cópia dos dados"));
 }
@@ -1522,7 +1522,7 @@ function parseMonitores(texto){
 }
 function vServico(){
   const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje();
-  let h = `<div class="pagehead"><div><h1>Servidores do CFAP</h1></div></div>`;
+  let h = `<div class="pagehead"><div><h1>Serviço interno</h1></div></div>`;
   if (p && p.tipo==="lista"){
     const K = LISTAS[p.chave], ja = (S.serv[p.chave]||[]).length, n = p.linhas.filter(x=>x.marcado && x.nome.trim()).length;
     return h + `<section class="panel destaque"><h2>Conferir: ${K.tit.toLowerCase()} <span class="pill info">${esc(p.nome)}</span></h2>
