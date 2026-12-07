@@ -142,7 +142,7 @@ def manifesto(request):
         "short_name": "Xerifes",
         "description": "Envio das alterações dos alunos para a escala do CFAP (teste).",
         "lang": "pt-BR",
-        "start_url": "/sistema-cfap-teste/",
+        "start_url": "/sistema-cfap-teste/?app=1",
         "scope": "/sistema-cfap-teste/",
         "display": "standalone",
         "background_color": "#24401f",

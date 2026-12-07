@@ -31,14 +31,17 @@ button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)
 .conf{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:start}
 .conf:first-of-type{border-top:0}.conf .campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .conf.ruim{opacity:.7}.linha{font-size:.8rem;color:var(--muted);grid-column:2}
+[hidden]{display:none!important}
+a.botao{font-weight:600;border-radius:8px;padding:11px 16px;background:var(--acc);color:#fff;text-decoration:none}
 .instalar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;border-color:#f2c921}.instalar .muted{flex:1 1 220px;font-size:.88rem}
 .arq{display:flex;flex-direction:column;gap:6px;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
 </style></head><body>
 <header><b>Sistema dos Xerifes <small>(teste)</small></b><small>Envio das alterações dos alunos para a escala do CFAP</small></header>
 <main>
-<div class="card instalar" id="instalar" hidden><b>Instalar como app</b>
+<div class="card instalar" id="instalar" hidden><b id="instalar-tit">Instalar como app</b>
   <span class="muted" id="instalar-txt">Fica um ícone próprio “Xerifes” no celular, separado do app CFAP.</span>
-  <button type="button" id="instalar-btn" hidden>Instalar</button></div>
+  <button type="button" id="instalar-btn" hidden>Instalar</button>
+  <a class="botao" id="instalar-chrome" hidden href="#">Abrir no Chrome</a></div>
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 {% if previa %}
 <form class="card" method="post">{% csrf_token %}
@@ -81,16 +84,30 @@ button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 (function () {
-  const box = document.getElementById("instalar"), btn = document.getElementById("instalar-btn");
-  const instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  if (instalado) return;
+  const $ = id => document.getElementById(id), box = $("instalar"), btn = $("instalar-btn"), chrome = $("instalar-chrome");
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const android = /Android/i.test(navigator.userAgent), iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  try { if (new URLSearchParams(location.search).has("app")) sessionStorage.setItem("xerifes-app", "1"); } catch (e) {}
+  let noXerifes = false;
+  try { noXerifes = sessionStorage.getItem("xerifes-app") === "1"; } catch (e) {}
+  if (standalone && noXerifes) return;            // já está no app Xerifes
+  if (standalone) {                               // aberto dentro do app CFAP: mandar para o navegador instalar
+    $("instalar-tit").textContent = "Você está dentro do app CFAP";
+    $("instalar-txt").textContent = android
+      ? "Para ter o app Xerifes separado: toque em “Abrir no Chrome” e lá, no menu ⋮, toque em “Instalar app”."
+      : "Para ter o app Xerifes separado: abra este endereço no Safari e toque em Compartilhar › “Adicionar à Tela de Início”.";
+    if (android) {
+      chrome.href = "intent://" + location.host + "/sistema-cfap-teste/#Intent;scheme=https;package=com.android.chrome;end";
+      chrome.hidden = false;
+    }
+    box.hidden = false;
+    return;
+  }
   let pedido = null;
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedido = e; box.hidden = false; btn.hidden = false; });
   btn.addEventListener("click", async () => { if (!pedido) return; pedido.prompt(); await pedido.userChoice; pedido = null; box.hidden = true; });
-  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
-    document.getElementById("instalar-txt").textContent = "No Safari: toque em Compartilhar e depois em “Adicionar à Tela de Início”. Fica um ícone próprio “Xerifes”, separado do app CFAP.";
-    box.hidden = false;
-  }
+  if (android) { $("instalar-txt").textContent = "No Chrome: menu ⋮ › “Instalar app” (ou “Adicionar à tela inicial”). Fica um ícone próprio “Xerifes”, separado do app CFAP."; box.hidden = false; }
+  if (iphone) { $("instalar-txt").textContent = "No Safari: toque em Compartilhar e depois em “Adicionar à Tela de Início”. Fica um ícone próprio “Xerifes”, separado do app CFAP."; box.hidden = false; }
 })();
 </script>
 </body></html>

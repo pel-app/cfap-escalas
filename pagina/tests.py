@@ -203,7 +203,7 @@ class SistemaTesteTest(TestCase):
     def test_app_separado(self):
         r = self.client.get("/sistema-cfap-teste/manifest.webmanifest")
         m = r.json()
-        self.assertEqual((m["scope"], m["start_url"], m["short_name"]), ("/sistema-cfap-teste/", "/sistema-cfap-teste/", "Xerifes"))
+        self.assertEqual((m["scope"], m["start_url"], m["short_name"]), ("/sistema-cfap-teste/", "/sistema-cfap-teste/?app=1", "Xerifes"))
         self.assertNotEqual(m["id"], self.client.get("/manifest.webmanifest").json().get("id", "/"))
         self.assertContains(self.client.get("/sistema-cfap-teste/"), 'href="/sistema-cfap-teste/manifest.webmanifest"')
 
