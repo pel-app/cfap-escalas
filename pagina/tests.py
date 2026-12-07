@@ -200,6 +200,13 @@ class SistemaTesteTest(TestCase):
         r = self.enviar("Nada aqui")
         self.assertContains(r, "Não encontrei alterações")
 
+    def test_app_separado(self):
+        r = self.client.get("/sistema-cfap-teste/manifest.webmanifest")
+        m = r.json()
+        self.assertEqual((m["scope"], m["start_url"], m["short_name"]), ("/sistema-cfap-teste/", "/sistema-cfap-teste/", "Xerifes"))
+        self.assertNotEqual(m["id"], self.client.get("/manifest.webmanifest").json().get("id", "/"))
+        self.assertContains(self.client.get("/sistema-cfap-teste/"), 'href="/sistema-cfap-teste/manifest.webmanifest"')
+
     def test_some_quando_ligado(self):
         with self.settings(CFAP_SISTEMA_LIGADO=True):
             self.assertEqual(self.client.get("/sistema-cfap-teste/").status_code, 404)

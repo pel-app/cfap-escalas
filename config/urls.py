@@ -45,6 +45,7 @@ urlpatterns = [
     path("pagina/api/publicar/", pagina.api_publicar, name="pagina_api_publicar"),
     path("pagina/api/importar/", pagina.api_importar, name="pagina_api_importar"),
     path("sistema-cfap-teste/", sistema_teste.tela, name="sistema_teste"),
+    path("sistema-cfap-teste/manifest.webmanifest", sistema_teste.manifesto, name="sistema_teste_manifesto"),
     path("api/sistema-cfap/alteracoes/", sistema_cfap.receber_alteracoes, name="sistema_cfap_alteracoes"),
 
     # Painel do dia (sistema completo: monitores, material, relatórios)

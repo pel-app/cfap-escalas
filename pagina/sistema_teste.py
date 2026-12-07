@@ -13,7 +13,8 @@ from datetime import date
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, JsonResponse
+from django.templatetags.static import static
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
@@ -128,6 +129,30 @@ def _registrar(request):
     if r.get("sem_aluno"):
         messages.error(request, "Não cadastrados na escala completa (/escala/), ficaram só na página: AL "
                        + ", ".join(map(str, r["sem_aluno"])) + ". Cadastre esses alunos lá.")
+
+
+def manifesto(request):
+    """App próprio, separado do app CFAP: outro nome, outro ícone, só esta tela."""
+    if getattr(settings, "CFAP_SISTEMA_LIGADO", False):
+        raise Http404("o sistema real do CFAP já está ligado")
+    ic = "app/xerifes/"
+    return JsonResponse({
+        "id": "/sistema-cfap-teste/",
+        "name": "Sistema dos Xerifes (teste)",
+        "short_name": "Xerifes",
+        "description": "Envio das alterações dos alunos para a escala do CFAP (teste).",
+        "lang": "pt-BR",
+        "start_url": "/sistema-cfap-teste/",
+        "scope": "/sistema-cfap-teste/",
+        "display": "standalone",
+        "background_color": "#24401f",
+        "theme_color": "#24401f",
+        "icons": [
+            {"src": static(ic + "icone-192.png"), "sizes": "192x192", "type": "image/png"},
+            {"src": static(ic + "icone-512.png"), "sizes": "512x512", "type": "image/png"},
+            {"src": static(ic + "icone-mascara-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }, content_type="application/manifest+json", json_dumps_params={"ensure_ascii": False})
 
 
 @login_required
