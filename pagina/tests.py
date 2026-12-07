@@ -203,3 +203,49 @@ class SistemaTesteTest(TestCase):
     def test_some_quando_ligado(self):
         with self.settings(CFAP_SISTEMA_LIGADO=True):
             self.assertEqual(self.client.get("/sistema-cfap-teste/").status_code, 404)
+
+
+class PonteEscalaTest(TestCase):
+    """O que é subido na página (alunos, oficiais, adjuntos, monitores) chega ao sistema completo (/escala/)."""
+
+    def setUp(self):
+        from . import ponte_escala
+        from .models import DocPagina
+        ponte_escala._visto.clear()
+        DocPagina.objects.create(col="cfap", ident="alunos", versao=1,
+                                 dados={"lista": [[1018, "SILVA", 1], [1019, "COSTA", 0], [601, "LIMA", 1]]})
+        DocPagina.objects.create(col="cfap", ident="servico", versao=2, dados={
+            "listaOf": [{"nome": "CAP QOPM LOBATO"}, {"nome": "1º TEN QOPM BAIA"}],
+            "listaAdj": [{"nome": "1º SGT PM REIS"}, {"nome": "2º SGT PM NUNES"}, {"nome": "3º SGT PM BRAGA"}],
+            "lista": [{"nome": "2º SGT PM MONTEIRO", "grade": "A"}, {"nome": "CB PM CORRÊA", "grade": "B"},
+                      {"nome": "SD PM GOMES", "grade": ""}],
+            "rodizio": {"of": {"inicio": "2026-12-07"}, "adj": {"inicio": "2026-12-07"}},
+            "oficiais": {"2026-12-10": {"oficial": "MAJ QOPM RAIOL"}}})
+
+    def test_alunos_e_monitores(self):
+        from alunos.models import Aluno, Pelotao
+        from monitores.models import Monitor
+        from .ponte_escala import sincronizar
+        Aluno.objects.create(numero=999, nome_guerra="VELHO", pelotao=Pelotao.objects.create(numero=9))
+        sincronizar()
+        self.assertEqual(sorted(Aluno.objects.filter(ativo=True).values_list("numero", flat=True)), [601, 1018])
+        self.assertFalse(Aluno.objects.get(numero=999).ativo)  # saiu da lista da página: inativo, não apagado
+        self.assertEqual(Aluno.objects.get(numero=1018).pelotao.numero, 10)
+        self.assertEqual(sorted(Monitor.objects.values_list("posto", "nome_guerra", "grade")),
+                         [("2º Sgt PM", "MONTEIRO", "A"), ("Cb PM", "CORRÊA", "B")])
+
+    def test_rodizio_oficial_e_adjunto(self):
+        from datetime import date
+        from .ponte_escala import oficial_adjunto
+        self.assertEqual(oficial_adjunto(date(2026, 12, 7)), ("CAP QOPM LOBATO", "1º SGT PM REIS"))
+        self.assertEqual(oficial_adjunto(date(2026, 12, 8)), ("1º TEN QOPM BAIA", "2º SGT PM NUNES"))
+        self.assertEqual(oficial_adjunto(date(2026, 12, 9)), ("CAP QOPM LOBATO", "3º SGT PM BRAGA"))
+        self.assertEqual(oficial_adjunto(date(2026, 12, 10))[0], "MAJ QOPM RAIOL")  # lançado à mão no dia
+
+    def test_escala_gerada_vem_com_oficial(self):
+        from datetime import date
+        from django.core.management import call_command
+        from escalas.regras import gerar_dia
+        call_command("configurar_inicial", verbosity=0)
+        e = gerar_dia(date(2026, 12, 7))
+        self.assertEqual((e.oficial_dia, e.adjunto), ("CAP QOPM LOBATO", "1º SGT PM REIS"))

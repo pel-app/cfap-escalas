@@ -1513,6 +1513,7 @@ function parseMonitores(texto){
       .replace(/\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}/g,"").replace(/\b\d[\d.\-\/]{4,}\b/g,"")   // telefone, matrícula, CPF
       .trim()).filter(c=>{ if (/^[AB]$/i.test(c)){ g = c.toUpperCase(); return false; } return /[A-Za-zÀ-ú]{2,}/.test(c); });
     let n = cel.join(" ").replace(/\s+/g," ").trim().toUpperCase().replace(/^[-–•*.\s]+|[-–,:.;\s]+$/g,"");
+    if (/CENTRO DE FORMA|APERFEI[ÇC]OAMENTO|POL[ÍI]CIA MILITAR|GOVERNO DO/.test(n)) return;   // cabeçalho do documento (“CEL MOREIRA” não é militar da lista)
     const k = n.search(POSTOS_RX); if (k > 0) n = n.slice(k);
     if (n.length < 4 || n.split(" ").length < 2 && k < 0) return;
     if (k < 0 && /^(N[º°O]?\.?\s|POSTO|GRAD|NOME|MATR|RELA[ÇC]|LISTA|MONITOR|CENTRO|CFAP|CFP\b|POL[ÍI]CIA|GOVERNO|ESTADO|SECRETARIA|DIRETORIA|COMANDO|ESCALA|BEL[ÉE]M|ASSINAD|DATA\b|OBS)/.test(n)) return;

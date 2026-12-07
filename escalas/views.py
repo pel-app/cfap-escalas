@@ -73,6 +73,8 @@ def tela(request):
     ctx = contexto_data(data)
     p = regras.Planejador(data, data + timedelta(days=6))
     escala, secoes = montar_secoes(data, p)
+    from pagina.ponte_escala import preencher_oficial
+    preencher_oficial(escala)  # Oficial de Dia e Adjunto do rodízio da página (se estiverem em branco)
 
     dias = [data + timedelta(days=k) for k in range(7)]
     escalas = {e.data: e for e in EscalaDia.objects.filter(data__range=(dias[0], dias[-1])).select_related("modelo")}

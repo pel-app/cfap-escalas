@@ -100,6 +100,9 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   `documento="sistema:<id>"`; cria o `Aluno` que só existe na lista da página); some (404) quando ligado.
   Artifact do claude.ai NÃO consegue enviar dados para o site (CSP connect-src 'self' — testado), por isso o teste fica no site.
   O quadro "De onde vêm as alterações" foi tirado da aba Alterações a pedido do usuário.
+- **Página → /escala/ no mesmo site** (`pagina/ponte_escala.py`): alunos da página viram `Aluno` (quem sai fica inativo),
+  monitores com grade A/B viram `Monitor`, e o rodízio de Oficial de Dia/Adjunto da página (`rodUm`) preenche
+  `EscalaDia.oficial_dia/adjunto` em branco. Roda em `garantir_escalas`, `gerar_dia` e na tela Escala. Roteiro: `simulacao/ROTEIRO.md`.
 - `gerar_dia` reserva os sobreavisos de ontem para a própria função (outra função não pode pegá-los antes).
 - **A página verde também roda no Django** (app `pagina`): `/` entrega `pagina-online/escala.html` com a ponte
   `static/pagina/ponte.js` (imita `window.claude.use` db/user/artifact; dados em `pagina.DocPagina`, link público em `/publico/`).

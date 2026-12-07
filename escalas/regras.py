@@ -570,6 +570,8 @@ def gerar_dia(data, usuario=None, planejador=None, modelo=None):
                       "ajustes": ajustes, "dispositivo": Configuracao.atual().dispositivo_do(data)},
         )
         registrar(usuario, f"Escala de {data:%d/%m/%Y} gerada automaticamente (modelo {modelo})", "escala")
+    from pagina.ponte_escala import preencher_oficial
+    preencher_oficial(escala)  # Oficial de Dia e Adjunto do rodízio da página (se estiverem em branco)
     for s in Servico.objects.filter(data=data, aluno__isnull=False).select_related("funcao"):
         p.marcar(s)
     return escala
@@ -853,6 +855,8 @@ def garantir_escalas(forcar=False):
 
     from django.db import IntegrityError
 
+    from pagina.ponte_escala import sincronizar
+    sincronizar()  # alunos e monitores subidos na página
     cfg = Configuracao.atual()
     if not cfg.gerar_automaticamente and not forcar:
         return []
