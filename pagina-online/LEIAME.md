@@ -175,6 +175,6 @@ página vê sozinha (a ponte busca o que mudou). Um artifact do claude.ai não p
 ## Seções que abrem e fecham (aba Alterações)
 
 Cada opção da aba Alterações é um `<details class="panel sec" data-sec="…">` criado por `secAbre(id, título, extra, aberta)`:
-Subir documento, Lançar uma alteração, Colar as alterações do dia, Indisponíveis no dia (aberta por padrão) e Todas
-as alterações. O que a pessoa abre/fecha fica guardado no aparelho (`localStorage` "cfap-secoes"; sem ele, vale o padrão).
+Subir documento, Lançar uma alteração e Colar as alterações do dia. "Indisponíveis no dia" e "Todas as alterações"
+ficam sempre abertas (pedido do usuário). O que a pessoa abre/fecha fica guardado no aparelho (`localStorage` "cfap-secoes"; sem ele, vale o padrão).
 Para usar em outra aba, é só trocar `<section class="panel"><h2>…</h2>` por `${secAbre(...)}` e fechar com `</details>`.
