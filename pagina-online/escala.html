@@ -3668,7 +3668,7 @@ const acoesEd = {
     if (!l || !l.divisivel){ edAviso("Essa linha não pode ser dividida.", true); return; }
     edSnapshot(); const d = docDe(S.escalas[ui.data]); d.divisoes = d.divisoes || {};
     if (n<=1) delete d.divisoes[l.k]; else d.divisoes[l.k] = LARG_QTD[n].slice();
-    ed.sub = null; ui.edAviso = n<=1 ? "A linha voltou a ser uma célula só." : `Linha dividida em ${n} colunas. Toque em cada uma e escreva.`; edSalvar(true);
+    ed.sub = null; ui.edAviso = n<=1 ? "Divisão tirada: a linha voltou a ser uma célula só." : `Linha dividida em ${n} colunas. Toque em cada uma e escreva.`; edSalvar(true);
   },
   larguras(i){
     const td = ed.sel[0], c = td && edCel(td), tr = td && td.closest("tr"), l = tr && ui.edGrade.find(x=>x.k===tr.dataset.linha);
@@ -3746,7 +3746,7 @@ function edItensMenu(){
   if (oculta) return [["mostrar", "Voltar esta linha"]];
   const nLarg = c.tipo==="extra" && c.bloco!=null && edBloco(c.bloco) ? estruturaEd(edBloco(c.bloco)).n : l.dividida ? l.dividida.length : 0;
   if (ed.sub==="dividir") return [["—", "Dividir esta linha em"], ...[2,3,4,5].map(n=>["div-"+n, n+" colunas"+(l.dividida && l.dividida.length===n ? " ✓" : "")]),
-    ...(l.dividida ? [["div-1", "Juntar tudo de novo", 1]] : []), ["sub-voltar", "← Voltar"]];
+    ...(l.dividida ? [["div-1", "Tirar divisão"]] : []), ["sub-voltar", "← Voltar"]];
   if (ed.sub==="larguras"){ const atual = c.tipo==="extra" ? (prepararBlocoEd(edBloco(c.bloco), 0)||{}).faixas : null;
     const w0 = l.dividida || (atual ? atual.map(f=>f[1]-f[0]+1) : null);
     return [["—", "Largura das colunas"], ...(LARG_OPCOES[nLarg]||[]).map((w,i)=>["larg-"+i, "Larguras " + w.join(" + ") + (JSON.stringify(w)===JSON.stringify(w0) ? " (atual)" : ""), 0, edLargHtml(w, JSON.stringify(w)===JSON.stringify(w0))]),
@@ -3774,6 +3774,7 @@ function edItensMenu(){
   if (c.tipo==="extra" && (c.parte==="titulo" || c.parte==="coluna")) it.push(["mais-linha", "Inserir linha"]);
   if (c.tipo==="extra" && c.parte==="titulo") it.push(["mais-nota", "Inserir linha de texto"]);
   if (l.divisivel) it.push(["sub:dividir", l.dividida ? "Mudar nº de colunas" : "Dividir em colunas"]);
+  if (l.dividida) it.push(["div-1", "Tirar divisão"]);
   if ((l.dividida && l.dividida.length<5) || (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna") && nLarg>1 && nLarg<5)) it.push(["sub:larguras", "Largura das colunas"]);
   if ((c.tipo==="extra" && (c.parte==="celula" || c.parte==="nota")) || (c.tipo!=="extra" && l.ocultavel)) it.push(["apagar-linha", "Apagar linha", 1]);
   if (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna") && !c.umaCol){
@@ -3820,7 +3821,7 @@ const DICA_ED = {
   mostrar: ["↩", "A linha aparece de novo no documento"],
   "voltar-secao": ["↩", "A parte aparece de novo no documento"],
   "medidas-padrao": ["⇔", "Desfaz as larguras e alturas arrastadas nesta parte"],
-  "div-1": ["▭", "Volta a ser uma célula só"],
+  "div-1": ["▭", "Volta a ser uma célula só (o que estava escrito nos pedaços volta se dividir de novo)"],
   pronto: ["✓", "Terminei de escrever (salva sozinho)"],
   "cancelar-texto": ["↩", "Apaga o que acabei de escrever"],
 };
