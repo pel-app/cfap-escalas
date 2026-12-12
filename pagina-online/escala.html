@@ -1441,7 +1441,7 @@ function vInicio(){
   const nomeDia = x => { const s = DIAS[parse(x).getDay()]; return s.charAt(0)+s.slice(1).toLowerCase(); };
   const cab = `<div class="db-t s12 db-marca"><div><h1>Painel do CFAP <i class="db-pulso" title="Atualiza sozinho" aria-hidden="true"></i></h1>
     <span class="db-dt">${nomeDia(d)}, ${fmtLongo(d)}</span></div><a class="db-bt" href="#documento" data-act="ir" data-d="${d}">Abrir escala de hoje</a></div>`;
-  if (!S.ativos.length) return `<section class="dsb">${cab}</section>` + vazioAlunos();
+  if (!S.ativos.length) return vazioAlunos();
   const ativosN = new Set(S.ativos.map(a=>a.n)), total = S.ativos.length;
   const altEm = x => S.imp.filter(i=>ativosN.has(i.n) && i.ini<=x && x<=i.fim);
   const foraEm = x => new Set(altEm(x).map(i=>i.n)).size;
@@ -1505,7 +1505,7 @@ function vInicio(){
   const graf = `<div class="db-t s8"><h2>Alunos fora · últimos 30 dias</h2><span class="db-sb">Média: ${nBR(med)} por dia</span>
       ${dbLinhas([{nome:"Alunos fora", cor:"#1f4fc4", vals:v30}], d30.map(x=>fmt(x).slice(0,5)), {area:true, media:med, W: innerWidth<700 ? 340 : 820, H: innerWidth<700 ? 180 : 230})}</div>
     <div class="db-t s4"><h2>Alterações hoje, por tipo</h2>${dbRosca(tipos, String(altH.length), "hoje")}</div>`;
-  return `<section class="dsb" aria-label="Painel do CFAP">${cab}${escalados}${avisos}${kpis}${sem}${cias}${graf}</section><div id="db-tip" role="tooltip" hidden></div>`;
+  return `<section class="dsb" aria-label="Painel do CFAP">${escalados}${avisos}${kpis}${sem}${cias}${graf}</section><div id="db-tip" role="tooltip" hidden></div>`;
 }
 // leitura dos gráficos: passar o dedo/mouse mostra o valor
 document.addEventListener("pointermove", ev=>{
