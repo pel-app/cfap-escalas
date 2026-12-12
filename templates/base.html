@@ -48,6 +48,7 @@
     {% if telas.registro %}<a href="{% url 'registro' %}" {% if aba == 'registro' %}aria-current="page"{% endif %}>Registro</a>{% endif %}
     {% if telas.acessos %}<a href="{% url 'acessos' %}" {% if aba == 'acessos' %}aria-current="page"{% endif %}>Acessos</a>{% endif %}
     {% if pode.cadastros %}<a class="adm" href="{% url 'importar' %}" {% if aba == 'importar' %}aria-current="page"{% endif %}>Importar</a>{% endif %}
+    {% if pode.cadastros %}<a class="adm" href="{% url 'copias' %}" {% if aba == 'copias' %}aria-current="page"{% endif %}>Cópias</a>{% endif %}
     {% if user.is_staff %}<a {% if not pode.cadastros %}class="adm" {% endif %}href="{% url 'admin:index' %}">Cadastros</a>{% endif %}
   </div>
 </nav>

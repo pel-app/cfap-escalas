@@ -333,3 +333,72 @@ class DadosDaPaginaTest(TestCase):
         self.assertEqual(r.json()["display"], "standalone")
         self.assertEqual(self.client.get("/sw.js")["Content-Type"], "application/javascript")
         self.assertContains(self.client.get(reverse("painel")), 'rel="manifest"')
+
+
+class CopiasTest(TestCase):
+    """Cópia de segurança: a do dia é feita sozinha, guarda só os últimos dias e o administrador baixa."""
+
+    def setUp(self):
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from core import copias as cp
+
+        self.tmp = Path(tempfile.mkdtemp())
+        self.db = self.tmp / "db.sqlite3"
+        con = sqlite3.connect(self.db)
+        con.execute("create table t (x text)")
+        con.execute("insert into t values ('escala')")
+        con.commit()
+        con.close()
+        p = mock.patch.object(cp, "banco", return_value=self.db)
+        p.start()
+        self.addCleanup(p.stop)
+        cp._feita_em["dia"] = None
+        self.addCleanup(lambda: cp._feita_em.update(dia=None))
+        self.cp = cp
+        call_command("configurar_inicial", stdout=io.StringIO())
+        self.user = User.objects.create_user("adm", password="x")
+        self.user.groups.add(Group.objects.get(name="Administrador"))
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_copia_do_dia_e_limpeza(self):
+        import sqlite3
+        from datetime import timedelta
+        for k in range(20):
+            self.cp._feita_em["dia"] = None
+            self.cp.copia_do_dia(date(2026, 12, 1) + timedelta(days=k))
+        nomes = [c["nome"] for c in self.cp.lista()]
+        self.assertEqual(len(nomes), self.cp.DIAS_GUARDADOS)
+        self.assertEqual(nomes[0], "cfap-2026-12-20.sqlite3")
+        con = sqlite3.connect(self.tmp / "copias" / nomes[0])
+        self.assertEqual(con.execute("select x from t").fetchone()[0], "escala")
+        con.close()
+
+    def test_nao_refaz_no_mesmo_dia(self):
+        self.assertIsNotNone(self.cp.copia_do_dia(date(2026, 12, 12)))
+        self.assertIsNone(self.cp.copia_do_dia(date(2026, 12, 12)))
+
+    def test_tela_e_downloads(self):
+        self.client.force_login(self.user)
+        r = self.client.get(reverse("copias"))
+        self.assertContains(r, "Baixar cópia de agora")
+        r = self.client.get(reverse("copias") + "?baixar=agora")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.content.startswith(b"SQLite format 3"))
+        nome = self.cp.lista()[0]["nome"]
+        r = self.client.get(reverse("copias") + "?baixar=" + nome)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.client.get(reverse("copias") + "?baixar=../db.sqlite3").status_code, 404)
+
+    def test_so_administrador(self):
+        u = User.objects.create_user("mon", password="x")
+        u.groups.add(Group.objects.get(name="Monitor"))
+        self.client.force_login(u)
+        r = self.client.get(reverse("copias") + "?baixar=agora")
+        self.assertEqual(r.status_code, 302)

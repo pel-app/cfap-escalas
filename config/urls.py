@@ -53,6 +53,7 @@ urlpatterns = [
     path("registro/", core.registro, name="registro"),
     path("relatorio/", core.relatorio, name="relatorio"),
     path("importar/", core.importar, name="importar"),
+    path("copias/", core.copias, name="copias"),
 
     # Escala de alunos
     path("escala/", escalas.tela, name="escala"),

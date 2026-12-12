@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Cópias de segurança · CFAP{% endblock %}
+{% block conteudo %}
+<div class="pagehead"><h1>Cópias de segurança</h1></div>
+<p class="hint">O sistema guarda sozinho, todo dia, uma cópia de <b>tudo</b>: alunos, escalas, alterações, monitores, material e logins. Ficam as dos últimos {{ dias }} dias. De vez em quando, baixe uma e guarde no computador, num pendrive ou no Google Drive: assim, mesmo se der problema no servidor, nada se perde.</p>
+
+<section class="panel"><h2>Baixar agora</h2>
+  <p class="hint" style="margin:0 0 10px">Cópia de tudo, exatamente como está neste momento.</p>
+  <a class="btn" href="?baixar=agora">Baixar cópia de agora</a>
+</section>
+
+<section class="panel"><h2>Cópias dos últimos dias ({{ copias|length }})</h2>
+  {% for c in copias %}
+  <div class="toolbar" style="justify-content:space-between;border-top:1px solid var(--line, #ddd);padding:8px 0">
+    <span><b>{{ c.dia|date:"d/m/Y" }}</b> <span class="hint">· {{ c.dia|date:"l" }} · {{ c.tamanho|filesizeformat }}</span></span>
+    <a class="btn ghost" href="?baixar={{ c.nome|urlencode }}">Baixar</a>
+  </div>
+  {% empty %}<p class="hint" style="margin:0">Nenhuma cópia ainda.</p>{% endfor %}
+</section>
+
+<section class="panel"><h2>Se um dia precisar voltar uma cópia</h2>
+  <p class="hint" style="margin:0">No PythonAnywhere, abra o console <b>Bash</b> e cole:<br>
+  <code>cd ~/cfap-escalas && python3.13 preparar_servidor.py voltar-copia</code><br>
+  Ele mostra as cópias, você escolhe o dia e confirma. O que está no sistema antes de voltar também fica guardado.</p>
+</section>
+{% endblock %}

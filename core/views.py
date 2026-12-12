@@ -326,3 +326,34 @@ def importar(request):
             except Exception:
                 messages.error(request, "Não foi possível ler a planilha. Confira se é um .xlsx ou .csv com cabeçalho na primeira linha.")
     return render(request, "core/importar.html", {"resultado": resultado, "aba": "importar"})
+
+
+@login_required
+def copias(request):
+    """Cópias de segurança do banco: baixar a de agora ou uma dos últimos dias (só administrador)."""
+    from django.contrib import messages
+    from django.http import FileResponse, Http404, HttpResponse
+    from django.utils import timezone
+
+    from . import copias as cp
+    from .permissoes import pode
+
+    if not pode(request.user, "cadastros"):
+        messages.error(request, "Só o administrador pode baixar a cópia de segurança.")
+        return redirect("painel")
+    baixar = request.GET.get("baixar")
+    if baixar == "agora":
+        nome = f"cfap-copia-{timezone.localtime():%Y-%m-%d-%Hh%M}.sqlite3"
+        resp = HttpResponse(cp.copia_agora(), content_type="application/octet-stream")
+        resp["Content-Disposition"] = f'attachment; filename="{nome}"'
+        return resp
+    if baixar:
+        f = cp.caminho(baixar)
+        if not f:
+            raise Http404("cópia não encontrada")
+        return FileResponse(open(f, "rb"), as_attachment=True, filename=f.name)
+    try:
+        cp.copia_do_dia()
+    except Exception:
+        pass
+    return render(request, "core/copias.html", {"aba": "copias", "copias": cp.lista(), "dias": cp.DIAS_GUARDADOS})

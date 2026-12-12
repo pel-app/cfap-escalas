@@ -68,6 +68,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "acessos.middleware.TrocaDeSenhaObrigatoria",
+    "core.copias.CopiaDoDia",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -145,6 +146,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # --- Arquivos enviados (brasões) --------------------------------------------
 MEDIA_URL = "arquivos/"
 MEDIA_ROOT = Path(os.environ["CFAP_ARQUIVOS"]) if os.environ.get("CFAP_ARQUIVOS") else BASE_DIR / "arquivos"
+# onde ficam as cópias de segurança diárias do banco (padrão: pasta "copias" ao lado do banco)
+CFAP_COPIAS = os.environ.get("CFAP_COPIAS", "")
 # Limite de envio (documentos com a relação de alunos)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024

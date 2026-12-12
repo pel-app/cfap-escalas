@@ -4,6 +4,7 @@ Prepara o sistema num servidor online (ex.: PythonAnywhere, grátis) — veja CO
 Uso, no console Bash do servidor, dentro da pasta do sistema:
     python3.13 preparar_servidor.py            # primeira vez (cria tudo e pede o usuário administrador)
     python3.13 preparar_servidor.py atualizar  # depois de baixar uma versão nova (git pull)
+    python3.13 preparar_servidor.py voltar-copia  # voltar o banco para uma cópia de segurança (pergunta qual)
 
 Não apaga nada: os dados (banco e brasões) ficam em ~/cfap-dados, fora da pasta do código.
 """
@@ -67,8 +68,71 @@ def instalar():
     rodar(python_do_venv(), "-m", "pip", "install", "-q", "-r", "requirements.txt")
 
 
+def caminho_banco():
+    m = re.search(r"^CFAP_DB_PATH=(.+)$", ENV.read_text(encoding="utf-8"), re.M) if ENV.exists() else None
+    return Path(m.group(1).strip()) if m else DADOS / "db.sqlite3"
+
+
+def pasta_copias():
+    p = caminho_banco().parent / "copias"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def copiar_banco(origem, destino):
+    """Cópia segura de um banco SQLite para outro (mesmo com o site aberto)."""
+    import sqlite3
+    a, b = sqlite3.connect(str(origem), timeout=30), sqlite3.connect(str(destino), timeout=30)
+    try:
+        a.backup(b)
+    finally:
+        b.close()
+        a.close()
+
+
+def guardar_antes(motivo):
+    """Guarda o banco atual antes de uma mudança (atualizar / voltar cópia). Mantém as 5 últimas de cada tipo."""
+    from datetime import datetime
+    db = caminho_banco()
+    if not db.exists():
+        return None
+    pasta = pasta_copias()
+    destino = pasta / f"antes-de-{motivo}-{datetime.now():%Y-%m-%d-%Hh%M%S}.sqlite3"
+    copiar_banco(db, destino)
+    for velha in sorted(pasta.glob(f"antes-de-{motivo}-*.sqlite3"), reverse=True)[5:]:
+        velha.unlink()
+    print(f"  Cópia de segurança guardada: {destino.name}")
+    return destino
+
+
+def voltar_copia():
+    db = caminho_banco()
+    pasta = pasta_copias()
+    copias = sorted(pasta.glob("*.sqlite3"), key=lambda f: f.stat().st_mtime, reverse=True)
+    if not copias:
+        print("Nenhuma cópia encontrada em", pasta)
+        return
+    print("Cópias guardadas (a mais nova primeiro):")
+    for i, f in enumerate(copias, 1):
+        print(f"  {i:>2}. {f.name}")
+    escolha = input("\nDigite o número da cópia que quer voltar (ou Enter para cancelar): ").strip()
+    if not escolha.isdigit() or not 1 <= int(escolha) <= len(copias):
+        print("Cancelado. Nada mudou.")
+        return
+    f = copias[int(escolha) - 1]
+    if input(f"Voltar o sistema para '{f.name}'? Digite SIM para confirmar: ").strip().upper() != "SIM":
+        print("Cancelado. Nada mudou.")
+        return
+    guardar_antes("voltar")
+    copiar_banco(f, db)
+    recarregar()
+    print(f"Pronto: o sistema voltou para '{f.name}'. O que estava antes ficou guardado em {pasta}.")
+
+
 def banco(primeira_vez):
     py = python_do_venv()
+    if not primeira_vez:
+        guardar_antes("atualizar")
     rodar(py, "manage.py", "migrate", "--noinput")
     rodar(py, "manage.py", "configurar_inicial")
     rodar(py, "manage.py", "collectstatic", "--noinput", "-v0")
@@ -133,6 +197,8 @@ def ligar_sistema_cfap():
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "ligar-sistema-cfap":
         return ligar_sistema_cfap()
+    if len(sys.argv) > 1 and sys.argv[1] == "voltar-copia":
+        return voltar_copia()
     atualizar = len(sys.argv) > 1 and sys.argv[1] == "atualizar"
     print("Preparando o sistema de escalas do CFAP…")
     criar_env()
