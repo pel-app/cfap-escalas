@@ -2825,12 +2825,9 @@ document.addEventListener("click", async ev=>{
     }
     else if (act==="pdf"){
       const e0 = S.escalas[ui.data], nv = e0 ? montarGrade(e0).filter(l=>!l.oculta && l.cel.some(c=>c.pend)).length : 0;
-      if (nv && edArmar(b, `⚠ ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} (“Escreva aqui”). Toque de novo para baixar assim`)){
-        if (ui.view==="documento") edToast(`Tem ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} no documento (onde pisca “Escreva aqui”). Escreva, pinte ou apague antes de baixar.`, true);
-        else { flash(`Tem ${nv} linha(s) vazia(s) no documento. Confira na tela do documento antes de baixar.`, "warn"); render(); }
-        const v = document.querySelector("#ed-tab td.ed-pend"); if (v) v.scrollIntoView({block:"center", behavior:"smooth"});
-        return; }
-      await baixarPDF(ui.data); return; }
+      await baixarPDF(ui.data);   // baixa direto; linha vazia sai em branco (só um lembrete, sem travar)
+      if (nv && ui.view==="documento") edToast(`PDF baixado. ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} ${nv>1?"saíram":"saiu"} em branco.`);
+      return; }
     else if (act==="pdf-compartilhar"){ await compartilharPDF(); return; }
     else if (act==="pdf-fechar"){ ui.pdf = null; }
     else if (act==="gerar-pdf"){ const e = gerarEscala(ui.data, ($("#g-mod")||{}).value);
@@ -3260,7 +3257,7 @@ function pdfLinhasAlinhadas(doc, c, r){
 }
 function corpoPDF(G, FG, k){
   const PT = 25.4/72;
-  return G.map(l=>l.cel.map(c=>({content: c.pend && !String(c.t).trim() ? "—" : c.t, colSpan:FG.span(c), rowSpan:c.rs,
+  return G.map(l=>l.cel.map(c=>({content: c.pend ? "" : c.t, colSpan:FG.span(c), rowSpan:c.rs,
     linhasAl: c.linhasAl && String(c.t).includes("\n") ? c.linhasAl : null,
     styles: {fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k, halign: c.alinhar, valign: c.valign,
       ...(l.alt && c.rs===1 ? {minCellHeight: l.alt*PT*k} : {}),
