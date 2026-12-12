@@ -240,6 +240,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-toast button{all:unset;cursor:pointer;padding:7px 10px;border-radius:7px;font-weight:700;white-space:nowrap}
 .ed-toast button[data-toast="desfazer"]{background:#fff;color:#1e2a1a}
 @media (max-width:799px){.ed-toast{bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
+.ed-med{position:absolute;z-index:45;transform:translate(-50%,-50%);border:2px solid #fff;background:#2b6cb0;border-radius:99px;padding:0;cursor:col-resize;touch-action:none;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.ed-med-v{width:18px;height:32px}
+.ed-med-h{width:32px;height:18px;cursor:row-resize}
+.ed-med::before{content:"";position:absolute;inset:0;margin:auto;background:#fff;border-radius:2px}
+.ed-med-v::before{width:2px;height:12px}
+.ed-med-h::before{width:12px;height:2px}
+.ed-med::after{content:"";position:absolute;inset:-10px}
+.ed-guia{position:absolute;z-index:46;pointer-events:none;background:#2b6cb0}
+.ed-guia-v{width:2px;margin-left:-1px}
+.ed-guia-h{height:2px;margin-top:-1px}
 .ed-menu-tit{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
 
 /* ---- navegação simples: 3 botões (A) ou menu ☰ (B) ---- */
@@ -1090,14 +1100,14 @@ function montarPDF(e, escala){
   const y = Y0 + altCab;
 
   // ---- corpo: a mesma grade da aba Documento (com as mudanças feitas à mão)
-  const body = corpoPDF(e, k);
+  const GV = montarGrade(e).filter(l=>!l.oculta), FG = gradeFina(GV), body = corpoPDF(GV, FG, k);
   doc.setLineHeightFactor(1.25);   // entrelinha do original (letra 5,6 → linha de 7,2 pontos)
 
   doc.autoTable({
     startY:y, margin:{left:X0, right:210-X0-LARG}, theme:"grid", body, tableWidth:LARG,
     styles:{font:"helvetica", fontStyle:"bold", fontSize:6.6*k, cellPadding:{top:0.1*PT*k, bottom:0.1*PT*k, left:1.2*PT, right:1.2*PT},
             halign:"center", valign:"middle", lineColor:[0,0,0], lineWidth:0.4*PT, textColor:[0,0,0], overflow:"linebreak", minCellHeight:0},
-    columnStyles:{0:{cellWidth:COLS[0]},1:{cellWidth:COLS[1]},2:{cellWidth:COLS[2]},3:{cellWidth:COLS[3]},4:{cellWidth:COLS[4]}},
+    columnStyles:Object.fromEntries(FG.larg.map((x,i)=>[i, {cellWidth: x/100*LARG}])),
     // célula de várias linhas com alinhamento diferente por linha (ex.: só “OFICIAL DE DIA” à esquerda)
     willDrawCell: dt => { const r = dt.cell.raw; if (dt.section==="body" && r && r.linhasAl){ dt.cell.linhasTxt = dt.cell.text; dt.cell.text = []; } },
     didDrawCell: dt => { const c = dt.cell, r = c.raw; if (dt.section!=="body" || !r || !r.linhasAl || !c.linhasTxt) return; pdfLinhasAlinhadas(doc, c, r); }
@@ -2366,6 +2376,7 @@ function render(){
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
+  document.querySelectorAll(".ed-med,.ed-guia").forEach(x=>x.remove());
   document.body.classList.toggle("db-escuro", ui.view==="inicio");
   navContar();
   avisosAtualizar();
@@ -3167,7 +3178,23 @@ function montarGrade(e){
   final.forEach(g=>{ if (tiradas.has(g)) mapa[g].forEach(l=>{ l.oculta = true; l.secOculta = true; }); });
   linhas.ordemGrupos = ordem;
   const res = final.flatMap(g=>mapa[g]); res.ordemGrupos = ordem;
+  // larguras e alturas arrastadas à mão (como no Excel, mas livres): bordas por parte, altura por linha
+  res.forEach(l=>{ const B = bordasDe(d, l.grupo); l.cel.forEach(c=>{ c.x0 = B[c.c0]; c.x1 = B[c.c1+1]; });
+    const a = +((d.alturas||{})[l.k]); if (a >= 4 && a <= 150) l.alt = a; });
   return res;
+}
+// posição (em % da largura da folha) das 4 divisas internas das 5 colunas — as do documento oficial
+const BORDAS_PAD = [0, 19.04, 34.63, 57.91, 81.09, 100];
+function bordasDe(d, g){
+  const b = ((d && d.bordas) || {})[g];
+  return Array.isArray(b) && b.length===4 && b.every((v,i)=>typeof v==="number" && v>0 && v<100 && (i===0 || v>b[i-1])) ? [0, ...b, 100] : BORDAS_PAD;
+}
+// colunas finas: junta todas as divisas usadas (cada parte pode ter as suas) numa grade só
+function gradeFina(G){
+  const xs = new Set([0, 100]), r = x => Math.round(x*100)/100;
+  G.forEach(l=>l.cel.forEach(c=>{ xs.add(r(c.x0)); xs.add(r(c.x1)); }));
+  const b = [...xs].sort((a,z)=>a-z), idx = x => b.indexOf(r(x));
+  return {larg: b.slice(1).map((x,i)=>x-b[i]), span: c => Math.max(1, idx(c.x1) - idx(c.x0))};
 }
 function grupoDaLinha(l){
   if (l.secao.startsWith("extra:")) return "x" + l.secao.slice(6);
@@ -3195,10 +3222,12 @@ function pdfLinhasAlinhadas(doc, c, r){
     doc.text(t, x, y, {baseline:"top", align: al==="center" || al==="right" ? al : "left"}); y += lh;
   });
 }
-function corpoPDF(e, k){
-  return montarGrade(e).filter(l=>!l.oculta).map(l=>l.cel.map(c=>({content:c.t, colSpan:c.c1-c.c0+1, rowSpan:c.rs,
+function corpoPDF(G, FG, k){
+  const PT = 25.4/72;
+  return G.map(l=>l.cel.map(c=>({content:c.t, colSpan:FG.span(c), rowSpan:c.rs,
     linhasAl: c.linhasAl && String(c.t).includes("\n") ? c.linhasAl : null,
     styles: {fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k, halign: c.alinhar, valign: c.valign,
+      ...(l.alt && c.rs===1 ? {minCellHeight: l.alt*PT*k} : {}),
       fontStyle: c.negrito ? (c.italico ? "bolditalic" : "bold") : (c.italico ? "italic" : "normal")}})));
 }
 // próximos da fila (ou busca) para uma vaga — mesma regra do painel “Trocar”
@@ -3232,7 +3261,7 @@ function vDocumento(){
         <button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button></div>
       <p class="hint">Ela sai no mesmo formato da última escala do mesmo tipo de dia, com os alunos do rodízio.</p></section>`;
   }
-  const doc = e.doc || {}, G = montarGrade(e), temFormato = Object.keys(formatoDoc(doc)).length > 0;
+  const doc = e.doc || {}, G = montarGrade(e), FG = gradeFina(G), temFormato = Object.keys(formatoDoc(doc)).length > 0;
   ui.edGrade = G;
   const estado = doc.herdadoDe ? `<span class="pill info">Formato que vem de ${fmt(doc.herdadoDe)} — vale até você mudar</span>`
     : doc.soDia ? '<span class="pill warn">Mudanças só deste dia</span>'
@@ -3273,15 +3302,15 @@ function vDocumento(){
         <label class="ed-radio"><input type="radio" name="ed-alcance" value="dia"${doc.soDia?" checked":""}> só em ${fmt(d)}</label>
         <span id="ed-aviso" class="muted" role="status" aria-live="polite">${esc(ui.edAviso||"")}</span></div>
     </div>
-    <p class="hint ed-dica">${NAV ? "Toque numa parte da folha para mudar. <b>Salva sozinho</b> e dá para <b>desfazer</b>.</p><p hidden>" : ""}Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…), que fica na tela até tocar no ✕. Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
+    <p class="hint ed-dica">${NAV ? "Toque numa parte da folha para mudar. Arraste as <b>bolinhas azuis</b> para mudar largura e altura. <b>Salva sozinho</b> e dá para <b>desfazer</b>.</p><p hidden>" : ""}Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…), que fica na tela até tocar no ✕. Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
   }
   const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.44).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
   h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-alcas" id="ed-alcas"></div><div class="ed-moldura">
     <div class="ed-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
-    <table class="ed-tab" id="ed-tab"><colgroup>${[19.3,15.3,23.3,23.1,19].map(x=>`<col style="width:${x}%">`).join("")}</colgroup><tbody>
-    ${G.map((l,ri)=>`<tr data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${c.c1-c.c0+1}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${edConteudo(c)}</td>`).join("")}</tr>`).join("")}
+    <table class="ed-tab" id="ed-tab"><colgroup>${FG.larg.map(x=>`<col style="width:${x.toFixed(3)}%">`).join("")}</colgroup><tbody>
+    ${G.map((l,ri)=>`<tr${l.alt ? ` style="height:${(l.alt*1.44).toFixed(1)}px"` : ""} data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${FG.span(c)}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${edConteudo(c)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
     <div class="ed-ass">${esc(S.cfg.assinante||"________________________________")}<br><small>${esc(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
@@ -3563,6 +3592,13 @@ const acoesEd = {
     x.linhas[c.r][k] = "<<"; }, "Célula juntada com a da direita."); },
   "separar-direita"(){ edNaSecao((x,c)=>{ if (c.parte!=="celula" || !(c.hs>1)) return "Selecione uma célula juntada para o lado.";
     for (let k=c.j+1;k<c.j+c.hs;k++) if (x.linhas[c.r][k]==="<<") x.linhas[c.r][k] = "—"; }, "Células separadas."); },
+  "medidas-padrao"(){
+    const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo; if (!g) return;
+    edSnapshot(); const d = docDe(S.escalas[ui.data]);
+    if (d.bordas) delete d.bordas[g];
+    if (d.alturas) ui.edGrade.filter(l=>l.grupo===g).forEach(l=>{ delete d.alturas[l.k]; });
+    ui.edAviso = "Larguras e alturas desta parte de volta ao normal."; edSalvar(true);
+  },
   "linha-vazia"(){
     const c = ed.sel[0] && edCel(ed.sel[0]); if (!c) return;
     if (c.tipo==="extra" && c.parte!=="titulo"){
@@ -3734,6 +3770,7 @@ function edItensMenu(){
     if (k>0) it.push(["mover-cima", "Subir"]);
     if (k<ordem.length-1) it.push(["mover-baixo", "Descer"]);
     it.push(["nova-secao", "Inserir quadro novo"]);
+    { const dd = S.escalas[ui.data].doc || {}; if ((dd.bordas||{})[g] || ui.edGrade.some(x=>x.grupo===g && x.alt)) it.push(["medidas-padrao", "Larguras e alturas normais"]); }
     if (g.startsWith("x")) it.push(["guardar", "Guardar para outros dias"], ["apagar-secao", "Apagar esta parte", 1]);
     else it.push(["tirar-secao", "Tirar esta parte", 1]);
   }
@@ -3767,6 +3804,7 @@ const DICA_ED = {
   "tirar-secao": ["🚫", "Some do documento; dá para voltar depois"],
   mostrar: ["↩", "A linha aparece de novo no documento"],
   "voltar-secao": ["↩", "A parte aparece de novo no documento"],
+  "medidas-padrao": ["⇔", "Desfaz as larguras e alturas arrastadas nesta parte"],
   "div-1": ["▭", "Volta a ser uma célula só"],
   pronto: ["✓", "Terminei de escrever (salva sozinho)"],
   "cancelar-texto": ["↩", "Apaga o que acabei de escrever"],
@@ -3777,6 +3815,7 @@ function edLargHtml(w, on){ let ini = 0;
   return `<span class="ed-larg${on?" on":""}" aria-hidden="true">${w.map(v=>{ const f = LARG_COLS.slice(ini, ini+v).reduce((a,x)=>a+x,0); ini += v; return `<i style="flex:${f}"></i>`; }).join("")}</span>${on ? '<span class="ed-larg-ok">atual</span>' : ""}`; }
 function edMenu(){
   const velho = document.getElementById("ed-menu"); if (velho) velho.remove();
+  document.querySelectorAll(".ed-med").forEach(x=>x.remove());
   const td = ed.sel[0];
   if (ui.view!=="documento" || !podeEscrever || !td || ed.sel.length>1 || !document.body.contains(td)) return;
   // escrevendo na célula: o menu continua na tela, com Pronto / Desfazer
@@ -3855,6 +3894,7 @@ function edPosMenu(){
     }
   }
   m.style.top = (y + scrollY) + "px";
+  edMedidas();
 }
 document.addEventListener("click", ev=>{
   const b = ev.target.closest && ev.target.closest("#ed-menu [data-menu]"); if (!b) return;
@@ -3882,6 +3922,85 @@ document.addEventListener("contextmenu", ev=>{
 });
 // rolando a tela o menu vai junto com a célula (não fica parado); só a pinça o deixa parado
 if (window.visualViewport) visualViewport.addEventListener("resize", ()=>{ if (!edPinca) edPosMenu(); });   // teclado abriu/fechou
+/* ---- larguras e alturas livres: arrastar as divisas da tabela (como no Excel) ----
+   celular: bolinhas azuis nas bordas da célula tocada; computador: também direto na borda (cursor ↔ / ↕) */
+function edMedidas(){
+  document.querySelectorAll(".ed-med").forEach(x=>x.remove());
+  const td = ed.sel[0];
+  if (ui.view!=="documento" || !podeEscrever || !td || ed.sel.length>1 || !document.body.contains(td) || td.isContentEditable || edArr) return;
+  const c = edCel(td), r = td.getBoundingClientRect(), al = [];
+  if (c.c0>0) al.push(["v", c.c0, r.left, r.top + r.height/2]);
+  if (c.c1<4) al.push(["v", c.c1+1, r.right, r.top + r.height/2]);
+  al.push(["h", 0, r.left + Math.min(r.width/2, 60), r.bottom]);
+  al.forEach(([tipo, i, x, y])=>{ const b = document.createElement("button"); b.type = "button"; b.className = "ed-med ed-med-"+tipo;
+    b.dataset.tipo = tipo; b.dataset.i = i; b.title = tipo==="v" ? "Arraste para os lados: largura da coluna" : "Arraste para cima ou para baixo: altura da linha";
+    b.setAttribute("aria-label", b.title); b.style.left = (x + scrollX) + "px"; b.style.top = (y + scrollY) + "px"; document.body.appendChild(b); });
+}
+let edArr = null;
+function edBordaPerto(td, ev){
+  const r = td.getBoundingClientRect(), c = edCel(td);
+  if (Math.abs(ev.clientX - r.right) <= 4 && c.c1<4) return ["v", c.c1+1];
+  if (Math.abs(ev.clientX - r.left) <= 4 && c.c0>0) return ["v", c.c0];
+  if (Math.abs(ev.clientY - r.bottom) <= 3) return ["h", 0];
+  return null;
+}
+function edArrIni(ev, td, tipo, i){
+  ev.preventDefault();
+  const c = edCel(td); let tr = td.closest("tr"); const g = tr.dataset.grupo;
+  for (let k=1; k<c.rs && tr.nextElementSibling; k++) tr = tr.nextElementSibling;   // célula juntada para baixo: muda a última linha dela
+  const guia = document.createElement("div"); guia.className = "ed-guia ed-guia-"+tipo; document.body.appendChild(guia);
+  edArr = {tipo, i, g, tr, guia, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, val: null, mexeu: false};
+  document.querySelectorAll(".ed-med").forEach(x=>{ x.style.visibility = "hidden"; });
+  edArrMove(ev);
+}
+function edArrMove(ev){
+  const A = edArr; if (!A || ev.pointerId!==A.id) return; ev.preventDefault();
+  if (Math.abs(ev.clientX-A.x0) + Math.abs(ev.clientY-A.y0) > 3) A.mexeu = true;
+  const tab = $("#ed-tab"), t = tab.getBoundingClientRect();
+  if (A.tipo==="v"){
+    const p = Math.max(2*A.i, Math.min(100 - 2*(5-A.i), (ev.clientX - t.left)/t.width*100));
+    A.val = Math.round(p*10)/10;
+    Object.assign(A.guia.style, {left: (t.left + t.width*A.val/100 + scrollX) + "px", top: (t.top + scrollY) + "px", height: t.height + "px"});
+  } else {
+    const rr = A.tr.getBoundingClientRect(), k = t.width / (tab.offsetWidth || t.width), hpx = Math.max(3, ev.clientY - rr.top);
+    A.val = Math.round(hpx/k/1.44*2)/2;   // em pontos, como no PDF
+    Object.assign(A.guia.style, {left: (t.left + scrollX) + "px", width: t.width + "px", top: (rr.top + hpx + scrollY) + "px"});
+  }
+}
+function edArrFim(ev){
+  const A = edArr; if (!A || ev.pointerId!==A.id) return; edArr = null; A.guia.remove();
+  if (!A.mexeu || A.val==null){ edMedidas(); return; }
+  edSnapshot(); const d = docDe(S.escalas[ui.data]);
+  if (A.tipo==="v"){
+    const B = bordasDe(d, A.g).slice(); B[A.i] = A.val;
+    for (let j=A.i-1; j>=1; j--) B[j] = Math.min(B[j], B[j+1]-2);   // empurra as outras divisas, sem cruzar
+    for (let j=A.i+1; j<=4; j++) B[j] = Math.max(B[j], B[j-1]+2);
+    (d.bordas = d.bordas || {})[A.g] = B.slice(1,5).map(x=>Math.round(x*10)/10);
+    ui.edAviso = "Largura da coluna mudada.";
+  } else {
+    d.alturas = d.alturas || {};
+    if (A.val < 5) delete d.alturas[A.tr.dataset.linha]; else d.alturas[A.tr.dataset.linha] = A.val;
+    ui.edAviso = A.val < 5 ? "Altura da linha voltou ao normal." : "Altura da linha mudada.";
+  }
+  edSalvar(true);
+}
+document.addEventListener("pointerdown", ev=>{
+  if (ui.view!=="documento" || !podeEscrever) return;
+  const h = ev.target.closest && ev.target.closest(".ed-med");
+  if (h && ed.sel[0]){ try { h.setPointerCapture(ev.pointerId); } catch(_){} return edArrIni(ev, ed.sel[0], h.dataset.tipo, +h.dataset.i); }
+  if (ev.pointerType!=="mouse") return;
+  const td = ev.target.closest && ev.target.closest("#ed-tab td"); if (!td || td.isContentEditable) return;
+  const b = edBordaPerto(td, ev); if (b) edArrIni(ev, td, b[0], b[1]);
+}, true);
+document.addEventListener("pointermove", ev=>{
+  if (edArr) return edArrMove(ev);
+  if (ev.pointerType!=="mouse" || ui.view!=="documento" || !podeEscrever) return;
+  const td = ev.target.closest && ev.target.closest("#ed-tab td"); if (!td || td.isContentEditable) return;
+  const b = edBordaPerto(td, ev); td.style.cursor = b ? (b[0]==="v" ? "col-resize" : "row-resize") : "";
+});
+document.addEventListener("pointerup", edArrFim);
+document.addEventListener("pointercancel", ev=>{ if (edArr && ev.pointerId===edArr.id){ edArr.guia.remove(); edArr = null; edMedidas(); } });
+document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ed-zoom") edMedidas(); }, true);
 /* alças ⠿ à esquerda de cada parte: arrastar para mudar de lugar */
 function edTopo(el, ate){ let y = 0; while (el && el!==ate){ y += el.offsetTop; el = el.offsetParent; } return y; }
 function edAlcas(){
