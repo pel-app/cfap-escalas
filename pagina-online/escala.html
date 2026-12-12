@@ -212,7 +212,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-tab tr.ed-grupo-on td{box-shadow:inset 0 0 0 9999px rgba(43,108,176,.10)}
 .ed-tab tr.ed-arrastando td{opacity:.45}
 .ed-indicador{position:absolute;left:26px;right:26px;height:4px;background:#2b6cb0;border-radius:2px;z-index:3;pointer-events:none;box-shadow:0 0 0 2px rgba(43,108,176,.25)}
-.ed-menu{position:absolute;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.2);padding:4px;display:flex;flex-direction:column;width:200px}
+.ed-menu{position:absolute;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.2);padding:4px;display:flex;flex-direction:column;width:250px}
 /* celular: o menu abre colado na célula tocada (abaixo dela; sem espaço, acima), sempre onde se está editando */
 .ed-menu.ed-menu-baixo{position:absolute;width:auto;border-radius:8px;padding:3px 5px 5px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0 2px;border:2px solid #2b6cb0;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .ed-menu.ed-menu-baixo button{padding:7px 8px;font-size:.82rem;line-height:1.25}
@@ -228,6 +228,18 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-larg{display:flex;gap:3px;flex:1;max-width:170px;height:18px}.ed-larg i{display:block;border:1.5px solid currentColor;border-radius:3px;background:var(--surface2)}
 .ed-larg.on i{background:color-mix(in srgb,var(--accent) 25%,var(--surface))}
 .ed-menu button:has(.ed-larg){display:flex;align-items:center;gap:8px}.ed-larg-ok{font-size:.75rem;color:var(--accent);font-weight:700;white-space:nowrap}
+.ed-mi{display:flex;gap:8px;align-items:flex-start;text-align:left}
+.ed-mi-ic{flex:none;width:1.4em;text-align:center;font-size:1.05em;line-height:1.3}
+.ed-mi-tx{display:flex;flex-direction:column;font-weight:600;min-width:0}
+.ed-mi-tx small{font-weight:400;color:var(--muted);font-size:.72rem;line-height:1.25;margin-top:1px}
+.ed-menu button.perigo .ed-mi-tx small{color:var(--muted)}
+.ed-menu button[data-armed]{text-align:center}
+.ed-toast{position:fixed;left:10px;right:10px;margin:0 auto;width:max-content;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;gap:6px;max-width:min(94vw,560px);background:#1e2a1a;color:#fff;border-radius:10px;padding:8px 8px 8px 14px;box-shadow:0 6px 22px rgba(0,0,0,.3);font-size:.9rem}
+.ed-toast.erro{background:#8f1a14}
+.ed-toast span{flex:1;min-width:0}
+.ed-toast button{all:unset;cursor:pointer;padding:7px 10px;border-radius:7px;font-weight:700;white-space:nowrap}
+.ed-toast button[data-toast="desfazer"]{background:#fff;color:#1e2a1a}
+@media (max-width:799px){.ed-toast{bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
 .ed-menu-tit{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
 
 /* ---- navegação simples: 3 botões (A) ou menu ☰ (B) ---- */
@@ -3261,7 +3273,7 @@ function vDocumento(){
         <label class="ed-radio"><input type="radio" name="ed-alcance" value="dia"${doc.soDia?" checked":""}> só em ${fmt(d)}</label>
         <span id="ed-aviso" class="muted" role="status" aria-live="polite">${esc(ui.edAviso||"")}</span></div>
     </div>
-    <p class="hint ed-dica">${NAV ? "Toque numa célula para mudar. <b>Salva sozinho.</b></p><p hidden>" : ""}Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…), que fica na tela até tocar no ✕. Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
+    <p class="hint ed-dica">${NAV ? "<b>Toque em qualquer parte da folha</b>: abre um menu com o que dá para fazer ali, cada opção explicada. Tudo <b>salva sozinho</b> e dá para <b>desfazer</b>; antes de apagar, ele pede confirmação.</p><p hidden>" : ""}Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…), que fica na tela até tocar no ✕. Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz. <b>Salva sozinho.</b></p>`;
   }
   const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.44).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
   h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-alcas" id="ed-alcas"></div><div class="ed-moldura">
@@ -3285,10 +3297,22 @@ function vDocumento(){
 const ed = {sel: [], hist: [], timer: null, vaga: null};
 const edCel = td => { const [r,c] = td.dataset.g.split(",").map(Number); return ui.edGrade[r].cel[c]; };
 const edEditavel = c => ["fixo","extra","oficial","dados","observacao"].includes(c.tipo);
-function edAviso(t, erro){ ui.edAviso = t; const a = $("#ed-aviso"); if (a){ a.textContent = t; a.style.color = erro ? "var(--crit)" : ""; } }
+function edAviso(t, erro){ ui.edAviso = t; const a = $("#ed-aviso"); if (a){ a.textContent = t; a.style.color = erro ? "var(--crit)" : ""; } if (erro || /^Nada para/.test(t)) edToast(t, true); }
 function edSnapshot(){ const e = S.escalas[ui.data]; ed.hist.push(JSON.stringify({doc: e.doc||{}, oficial: e.oficial||"", adjunto: e.adjunto||"", obs: e.obs||""})); if (ed.hist.length > 50) ed.hist.shift(); }
+// aviso que aparece na tela (também no celular) depois de cada mudança, com botão Desfazer
+function edToast(t, erro){
+  let el = document.getElementById("ed-toast");
+  if (!el){ el = document.createElement("div"); el.id = "ed-toast"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); document.body.appendChild(el); }
+  el.className = "ed-toast" + (erro ? " erro" : "");
+  el.innerHTML = `<span></span>${!erro && ed.hist.length ? '<button type="button" data-toast="desfazer">↩ Desfazer</button>' : ""}<button type="button" data-toast="x" aria-label="Fechar aviso">✕</button>`;
+  el.firstChild.textContent = t; el.hidden = false;
+  clearTimeout(edToast.t); edToast.t = setTimeout(()=>{ el.hidden = true; }, erro ? 10000 : 6000);
+}
+document.addEventListener("click", ev=>{ const b = ev.target.closest && ev.target.closest("[data-toast]"); if (!b) return;
+  const el = document.getElementById("ed-toast"); if (el) el.hidden = true;
+  if (b.dataset.toast==="desfazer" && ui.view==="documento") acoesEd.desfazer(); });
 async function edSalvar(estrutural){
-  clearTimeout(ed.timer);
+  clearTimeout(ed.timer); const feito = /Salvando|Salvo/.test(ui.edAviso||"") ? "" : (ui.edAviso||"");
   const e = S.escalas[ui.data]; if (!e || !podeEscrever) return;
   const d = docDe(e), alcance = (document.querySelector("input[name=ed-alcance]:checked")||{}).value || "frente";
   if (alcance==="dia"){ d.soDia = true; delete d.definidoEm; } else { delete d.soDia; d.definidoEm = e.data; }
@@ -3299,7 +3323,8 @@ async function edSalvar(estrutural){
     await salvarEscala(e);
     const outras = alcance==="frente" ? await aplicarAdiante(e) : [];
     edAviso("✓ Salvo" + (alcance==="frente" ? " — vale daqui para frente" : " — só neste dia") + (outras.length ? `. Aplicado também em ${outras.map(fmt).join(", ")}` : "") + ".");
-  } catch(err){ edAviso("Não foi possível salvar. Confira a conexão e tente de novo.", true); }
+    edToast("✓ " + (feito ? feito.replace(/^✓\s*/, "") + " Salvo." : "Salvo."));
+  } catch(err){ edAviso("Não foi possível salvar. Confira a conexão e tente de novo.", true); edToast("⚠ Não foi possível salvar. Confira a internet e tente de novo.", true); }
   ed.alterado = false;
   if (estrutural) render();
 }
@@ -3655,8 +3680,8 @@ document.addEventListener("change", ev=>{
 // pede confirmação no próprio botão: o 1º clique arma ("Clique de novo…"), o 2º executa
 function edArmar(b, texto){
   if (b.hasAttribute("data-armed")) return false;
-  const t = b.textContent; b.setAttribute("data-armed", ""); b.textContent = texto;
-  setTimeout(()=>{ if (b.isConnected){ b.removeAttribute("data-armed"); b.textContent = t; } }, 4000);
+  const t = b.innerHTML; b.setAttribute("data-armed", ""); b.textContent = texto;
+  setTimeout(()=>{ if (b.isConnected){ b.removeAttribute("data-armed"); b.innerHTML = t; } }, 4000);
   return true;
 }
 /* menu que aparece ao lado da célula selecionada (como o botão direito do Excel) */
@@ -3665,11 +3690,11 @@ function edItensMenu(){
   const c = edCel(td), tr = td.closest("tr"), g = tr.dataset.grupo, oculta = tr.classList.contains("ed-oculta");
   const l = ui.edGrade.find(x=>x.k===tr.dataset.linha) || {}, ordem = ui.edGrade.ordemGrupos || [], movel = ordem.includes(g), k = ordem.indexOf(g);
   const it = [];
-  if (l.secOculta) return [["voltar-secao", "↩ Voltar “"+nomeGrupo(g)+"” para o documento"]];
-  if (oculta) return [["mostrar", "↩ Voltar esta linha para o documento"]];
+  if (l.secOculta) return [["voltar-secao", "Voltar “"+nomeGrupo(g)+"”"]];
+  if (oculta) return [["mostrar", "Voltar esta linha"]];
   const nLarg = c.tipo==="extra" && c.bloco!=null && edBloco(c.bloco) ? estruturaEd(edBloco(c.bloco)).n : l.dividida ? l.dividida.length : 0;
   if (ed.sub==="dividir") return [["—", "Dividir esta linha em"], ...[2,3,4,5].map(n=>["div-"+n, n+" colunas"+(l.dividida && l.dividida.length===n ? " ✓" : "")]),
-    ...(l.dividida ? [["div-1", "Juntar tudo numa célula só", 1]] : []), ["sub-voltar", "← Voltar"]];
+    ...(l.dividida ? [["div-1", "Juntar tudo de novo", 1]] : []), ["sub-voltar", "← Voltar"]];
   if (ed.sub==="larguras"){ const atual = c.tipo==="extra" ? (prepararBlocoEd(edBloco(c.bloco), 0)||{}).faixas : null;
     const w0 = l.dividida || (atual ? atual.map(f=>f[1]-f[0]+1) : null);
     return [["—", "Largura das colunas"], ...(LARG_OPCOES[nLarg]||[]).map((w,i)=>["larg-"+i, "Larguras " + w.join(" + ") + (JSON.stringify(w)===JSON.stringify(w0) ? " (atual)" : ""), 0, edLargHtml(w, JSON.stringify(w)===JSON.stringify(w0))]),
@@ -3678,35 +3703,74 @@ function edItensMenu(){
     ["fmt:alinhar:left", "Texto à esquerda"], ["fmt:alinhar:center", "Texto no centro"], ["fmt:alinhar:right", "Texto à direita"], ["fmt:alinhar:justify", "Texto justificado"],
     ["fmt:menor", "Letra menor (A−)"], ["fmt:maior", "Letra maior (A+)"],
     ["—", "Cor do fundo"], ["#fundo"], ["—", "Cor da letra"], ["#letra"], ["fmt:limpar", "Limpar formatação"], ["sub-voltar", "← Voltar"]];
-  if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno…"]);
-  else if (edEditavel(c)) it.push(["texto", "Escrever / corrigir"]);
-  it.push(["sub:formatar", "Cor, negrito, alinhar…"]);
-  if (!(c.tipo==="extra" && c.parte==="titulo")) it.push(["linha-vazia", "Inserir linha vazia abaixo"]);
+  const T = t => it.push(["—", t]);
+  if (ed.hist.length) it.push(["desfazer", "Desfazer"]);
+  T("Esta célula");
+  if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno"]);
+  else if (edEditavel(c)) it.push(["texto", "Escrever aqui"]);
+  it.push(["sub:formatar", "Cor e letra"]);
+  if (c.tipo==="extra" && c.parte==="celula"){
+    if (c.j + (c.hs||1) < nLarg && !(c.rs>1)) it.push(["juntar-direita", "Juntar com a da direita"]);
+    if (c.hs>1) it.push(["separar-direita", "Separar (lado)"]);
+    if (c.r>0) it.push(["juntar", "Juntar com a de cima"]);
+    if (c.rs>1) it.push(["separar", "Separar (baixo)"]);
+  }
+  T("Esta linha");
+  if (!(c.tipo==="extra" && c.parte==="titulo")) it.push(["linha-vazia", "Inserir linha vazia"]);
+  if (c.tipo==="extra" && (c.parte==="celula" || c.parte==="nota")) it.push(["inserir-linha", "Inserir linha igual"]);
+  if (c.tipo==="extra" && c.parte==="celula") it.push(["duplicar-linha", "Duplicar linha"]);
+  if (c.tipo==="extra" && (c.parte==="titulo" || c.parte==="coluna")) it.push(["mais-linha", "Inserir linha"]);
+  if (c.tipo==="extra" && c.parte==="titulo") it.push(["mais-nota", "Inserir linha de texto"]);
   if (l.divisivel) it.push(["sub:dividir", l.dividida ? "Mudar nº de colunas" : "Dividir em colunas"]);
-  if (l.dividida && l.dividida.length<5) it.push(["sub:larguras", "Largura das colunas"]);
-  if (c.tipo==="extra"){
-    if (c.parte==="celula"){ it.push(["inserir-linha", "Inserir linha abaixo"], ["apagar-linha", "Apagar linha", 1]);
-      it.push(["inserir-coluna", "Inserir coluna à direita"], ["menos-coluna", "Apagar coluna", 1]);
-      if (c.r>0) it.push(["juntar", "Juntar com a célula de cima"]); if (c.rs>1) it.push(["separar", "Separar células"]);
-      if (c.j + (c.hs||1) < nLarg && !(c.rs>1)) it.push(["juntar-direita", "Juntar com a célula da direita"]);
-      if (c.hs>1) it.push(["separar-direita", "Separar células (lado)"]);
-      it.push(["duplicar-linha", "Duplicar linha"]);
-      if (nLarg>1 && nLarg<5) it.push(["sub:larguras", "Largura das colunas"]); }
-    else if (c.parte==="nota") it.push(["inserir-linha", "Inserir linha abaixo"], ["apagar-linha", "Apagar linha", 1]);
-    else if (c.parte==="coluna"){ it.push(["inserir-coluna", "Inserir coluna à direita"], ["menos-coluna", "Apagar coluna", 1], ["mais-linha", "Inserir linha"]);
-      if (nLarg>1 && nLarg<5) it.push(["sub:larguras", "Largura das colunas"]); }
-    else if (c.parte==="titulo") it.push(["mais-linha", "Inserir linha"], ["mais-nota", "Inserir linha livre (texto)"]);
-  } else if (l.ocultavel) it.push(["apagar-linha", "Apagar linha", 1]);
+  if ((l.dividida && l.dividida.length<5) || (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna") && nLarg>1 && nLarg<5)) it.push(["sub:larguras", "Largura das colunas"]);
+  if ((c.tipo==="extra" && (c.parte==="celula" || c.parte==="nota")) || (c.tipo!=="extra" && l.ocultavel)) it.push(["apagar-linha", "Apagar linha", 1]);
+  if (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna")){
+    T("Coluna");
+    it.push(["inserir-coluna", "Inserir coluna"]);
+    if (nLarg>1) it.push(["menos-coluna", "Apagar coluna", 1]);
+  }
   if (movel){
-    it.push(["—", nomeGrupo(g)]);
-    if (k>0) it.push(["mover-cima", "↑ Mover para cima"]);
-    if (k<ordem.length-1) it.push(["mover-baixo", "↓ Mover para baixo"]);
-    it.push(["nova-secao", "Inserir seção nova abaixo"]);
-    if (g.startsWith("x")) it.push(["guardar", "Guardar para usar em outros dias"], ["apagar-secao", "Apagar esta seção", 1]);
-    else it.push(["tirar-secao", "Tirar esta parte do documento", 1]);
+    T("Parte: " + nomeGrupo(g));
+    if (k>0) it.push(["mover-cima", "Subir"]);
+    if (k<ordem.length-1) it.push(["mover-baixo", "Descer"]);
+    it.push(["nova-secao", "Inserir quadro novo"]);
+    if (g.startsWith("x")) it.push(["guardar", "Guardar para outros dias"], ["apagar-secao", "Apagar esta parte", 1]);
+    else it.push(["tirar-secao", "Tirar esta parte", 1]);
   }
   return it;
 }
+// ícone e explicação curta de cada opção do menu (para ninguém ficar em dúvida)
+const DICA_ED = {
+  desfazer: ["↩", "Volta como estava antes da última mudança"],
+  trocar: ["⇄", "Escolher outro aluno para esta vaga"],
+  texto: ["✎", "Toque e digite; ✓ Pronto para terminar"],
+  "sub:formatar": ["🎨", "Cor do fundo, cor da letra, negrito, tamanho, alinhar"],
+  "juntar-direita": ["⇥", "As duas viram uma célula só"],
+  "separar-direita": ["⇹", "Volta a ser duas células lado a lado"],
+  juntar: ["⤒", "As duas viram uma célula só"],
+  separar: ["⇳", "Volta a ser células uma embaixo da outra"],
+  "linha-vazia": ["＋", "Linha com um “-” no meio; some ao escrever ou pintar"],
+  "inserir-linha": ["＋", "Linha nova abaixo, com as mesmas colunas"],
+  "duplicar-linha": ["⧉", "Cópia desta linha logo abaixo"],
+  "mais-linha": ["＋", "Linha nova com as colunas da seção"],
+  "mais-nota": ["＋", "Uma linha de texto de lado a lado"],
+  "sub:dividir": ["▥", "Partir esta linha em 2, 3, 4 ou 5 pedaços"],
+  "sub:larguras": ["⇔", "Deixar uma coluna mais larga que a outra"],
+  "apagar-linha": ["🗑", "Tira a linha do documento (pede confirmação)"],
+  "inserir-coluna": ["＋", "Coluna nova à direita desta"],
+  "menos-coluna": ["🗑", "Tira esta coluna inteira (pede confirmação)"],
+  "mover-cima": ["↑", "Troca de lugar com a parte de cima"],
+  "mover-baixo": ["↓", "Troca de lugar com a parte de baixo"],
+  "nova-secao": ["▦", "Quadro novo, com título e colunas, logo abaixo"],
+  guardar: ["★", "Fica pronto para inserir em qualquer dia"],
+  "apagar-secao": ["🗑", "Apaga esta parte inteira (pede confirmação)"],
+  "tirar-secao": ["🚫", "Some do documento; dá para voltar depois"],
+  mostrar: ["↩", "A linha aparece de novo no documento"],
+  "voltar-secao": ["↩", "A parte aparece de novo no documento"],
+  "div-1": ["▭", "Volta a ser uma célula só"],
+  pronto: ["✓", "Terminei de escrever (salva sozinho)"],
+  "cancelar-texto": ["↩", "Apaga o que acabei de escrever"],
+};
 // desenho das larguras (proporcional às 5 colunas da folha)
 const LARG_COLS = [19.3,15.3,23.3,23.1,19];
 function edLargHtml(w, on){ let ini = 0;
@@ -3716,13 +3780,13 @@ function edMenu(){
   const td = ed.sel[0];
   if (ui.view!=="documento" || !podeEscrever || !td || ed.sel.length>1 || !document.body.contains(td)) return;
   // escrevendo na célula: o menu continua na tela, com Pronto / Desfazer
-  const itens = td.isContentEditable ? [["pronto", "✓ Pronto"], ["cancelar-texto", "↩ Desfazer o que escrevi"]] : edItensMenu();
+  const itens = td.isContentEditable ? [["pronto", "Pronto"], ["cancelar-texto", "Desfazer o que escrevi"]] : edItensMenu();
   if (!itens.length) return;
   const m = document.createElement("div"); m.id = "ed-menu"; m.className = "ed-menu"; m.setAttribute("role", "menu");
   m.innerHTML = `<button type="button" class="ed-menu-x" data-menu="fechar" aria-label="Fechar o menu" title="Fechar">✕</button>` +
     itens.map(([a, t, perigo, html])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
     : a==="#fundo" || a==="#letra" ? `<div class="ed-menu-cores">${(a==="#fundo" ? CORES_ED : CORES_TXT_ED).map(c=>`<button type="button" role="menuitem" data-menu="${a.slice(1)}:${c[2]}" title="${esc(c[1])}" aria-label="${a==="#fundo"?"Fundo":"Letra"}: ${esc(c[1])}" class="ed-menu-cor" style="${a==="#fundo" ? `background:#${c[2]}` : `color:#${c[2]}`}">${a==="#letra" ? "A" : ""}</button>`).join("")}</div>`
-    : `<button type="button" role="menuitem" data-menu="${a}"${perigo ? ' class="perigo"' : ""}${html ? ` aria-label="${esc(t)}"` : ""}>${html || esc(t)}</button>`).join("");
+    : `<button type="button" role="menuitem" data-menu="${a}"${perigo ? ' class="perigo"' : ""}${html ? ` aria-label="${esc(t)}"` : ""}>${html || (DICA_ED[a] ? `<span class="ed-mi"><span class="ed-mi-ic" aria-hidden="true">${DICA_ED[a][0]}</span><span class="ed-mi-tx">${esc(t)}<small>${esc(DICA_ED[a][1])}</small></span></span>` : esc(t))}</button>`).join("");
   document.body.appendChild(m);
   // computador com espaço: na margem ao lado da folha; celular: faixa centrada na tela
   const f = $("#ed-folha").getBoundingClientRect(), mw = m.offsetWidth;
@@ -3799,7 +3863,7 @@ document.addEventListener("click", ev=>{
   if (a==="pronto" || a==="cancelar-texto"){ const t = ed.sel[0]; if (!t || !t.isContentEditable) return edMenu();
     if (a==="pronto") return t.blur();
     return t.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); }
-  if (["apagar-secao","tirar-secao"].includes(a) && edArmar(b, a==="apagar-secao" ? "Clique de novo para apagar" : "Clique de novo para tirar")) return;
+  if (b.classList.contains("perigo") && edArmar(b, "⚠ Toque de novo para confirmar")) return;
   if (a==="trocar" && c) return edAbrirTroca(c);
   if (a==="texto" && ed.sel[0]){ document.getElementById("ed-menu").remove(); return edEditar(ed.sel[0]); }
   if (a.startsWith("sub:")){ ed.sub = a.slice(4); return edMenu(); }
