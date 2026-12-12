@@ -190,8 +190,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-tab td.ed-feito{animation:edFeito 1.6s ease-out}
 @keyframes edFeito{0%,35%{box-shadow:inset 0 0 0 9999px rgba(56,161,105,.5)}100%{box-shadow:inset 0 0 0 9999px rgba(56,161,105,0)}}
 /* linha vazia ainda sem uso: laranja só na tela (não sai no PDF), para ninguém esquecer dela */
-.ed-tab td.ed-pend{padding-top:3px;padding-bottom:3px;animation:edPend 1.6s ease-in-out infinite}
-.ed-escreva{color:#e03131;font-size:11px;font-weight:700;letter-spacing:.03em;animation:edPisca 1.6s ease-in-out infinite}
+.ed-tab td.ed-pend{animation:edPend 1.6s ease-in-out infinite}
+.ed-escreva{color:#e03131;font-size:inherit;line-height:inherit;font-weight:700;letter-spacing:.03em;animation:edPisca 1.6s ease-in-out infinite}
 @keyframes edPend{0%,100%{box-shadow:inset 0 0 0 9999px rgba(255,107,107,.06)}50%{box-shadow:inset 0 0 0 9999px rgba(255,107,107,.2)}}
 @keyframes edPisca{0%,100%{opacity:1}50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.ed-tab td.ed-pend,.ed-escreva{animation:none}}
