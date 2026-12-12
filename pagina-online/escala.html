@@ -512,7 +512,14 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .db-sem-l.hoje{background:#e8edfa;border-radius:6px;font-weight:600}.db-sem-l:hover{background:var(--t-hv)}
 .db-hb{display:flex;flex-direction:column;gap:2px}
 .db-cia3{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em 3.6em;gap:8px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--t-ln);color:var(--t1);text-decoration:none;border-radius:6px}
-.db-cia3:last-child{border-bottom:0}.db-cia3:hover{background:var(--t-hv)}
+.db-cia3:last-child{border-bottom:0}
+.db-cias-h{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;overscroll-behavior-x:contain}
+.db-cia-c{flex:0 0 156px;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;background:#f5f7fc;border:1px solid var(--t-ln);border-top:3px solid var(--marinho);border-radius:8px;padding:10px 12px;color:var(--t1);text-decoration:none}
+.db-cia-c:hover{background:var(--t-hv);box-shadow:0 4px 12px rgba(11,31,126,.1)}
+.db-cia-c-n{font-size:.95rem;color:var(--marinho)}.db-cia-c-p{font-family:var(--font-d);font-size:1.9rem;font-weight:700;line-height:1;color:var(--marinho);font-variant-numeric:tabular-nums}
+.db-cia-c small{color:var(--t2);font-size:.78rem;line-height:1.35}.db-cia-c small b{color:var(--t1)}
+.db-cia-c-ad{border-top:1px solid var(--t-ln);padding-top:6px;overflow-wrap:anywhere}
+.db-cia3:hover{background:var(--t-hv)}
 .db-cia3-n{display:flex;flex-direction:column;min-width:0}.db-cia3-n small{color:var(--t2);font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .db-hb-t{height:10px;background:#e6eaf4;border-radius:5px;overflow:hidden}.db-hb-t span{display:block;height:100%;border-radius:5px;background:var(--marinho)}
 .db-cia3-p{text-align:right;font-variant-numeric:tabular-nums}.db-cia3-f{color:var(--t2);font-size:.78rem;text-align:right}
@@ -1540,11 +1547,13 @@ function vInicio(){
   const sem = `<div class="db-t s6"><h2>Escalas</h2><div class="db-sem"><div class="db-sem-l db-sem-cab" aria-hidden="true"><span>Dia</span><span>Of de Dia</span><span>Situação</span></div>${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? `<span class="db-tag crit">não gerada</span>` : e.situacao==="publicada" ? `<span class="db-tag ok">publicada</span>` : `<span class="db-tag warn">rascunho</span>`;
       return `<a class="db-sem-l${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><b>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</b><span>${of ? esc(of) : "Of. Dia: —"}</span>${st}</a>`; }).join("")}</div></div>`;
-  const cias = `<div class="db-t s6"><h2>Companhias hoje <span class="db-sb">· toque para ver os pelotões</span></h2><div class="db-hb">
+  const cias = `<div class="db-t s6"><h2>Companhias hoje <span class="db-sb">· arraste para o lado · toque para ver os pelotões</span></h2><div class="db-cias-h">
     ${S.cias.map(c=>{ const r = resumoCia(c, d);
-      return `<a class="db-cia3" href="#companhia" data-act="cia" data-c="${esc(c.nome)}" data-tip="${esc(`${c.nome}: ${r.al.length-r.alt.length} de ${r.al.length} no CFAP`)}">
-        <span class="db-cia3-n"><b>${esc(c.nome)}</b><small>Aluno de Dia: ${r.ad ? esc(nomeAl(r.ad.n).replace("AL SD PM ","")) : "—"}</small></span>
-        <span class="db-hb-t"><span style="width:${r.pc}%"></span></span><b class="db-cia3-p">${r.pc}%</b><small class="db-cia3-f">${r.alt.length} fora</small></a>`; }).join("")}
+      return `<a class="db-cia-c" href="#companhia" data-act="cia" data-c="${esc(c.nome)}" data-tip="${esc(`${c.nome}: ${r.al.length-r.alt.length} de ${r.al.length} no CFAP`)}">
+        <b class="db-cia-c-n">${esc(c.nome)}</b><span class="db-cia-c-p">${r.pc}%</span>
+        <span class="db-hb-t"><span style="width:${r.pc}%"></span></span>
+        <small>${r.al.length-r.alt.length} de ${r.al.length} no CFAP · <b>${r.alt.length} fora</b></small>
+        <small class="db-cia-c-ad">Aluno de Dia<br><b>${r.ad ? esc(nomeAl(r.ad.n).replace("AL SD PM ","")) : "—"}</b></small></a>`; }).join("")}
   </div></div>`;
   // ---- 4. alterações: 30 dias e tipos de hoje
   const d30 = Array.from({length:30}, (_,k)=>addDias(d, k-29)), v30 = d30.map(foraEm);
