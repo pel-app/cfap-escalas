@@ -3670,6 +3670,16 @@ const acoesEd = {
     if (n<=1) delete d.divisoes[l.k]; else d.divisoes[l.k] = LARG_QTD[n].slice();
     ed.sub = null; ui.edAviso = n<=1 ? "Divisão tirada: a linha voltou a ser uma célula só." : `Linha dividida em ${n} colunas. Toque em cada uma e escreva.`; edSalvar(true);
   },
+  tirarDivisao(lado){
+    const td = ed.sel[0], c = td && edCel(td), tr = td && td.closest("tr"), l = tr && ui.edGrade.find(x=>x.k===tr.dataset.linha);
+    if (!l || !l.dividida) return;
+    const w = l.dividida.slice(), ini = w.map((_,j)=>w.slice(0,j).reduce((a,v)=>a+v,0)), j = ini.indexOf(c.c0), k = lado==="d" ? j : j-1;
+    if (j<0 || k<0 || k>=w.length-1) return;
+    edSnapshot(); const d = docDe(S.escalas[ui.data]); d.divisoes = d.divisoes || {};
+    w.splice(k, 2, w[k] + w[k+1]);
+    if (w.length<2) delete d.divisoes[l.k]; else d.divisoes[l.k] = w;
+    ui.edAviso = w.length<2 ? "Divisão tirada: a linha voltou a ser uma célula só." : `Divisão tirada: agora são ${w.length} colunas.`; edSalvar(true);
+  },
   larguras(i){
     const td = ed.sel[0], c = td && edCel(td), tr = td && td.closest("tr"), l = tr && ui.edGrade.find(x=>x.k===tr.dataset.linha);
     if (c && c.tipo==="extra"){ const b = edBloco(c.bloco), n = estruturaEd(b).n, w = (LARG_OPCOES[n]||[])[i]; if (!w) return;
@@ -3746,7 +3756,7 @@ function edItensMenu(){
   if (oculta) return [["mostrar", "Voltar esta linha"]];
   const nLarg = c.tipo==="extra" && c.bloco!=null && edBloco(c.bloco) ? estruturaEd(edBloco(c.bloco)).n : l.dividida ? l.dividida.length : 0;
   if (ed.sub==="dividir") return [["—", "Dividir esta linha em"], ...[2,3,4,5].map(n=>["div-"+n, n+" colunas"+(l.dividida && l.dividida.length===n ? " ✓" : "")]),
-    ...(l.dividida ? [["div-1", "Tirar divisão"]] : []), ["sub-voltar", "← Voltar"]];
+    ...(l.dividida ? [["div-1", "Tirar todas as divisões", 1]] : []), ["sub-voltar", "← Voltar"]];
   if (ed.sub==="larguras"){ const atual = c.tipo==="extra" ? (prepararBlocoEd(edBloco(c.bloco), 0)||{}).faixas : null;
     const w0 = l.dividida || (atual ? atual.map(f=>f[1]-f[0]+1) : null);
     return [["—", "Largura das colunas"], ...(LARG_OPCOES[nLarg]||[]).map((w,i)=>["larg-"+i, "Larguras " + w.join(" + ") + (JSON.stringify(w)===JSON.stringify(w0) ? " (atual)" : ""), 0, edLargHtml(w, JSON.stringify(w)===JSON.stringify(w0))]),
@@ -3774,7 +3784,10 @@ function edItensMenu(){
   if (c.tipo==="extra" && (c.parte==="titulo" || c.parte==="coluna")) it.push(["mais-linha", "Inserir linha"]);
   if (c.tipo==="extra" && c.parte==="titulo") it.push(["mais-nota", "Inserir linha de texto"]);
   if (l.divisivel) it.push(["sub:dividir", l.dividida ? "Mudar nº de colunas" : "Dividir em colunas"]);
-  if (l.dividida) it.push(["div-1", "Tirar divisão"]);
+  if (l.dividida){   // tira só a divisa ao lado da célula tocada (as outras ficam)
+    const ini = l.dividida.map((_,j)=>l.dividida.slice(0,j).reduce((a,v)=>a+v,0)), j = ini.indexOf(c.c0);
+    if (j>=0 && j<l.dividida.length-1) it.push(["div-tirar:d", "Tirar divisão à direita"]);
+    if (j>0) it.push(["div-tirar:e", "Tirar divisão à esquerda"]); }
   if ((l.dividida && l.dividida.length<5) || (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna") && nLarg>1 && nLarg<5)) it.push(["sub:larguras", "Largura das colunas"]);
   if ((c.tipo==="extra" && (c.parte==="celula" || c.parte==="nota")) || (c.tipo!=="extra" && l.ocultavel)) it.push(["apagar-linha", "Apagar linha", 1]);
   if (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna") && !c.umaCol){
@@ -3822,6 +3835,8 @@ const DICA_ED = {
   "voltar-secao": ["↩", "A parte aparece de novo no documento"],
   "medidas-padrao": ["⇔", "Desfaz as larguras e alturas arrastadas nesta parte"],
   "div-1": ["▭", "Volta a ser uma célula só (o que estava escrito nos pedaços volta se dividir de novo)"],
+  "div-tirar:d": ["⇥", "Junta esta célula com a da direita; as outras divisões ficam"],
+  "div-tirar:e": ["⇤", "Junta esta célula com a da esquerda; as outras divisões ficam"],
   pronto: ["✓", "Terminei de escrever (salva sozinho)"],
   "cancelar-texto": ["↩", "Apaga o que acabei de escrever"],
 };
@@ -3927,6 +3942,7 @@ document.addEventListener("click", ev=>{
   if (a==="sub-voltar"){ ed.sub = null; return edMenu(); }
   if (a.startsWith("fundo:") || a.startsWith("letra:")) return edPintar(a.slice(0,5), a.slice(6));
   if (a.startsWith("fmt:")){ const [, f, v] = a.split(":"); return edFormatar(f, v); }
+  if (a.startsWith("div-tirar:")){ ed.mostrar = true; return acoesEd.tirarDivisao(a.slice(10)); }
   if (a.startsWith("div-")){ ed.mostrar = true; return acoesEd.dividir(+a.slice(4)); }
   if (a.startsWith("larg-")){ ed.mostrar = true; return acoesEd.larguras(+a.slice(5)); }
   if (acoesEd[a]){ ed.mostrar = true; acoesEd[a](); }
