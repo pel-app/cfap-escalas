@@ -460,19 +460,18 @@ details.sec:not([open]){gap:0}
 /* ===== Quadro de Missões (aba Missões) ===== */
 .qm-gu{font-weight:800;letter-spacing:.06em;border-radius:6px;padding:4px 10px;color:#fff;font-size:.82rem;display:inline-block}.qm-gu.alfa{background:#b3471d}.qm-gu.bravo{background:#17365d}
 .qm-dica{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 10px}
-.qm-folha{background:#fff;color:#000;border:1px solid var(--line,#dfe3ee);border-radius:6px;padding:18px 16px 26px;max-width:820px;margin:0 auto 20px;box-shadow:0 2px 12px rgba(0,0,0,.06);font-family:Arial,Helvetica,sans-serif}
-.qm-t1{color:#17365d;text-align:center;font:700 1rem Arial,Helvetica,sans-serif;letter-spacing:0;text-transform:none;margin:0}
-.qm-tb:not(.qm-fun):not(.qm-ext){table-layout:fixed}.qm-tb:not(.qm-fun):not(.qm-ext) th:nth-child(1){width:13%}.qm-tb:not(.qm-fun):not(.qm-ext) th:nth-child(2){width:37%}.qm-t2{color:#c00000;text-align:center;font-weight:700;margin:4px 0 12px;font-size:.9rem}
-.qm-sec{color:#17365d;font-weight:700;font-size:.85rem;margin:12px 0 4px}
-.qm-tb{width:100%;border-collapse:collapse;font-size:.8rem;margin-bottom:8px}.qm-tb th,.qm-tb td{border:1px solid #000;padding:3px 6px;text-align:center;vertical-align:top}
-.qm-tb th{background:#17365d;color:#fff}.qm-tb td.qm-nm{text-align:left}.qm-tb td.qm-own{background:#daeef3}.qm-tb td.qm-oth{background:#e5dfec}
-.qm-tb tr.qm-fer td{color:#c00000;font-weight:700}.qm-nota{display:block;background:#ff0;font-weight:700;font-size:.72rem;margin-top:2px;color:#000}
-.qm-ferl{background:#f8cbad;font-weight:700;text-align:left!important}.qm-vz{color:#777;font-style:italic}
-.qm-fun td{text-align:left}.qm-atn{color:#c00000;margin:2px 0;font-size:.82rem}.qm-obs{margin:2px 0;font-size:.82rem}
-.qm-ass{text-align:center;margin-top:28px;font-size:.82rem}.qm-bloco{margin-top:10px}
-.qm-ed [data-qm-sel]{cursor:pointer}.qm-ed tr[data-qm-sel]:hover td,.qm-ed .qm-bloco:hover,.qm-ed .qm-t2:hover,.qm-ed .qm-ass:hover,.qm-ed table.qm-ext:hover{outline:2px solid #f2c921;outline-offset:-2px}
-.qm-ed .qm-on td,.qm-ed .qm-on th,.qm-ed .qm-bloco.qm-on,.qm-ed .qm-ass.qm-on{outline:3px solid #f2c921;outline-offset:-3px}
-.qm-ed [data-qm-sel]:focus-visible{outline:3px solid #0b1f7e;outline-offset:-3px}
+.qm-zoom{margin:0 -4px 12px;padding:4px}.qm-zoom.ampliado{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.qm-papel{position:relative;margin:0 auto;min-width:0}
+.qm-svg{display:block;width:100%;height:auto;background:#fff;box-shadow:0 2px 14px rgba(11,31,126,.16);border:1px solid #d9dfec;font-family:Arial,Helvetica,"Liberation Sans",Arimo,sans-serif}
+.qm-svg text{white-space:pre}
+.qm-hit{fill:transparent;cursor:pointer}.qm-hit:hover{fill:rgba(242,201,33,.2)}.qm-hit:focus{outline:none}.qm-hit:focus-visible{stroke:#0b1f7e;stroke-width:1.5}
+.qm-hit.on{fill:rgba(242,201,33,.22);stroke:#d4a900;stroke-width:1.6}
+.qm-pop{position:absolute;left:0;right:0;margin:2px auto 0;max-width:min(600px,calc(100vw - 24px));z-index:6}
+.qm-pop .qm-caixa{box-shadow:0 10px 30px rgba(11,31,126,.25);margin:0}
+.qm-pop-solta{max-width:600px;margin:0 auto 10px}
+.qm-mais-bts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 16px}
+.qm-zbts{display:inline-flex;align-items:center;gap:4px;font-size:.85rem;color:#5b6690}.qm-zbts .btn{min-width:36px}
+.qm-dica .hint{margin:0;flex:1 1 220px}
 .qm-falta{color:#c00000;font-style:italic}.qm-so{font-weight:400;font-size:.7rem;background:#f2c921;color:#0b1f7e;border-radius:4px;padding:0 5px}
 .qm-mais{display:block;width:100%;border:1.5px dashed #9aa6c8;background:#f5f7fc;color:#0b1f7e;border-radius:6px;padding:8px;font:600 .85rem var(--font-b);cursor:pointer;margin:0 0 6px}
 .qm-mais:hover{background:#eef2fb}
@@ -486,7 +485,7 @@ details.sec:not([open]){gap:0}
 .qm-rot{font-size:.76rem;color:#5b6690;font-weight:700}
 .qm-chips{display:flex;flex-wrap:wrap;gap:6px}.qm-chip{border:1px solid #cfd6e8;background:#fff;border-radius:99px;padding:7px 12px;font:600 .85rem var(--font-b);color:#14214f;cursor:pointer}
 .qm-chip small{font-weight:400;color:#5b6690}.qm-chip.on{background:#0b1f7e;color:#fff;border-color:#0b1f7e}
-@media (max-width:640px){.qm-folha{padding:12px 6px 20px;border-radius:0;margin:0 -8px 16px}.qm-tb{font-size:.72rem}.qm-tb th,.qm-tb td{padding:3px 3px}}
+@media (max-width:640px){.qm-zoom{margin:0 -10px 12px;padding:4px 2px}}
 /* ===== Avisos: sino ao lado de Configurações, com a quantidade sempre visível ===== */
 #av-bt{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(max(12px,env(safe-area-inset-right,0px)) + 52px);z-index:20;width:40px;height:40px;border-radius:999px;background:var(--hdr-bg,#0b1f7e);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:0 2px 10px rgba(0,0,0,.25);display:grid;place-items:center;cursor:pointer;padding:0}
 #av-bt .av-sino{font-size:1.15rem;line-height:1;filter:grayscale(1) brightness(3)}
@@ -1499,61 +1498,183 @@ function qmCaixa(conteudo){ return `<div class="qm-caixa" role="group" aria-labe
 function qmInp(path, val, rot, ph, larga){ return `<label class="${larga?"qm-l":""}">${rot}<input data-qm="${path}" value="${esc(val||"")}" placeholder="${esc(ph||"")}" autocomplete="off"></label>`; }
 function qmTxt(path, val, rot, ph){ return `<label class="qm-l">${rot}<textarea data-qm="${path}" rows="3" placeholder="${esc(ph||"")}">${esc(val||"")}</textarea></label>`; }
 const qmPronto = `<button type="button" class="btn sm primary" data-qm-act="fechar">Pronto</button>`;
-function qmFolha(d, q, ed){
-  const own = q.gu==="ALFA" ? "a" : "b", oth = own==="a" ? "b" : "a", O = own.toUpperCase(), T = oth.toUpperCase(), P = qmProntos(q).length;
-  const sel = ed ? (ui.qmSel || {}) : {}, eh = (t,i) => sel.t===t && (i==null || sel.i===i);
-  const toca = (t,i) => ed ? ` data-qm-sel="${t}"${i!=null?` data-i="${i}"`:""} tabindex="0" role="button"` : "";
-  const mais = (act, txt) => ed ? `<button type="button" class="qm-mais" data-qm-act="${act}">${txt}</button>` : "";
-  const prontos = qmProntos(q).map(m=>m.nome), usos = n => (q.funcoes||[]).filter(f=>f.nome===n).length;
-  const mons = (q.mons||[]);
-  let h = `<div class="qm-folha${ed?" qm-ed":""}" aria-label="Quadro de missões de ${fmt(d)}">
-    <h3 class="qm-t1">QUADRO DE MISSÕES DO DIA ${qmData(d)} – GU ${esc(q.gu)}</h3>
-    <p class="qm-t2"${toca("of")}>OFICIAL DE DIA: ${esc(qmOficial(d, q) || "—")}</p>
-    ${eh("of") ? qmCaixa(`${qmInp("oficial", q.oficial, "Oficial de Dia", servDia(d).oficial || "1º TEN FULANO", true)}<p class="hint">Em branco, vale o da escala dos oficiais${servDia(d).oficial ? ` (${esc(servDia(d).oficial)})` : ""}.</p><div class="qm-cx-bts">${qmPronto}</div>`) : ""}
-    <p class="qm-sec">1. DISTRIBUIÇÃO DOS PELOTÕES (GU ${esc(q.gu)}) – EFETIVO: ${P} PRONTOS em antiguidade</p>
-    <table class="qm-tb"><thead><tr><th>Antig.</th><th>Graduação e Nome</th><th>Pelotão ${O}</th><th>Pelotão ${T}</th></tr></thead><tbody>`;
-  mons.forEach((m,i)=>{
-    h += `<tr class="${m.ferias?"qm-fer":""}${eh("mon",i)?" qm-on":""}"${toca("mon",i)}><td>${i+1}</td><td class="qm-nm">${esc(m.nome||"(sem nome)")}${m.ferias?" – FÉRIAS":""}</td>
-      <td class="qm-own">${esc(m[own]||"")}${m.nota?`<span class="qm-nota">${esc(m.nota)}</span>`:""}</td><td class="qm-oth">${esc(m[oth]||"")}</td></tr>`;
-    if (eh("mon",i)) h += `<tr class="qm-edrow"><td colspan="4">${qmCaixa(`<div class="qm-g">${qmInp(`mons.${i}.nome`, m.nome, "Graduação e nome", "3º SGT FULANO", true)}
+const qmFunTxt = f => `${f.f||""}${f.nome ? " - " + f.nome : ""}`;
+// "**texto**" sai em negrito (na tela e no PDF)
+const qmRuns = (s, cor) => String(s||"").split("**").map((t,k)=>({t, b:k%2===1, c:cor})).filter(r=>r.t);
+/* Desenho do documento, em pontos (1/72 pol.), medido nos quadros oficiais:
+   GU BRAVO = folha A4 (modelo do quadro de 10/12/2026); GU ALFA = folha Carta (modelo de 11/12/2026).
+   A mesma lista de retângulos e textos vira a folha da tela (SVG) e o PDF — por isso saem iguais. */
+function qmLayout(d, q, medir, ed){
+  const alfa = q.gu==="ALFA", W = alfa ? 612 : 595.28, H = alfa ? 792 : 841.89;
+  const it = [], hits = [], VERM = "#ee0000", NAV2 = "#17365d";
+  const R = (x,y,w,h,f,s=true) => it.push({k:"r", x, y, w, h, f, s});
+  const T = (s,x,y,z,b,c="#000",al="l",w=0) => { s = String(s||""); if (!s) return 0; const m = medir(s,z,b);
+    it.push({k:"t", s, x: al==="c" ? x+(w-m)/2 : al==="r" ? x+w-m : x, y, z, b, c}); return m; };
+  const fit = (s,z,b,max) => { const m = medir(String(s||""),z,b); return m>max ? z*max/m : z; };
+  const hit = (t,i,x,y,w,h) => hits.push({t, i, x, y, w, h});
+  // quebra de linha com negrito, cor e marca-texto; just = justificado (como no Word)
+  function quebrar(rs, z, w){
+    const tk = []; rs.forEach(r=> String(r.t).split(/(\s+)/).forEach(p=>{ if (!p) return; if (/^\s+$/.test(p)){ if (tk.length) tk.esp = true; return; }
+      tk.push({t:p, b:r.b, c:r.c, hl:r.hl, sp:!!tk.esp && tk.length>0, w:medir(p,z,r.b)}); tk.esp = false; }));
+    const esp = medir(" ", z, false), ls = []; let l = [], lw = 0;
+    tk.forEach(t=>{ const add = (l.length && t.sp ? esp : 0) + t.w;
+      if (l.length && lw + add > w){ ls.push({t:l, lw}); l = [Object.assign({}, t, {sp:false})]; lw = t.w; } else { l.push(t); lw += add; } });
+    if (l.length) ls.push({t:l, lw}); return {ls, esp};
+  }
+  function linhaDesenha(L, esp, x, y, z, w, just, hlTop, hlH){
+    const gaps = L.t.filter((t,k)=>k && t.sp).length, extra = just && gaps ? (w - L.lw)/gaps : 0; let cx = x, hl = null;
+    L.t.forEach((t,k)=>{ if (k && t.sp) cx += esp + extra;
+      if (t.hl){ if (hl && hl.fim >= cx - esp - extra - 0.1) hl.fim = cx + t.w; else { hl = {ini:cx, fim:cx+t.w}; it.push(hl.r = {k:"r", x:0, y:y-hlTop, w:0, h:hlH, f:"#ffff00", s:false}); } hl.r.x = hl.ini - 0.6; hl.r.w = hl.fim - hl.ini + 1.2; }
+      const ult = it[it.length-1], igual = !extra && k && ult && ult.k==="t" && ult.linha===L && ult.b===t.b && ult.c===(t.c||"#000");
+      if (igual) ult.s += (t.sp ? " " : "") + t.t;   // mesma linha e mesmo estilo: um texto só (o PDF copia com espaços)
+      else { if (k && t.sp && !extra && ult && ult.linha===L && ult.k==="t") ult.s += " ";
+        it.push({k:"t", s:t.t, x:cx, y, z, b:t.b, c:t.c||"#000", linha:L}); }
+      cx += t.w; });
+  }
+  function par(rs, x, y, w, z, lh){ const {ls, esp} = quebrar(rs, z, w);
+    ls.forEach((L,k)=>{ linhaDesenha(L, esp, x, y, z, w, k < ls.length-1, 0, 0); if (k < ls.length-1) y += lh; }); return y; }
+  function centroRuns(rs, y, z){ const {ls, esp} = quebrar(rs, z, 1e6); if (ls[0]) linhaDesenha(ls[0], esp, (W - ls[0].lw)/2, y, z, 0, false, 0, 0); }
+  const own = alfa ? "a" : "b", oth = alfa ? "b" : "a", O = own.toUpperCase(), Tt = oth.toUpperCase();
+  const mons = (q.mons||[]).filter(m=>m.nome || ed), P = qmProntos(q).length, of = qmOficial(d, q) || (ed ? "—" : "");
+  const funs = (q.funcoes||[]).filter(f=>f.f || f.nome || ed), atn = qmLinhas(q.atencao), obs = qmLinhas(q.obs), a = q.assin || {};
+  let y, fimTab;
+  function extras(x0, w, y){
+    (q.extras||[]).forEach((x,i)=>{ const y0 = y;
+      [x.tit, x.sub].forEach((s,k)=>{ if (!s && !(ed && k===0)) return; R(x0, y, w, 20, NAV2); T(s || "(título)", x0, y+13.4, fit(s||"(título)",9.8,true,w-8), true, "#fff", "c", w); y += 20; });
+      const ls = qmLinhas(x.linhas); (ls.length ? ls : ed ? [""] : []).forEach(l=>{ R(x0, y, w, 21, "#fff"); T(l, x0, y+14, fit(l,9.8,false,w-8), false, "#000", "c", w); y += 21; });
+      hit("ext", i, x0, y0, w, y-y0); });
+    return y;
+  }
+  if (!alfa){
+    // ===== GU BRAVO (A4) =====
+    const NAV = "#0e2b55", AZ = "#daedf3", LIL = "#e4dfeb", X = [50.3, 99.1, 248.6, 411.5, 546], cw = i => X[i+1]-X[i], TW = X[4]-X[0];
+    T(`QUADRO DE MISSÕES DO DIA ${qmData(d)} GU - ${q.gu}`, 0, 43.6, 12.8, true, NAV, "c", W);
+    T(`OFICIAL DE DIA: ${of}`, 0, 60, 9.8, true, VERM, "c", W); hit("of", null, X[0], 50, TW, 14);
+    y = 78.8; [0,1,2,3].forEach(i=>R(X[i], y, cw(i), 20.3, NAV)); T(`${P} PRONTOS`, 129.2, y+10.5, 7.5, true, "#fff"); y += 20.3;
+    [0,1,2,3].forEach(i=>R(X[i], y, cw(i), 20.3, NAV));
+    T("Antig.", 72.8, y+10.5, 7.5, true, "#fff"); T("Graduação e Nome", 129.2, y+10.5, 7.5, true, "#fff");
+    T(`Pelotão ${O}`, X[2], y+10.5, 7.5, true, "#fff", "c", cw(2)); T(`Pelotão ${Tt}`, X[3], y+10.5, 7.5, true, "#fff", "c", cw(3)); y += 20.3;
+    mons.forEach((m,i)=>{ const h = m.nota ? 21 : 17.3, c = m.ferias ? VERM : "#000", by = y + (m.nota ? 9 : 9.7), fb = !!m.ferias;
+      R(X[0], y, cw(0), h, "#f8f8f8"); R(X[1], y, cw(1), h, AZ); R(X[2], y, cw(2), h, AZ); R(X[3], y, cw(3), h, LIL);
+      T(String(i+1), 72.8, by, 7.5, false, c);
+      const nm = (m.nome || "(sem nome)") + (m.ferias ? " – FÉRIAS" : ""), zn = fit(nm, 7.5, fb, cw(1)-6), mw = medir(nm, zn, fb);
+      T(nm, Math.max(X[1]+3, Math.min(129.2, X[2]-3-mw)), by, zn, fb, c);
+      T(m[own], X[2], by, fit(m[own],7.5,false,cw(2)-6), false, c, "c", cw(2)); T(m[oth], X[3], by, fit(m[oth],7.5,false,cw(3)-6), false, c, "c", cw(3));
+      if (m.nota){ const z = fit(m.nota,7.5,true,cw(2)-4), w = medir(m.nota,z,true), nx = X[2] + (cw(2)-w)/2;
+        R(nx-0.6, y+12.8, w+1.2, 8.2, "#ffff00", false); T(m.nota, nx, y+19.3, z, true); }
+      hit("mon", i, X[0], y, TW, h); y += h; });
+    if (q.ferias){ R(X[0], y, TW, 16.5, "#fabf8f"); T(q.ferias, 54.1, y+12, fit(q.ferias,9.6,true,TW-8), true); hit("fer", null, X[0], y, TW, 16.5); y += 16.5; }
+    fimTab = y; y += 10.5;
+    R(X[0], y, TW, 18.8, NAV2); T("ESCALA DE FUNÇÕES", X[0], y+12.6, 9, true, "#fff", "c", TW); y += 18.8;
+    funs.forEach((f,i)=>{ const s = qmFunTxt(f) || "(função)"; R(X[0], y, TW, 20.9, "#fff"); const z = fit(s,9.5,false,TW-30), w = T(s, 72.8, y+15, z, false);
+      if (ed && !f.nome) T(" - quem?", 72.8+w, y+15, z, false, VERM); hit("fun", i, X[0], y, TW, 20.9); y += 20.9; });
+    if ((q.extras||[]).length) y = extras(X[0], TW, y + 8.4);
+    y += 18.8; let ini = y;
+    if (atn.length){ T("ATENÇÃO!!!", 49.6, y, 10.5, true, VERM); y += 13.5; }
+    if (atn.length || obs.length){ const yo = y; T("OBSERVAÇÕES DA ESCALA:", 49.6, y, 10.5, true); y += 13.5;
+      if (atn.length){ const y1 = y; atn.forEach(l=>{ y = par([{t:"- "}].concat(qmRuns(l, VERM)).map(r=>Object.assign({c:VERM}, r)), 49.6, y, 497.2, 12, 14.5) + 14.5; }); hit("atn", null, X[0], ini-11, TW, y - ini); }
+      const y2 = y; obs.forEach(l=>{ y = par([{t:"- "}].concat(qmRuns(l)), 49.6, y, 497.2, 12, 14.5) + 14.5; }); if (obs.length) hit("obs", null, X[0], yo-11, TW, y - yo); y -= 14.5; }
+    else y -= 18.8;
+    y += 48.7; if (a.nome) centroRuns(qmRuns(a.nome), y, 9.8); T(a.cargo, 0, y+11.3, 9.8, false, "#000", "c", W);
+    if (a.nome || a.cargo) hit("ass", null, 110, y-10, W-220, 26);
+  } else {
+    // ===== GU ALFA (Carta) =====
+    const NAV = "#1b365d", HD = "#1f497d", LAR = "#fabf8f", AZ = "#daeef3", X = [44.3, 90.5, 268.1, 460, 568.5], cw = i => X[i+1]-X[i], TW = X[4]-X[0];
+    T(`QUADRO DE MISSÕES DE ${qmData(d)} – GU ${q.gu}`, 0, 38.3, 9.8, true, NAV, "c", W);
+    T(`OFICIAL DE DIA: ${of}`, 0, 54, 9.8, true, VERM, "c", W); hit("of", null, X[0], 44, TW, 14);
+    T(`1. DISTRIBUIÇÃO DOS PELOTÕES (GU ${q.gu}) - EFETIVOS: ${P} PRONTOS em Antiguidade`, 36, 75.1, 9.8, true, NAV);
+    y = 87.1; [0,1,2,3].forEach(i=>R(X[i], y, cw(i), 17.3, HD));
+    T("ANT", X[0], y+9.7, 9.8, true, "#fff", "c", cw(0)); T(`GU ${q.gu} - ${P} PRONTOS`, X[1], y+13.5, 9.8, true, "#fff", "c", cw(1));
+    T(O, X[2], y+13.5, 9.8, true, "#fff", "c", cw(2)); T(Tt, X[3], y+9.7, 9.8, true, "#fff", "c", cw(3)); y += 17.3;
+    mons.forEach((m,i)=>{ const c = m.ferias ? VERM : "#000", fb = !!m.ferias;
+      const rs = [{t:m[own]||"", c}]; if (m.nota) rs.push({t:" "}, {t:m.nota, b:true, hl:true});
+      const {ls, esp} = quebrar(rs, 9, cw(2)-8), n = Math.max(1, ls.length), h = Math.max(20.3, 11.9 + (n-1)*10.5), yb = y + h - 3.7;
+      R(X[0], y, cw(0), h, LAR); R(X[1], y, cw(1), h, LAR); R(X[2], y, cw(2), h, LAR); R(X[3], y, cw(3), h, AZ);
+      T(String(i+1), X[0], y+9, 9, false, c, "c", cw(0));
+      const nm = (m.nome || "(sem nome)") + (m.ferias ? " – FÉRIAS" : ""); T(nm, 93.9, yb, fit(nm,9,fb,cw(1)-6), fb, c);
+      ls.forEach((L,k)=>linhaDesenha(L, esp, 271.8, yb - (ls.length-1-k)*10.5, 9, cw(2)-8, false, 7.5, 9.8));
+      T(m[oth], X[3], y+9, fit(m[oth],9,false,cw(3)-6), false, c, "c", cw(3));
+      hit("mon", i, X[0], y, TW, h); y += h; });
+    if (q.ferias){ R(X[0], y, TW, 13.6, "#fff"); T(q.ferias, 47.3, y+9.4, fit(q.ferias,9,true,TW-6), true); hit("fer", null, X[0], y, TW, 13.6); y += 13.6; }
+    fimTab = y; y += 17.1;
+    const FX = 50.3, FW = 517.4;
+    T("2.ESCALA DE FUNÇÕES", 36, y, 9.8, true, NAV); y += 4.5;
+    R(FX, y, FW, 30.1, NAV2); T("ESCALA DE FUNÇÕES", FX, y+16.5, 9.8, true, "#fff", "c", FW); y += 30.1;
+    funs.forEach((f,i)=>{ const s = qmFunTxt(f) || "(função)", z = fit(s,9.8,false,FW-10); R(FX, y, FW, 13.6, "#fff");
+      const w = T(s, FX, y+10.4, z, false, "#000", "c", FW - (ed && !f.nome ? medir(" - quem?", z, false) : 0));
+      if (ed && !f.nome) T(" - quem?", FX + (FW - medir(" - quem?", z, false) + w)/2, y+10.4, z, false, VERM);
+      hit("fun", i, FX, y, FW, 13.6); y += 13.6; });
+    y = (q.extras||[]).length ? extras(48, 516.7, y + 8.4) : y + 4;
+    y += 10.5; const ini = y;
+    if (atn.length){ T("ATENÇÃO!!!", 50.3, y, 9.8, true, VERM); y += 13.5; }
+    if (atn.length || obs.length){ const yo = y; T("OBSERVAÇÕES DA ESCALA:", 50.3, y, 9.7, true, "#222"); y += 11.3;
+      if (atn.length){ atn.forEach(l=>{ y = par([{t:"- "}].concat(qmRuns(l)).map(r=>Object.assign({}, r, {c:VERM})), 50.3, y, 526.1, 9.8, 11.3) + 11.3; }); hit("atn", null, X[0], ini-9, TW, y - ini); }
+      obs.forEach(l=>{ y = par([{t:"- "}].concat(qmRuns(l)), 50.3, y, 526.1, 9.8, 11.3) + 11.3; }); if (obs.length) hit("obs", null, X[0], yo-9, TW, y - yo); y -= 11.3; }
+    else y -= 10.5;
+    y += 34.5; if (a.nome) centroRuns(qmRuns(a.nome), y, 9.8); T(a.cargo, 0, y+13.3, 9.8, false, "#000", "c", W);
+    if (a.nome || a.cargo) hit("ass", null, 110, y-10, W-220, 28);
+  }
+  // não coube numa página: reduz tudo por igual (o documento é sempre de uma folha)
+  const fundo = Math.max(...it.map(o=>o.k==="r" ? o.y+o.h : o.y+3), 0);
+  if (fundo > H - 24){ const k = (H - 24)/fundo, sx = v => W/2 + (v - W/2)*k;
+    it.forEach(o=>{ o.x = sx(o.x); o.y *= k; if (o.k==="r"){ o.w *= k; o.h *= k; } else o.z *= k; });
+    hits.forEach(o=>{ o.x = sx(o.x); o.y *= k; o.w *= k; o.h *= k; }); }
+  return {W, H, it, hits, fimTab};
+}
+// medida dos textos na tela (a mesma fonte da folha)
+let qmCtx = null;
+function qmMedirTela(s, z, b){ if (!qmCtx) qmCtx = document.createElement("canvas").getContext("2d");
+  qmCtx.font = `${b?"700 ":""}${z}px Arial, Helvetica, "Liberation Sans", Arimo, sans-serif`; return qmCtx.measureText(String(s)).width; }
+const qmN = v => Math.round(v*100)/100;
+const QM_ROTULO = {of:"Oficial de Dia", mon:"monitor", fer:"linha de férias", fun:"função", ext:"quadro extra", atn:"atenção", obs:"observações", ass:"assinatura"};
+function qmCaixaDe(d, q, s){
+  const own = q.gu==="ALFA" ? "a" : "b", oth = own==="a" ? "b" : "a", O = own.toUpperCase(), T = oth.toUpperCase(), i = s.i;
+  const mons = q.mons||[], prontos = qmProntos(q).map(m=>m.nome), usos = n => (q.funcoes||[]).filter(f=>f.nome===n).length;
+  const negrito = '<p class="hint">Para negrito, escreva entre dois asteriscos: **assim**.</p>';
+  if (s.t==="of") return qmCaixa(`${qmInp("oficial", q.oficial, "Oficial de Dia", servDia(d).oficial || "1º TEN FULANO", true)}<p class="hint">Em branco, vale o da escala dos oficiais${servDia(d).oficial ? ` (${esc(servDia(d).oficial)})` : ""}.</p><div class="qm-cx-bts">${qmPronto}</div>`);
+  if (s.t==="mon" && mons[i]){ const m = mons[i];
+    return qmCaixa(`<div class="qm-g">${qmInp(`mons.${i}.nome`, m.nome, "Graduação e nome", "3º SGT FULANO", true)}
         ${qmInp(`mons.${i}.${own}`, m[own], `Pelotão ${O}`, "15º")}${qmInp(`mons.${i}.${oth}`, m[oth], `Pelotão ${T}`, "16º")}
         ${qmInp(`mons.${i}.nota`, m.nota, "Aviso amarelo (opcional)", "Respondendo pelo 10º até 2/1/2027", true)}</div>
       <div class="qm-cx-bts"><button type="button" class="btn sm${m.ferias?" warn":""}" data-qm-act="ferias" data-i="${i}">${m.ferias ? "Voltou das férias" : "Está de férias"}</button>
         <button type="button" class="btn sm" data-qm-act="sobe" data-i="${i}"${i?"":" disabled"} aria-label="Subir na antiguidade">↑</button><button type="button" class="btn sm" data-qm-act="desce" data-i="${i}"${i<mons.length-1?"":" disabled"} aria-label="Descer na antiguidade">↓</button>
-        <button type="button" class="btn sm" data-qm-act="add-mon" data-i="${i}">+ Monitor abaixo</button><button type="button" class="btn sm perigo" data-qm-act="del-mon" data-i="${i}">Tirar</button>${qmPronto}</div>`)}</td></tr>`;
-  });
-  if (!mons.length) h += `<tr><td colspan="4" class="qm-vz">${ed ? "Nenhum monitor ainda. Toque em “+ Monitor”." : "Nenhum monitor."}</td></tr>`;
-  if (q.ferias || ed) h += `<tr${toca("fer")}><td colspan="4" class="qm-ferl">${esc(q.ferias || (ed ? "+ Linha de férias (toque para escrever)" : ""))}</td></tr>`;
-  if (eh("fer")) h += `<tr class="qm-edrow"><td colspan="4">${qmCaixa(`${qmInp("ferias", q.ferias, "Linha de férias", "FÉRIAS DE 3/12 A 02/01/2027: 2º SGT FULANO", true)}<div class="qm-cx-bts">${qmPronto}</div>`)}</td></tr>`;
-  h += `</tbody></table>${mais("add-mon", "+ Monitor")}
-    <p class="qm-sec">2. ESCALA DE FUNÇÕES</p>
-    <table class="qm-tb qm-fun"><thead><tr><th>ESCALA DE FUNÇÕES</th></tr></thead><tbody>`;
-  (q.funcoes||[]).forEach((f,i)=>{
-    h += `<tr class="${eh("fun",i)?"qm-on":""}"${toca("fun",i)}><td>${esc(f.f||"(função)")}${f.nome?" - "+esc(f.nome):ed?' - <span class="qm-falta">quem?</span>':""}</td></tr>`;
-    if (eh("fun",i)) h += `<tr class="qm-edrow"><td>${qmCaixa(`${qmInp(`funcoes.${i}.f`, f.f, "Função", "FISCAL ANEXO 1", true)}
+        <button type="button" class="btn sm" data-qm-act="add-mon" data-i="${i}">+ Monitor abaixo</button><button type="button" class="btn sm perigo" data-qm-act="del-mon" data-i="${i}">Tirar</button>${qmPronto}</div>`); }
+  if (s.t==="fer") return qmCaixa(`${qmInp("ferias", q.ferias, "Linha de férias", "FÉRIAS DE 3/12 A 02/01/2027: 2º SGT FULANO", true)}<p class="hint">Apague o texto para tirar a linha.</p><div class="qm-cx-bts">${qmPronto}</div>`);
+  if (s.t==="fun" && (q.funcoes||[])[i]){ const f = q.funcoes[i];
+    return qmCaixa(`${qmInp(`funcoes.${i}.f`, f.f, "Função", "FISCAL ANEXO 1", true)}
       <span class="qm-rot">Quem faz (toque para escolher)</span><div class="qm-chips">${prontos.map(n=>`<button type="button" class="qm-chip${f.nome===n?" on":""}" data-qm-act="fun-quem" data-i="${i}" data-nome="${esc(n)}">${esc(n)}${usos(n) && f.nome!==n ? ` <small>· ${usos(n)} função</small>` : ""}</button>`).join("") || '<span class="hint">Coloque os monitores primeiro.</span>'}</div>
       ${qmInp(`funcoes.${i}.nome`, f.nome, "Ou escreva outro nome", "", true)}
-      <div class="qm-cx-bts"><button type="button" class="btn sm perigo" data-qm-act="del-fun" data-i="${i}">Tirar função</button>${qmPronto}</div>`)}</td></tr>`;
-  });
-  h += `</tbody></table>${mais("add-fun", "+ Função")}`;
-  (q.extras||[]).forEach((x,i)=>{
-    h += `<table class="qm-tb qm-ext${eh("ext",i)?" qm-on":""}"${toca("ext",i)}><thead><tr><th>${esc(x.tit||"(título)")}${x.so&&ed?' <small class="qm-so">só neste dia</small>':""}</th></tr>${x.sub?`<tr><th>${esc(x.sub)}</th></tr>`:""}</thead>
-      <tbody>${qmLinhas(x.linhas).map(l=>`<tr><td>${esc(l)}</td></tr>`).join("") || (ed ? '<tr><td class="qm-vz">toque para escrever os nomes</td></tr>' : "")}</tbody></table>`;
-    if (eh("ext",i)) h += qmCaixa(`<div class="qm-g">${qmInp(`extras.${i}.tit`, x.tit, "Título", "ESTANDE DE TIRO – IESP", true)}${qmInp(`extras.${i}.sub`, x.sub, "Linha de baixo", "HORÁRIO 5:45H NO CFAP", true)}</div>
+      <div class="qm-cx-bts"><button type="button" class="btn sm perigo" data-qm-act="del-fun" data-i="${i}">Tirar função</button>${qmPronto}</div>`); }
+  if (s.t==="ext" && (q.extras||[])[i]){ const x = q.extras[i];
+    return qmCaixa(`<div class="qm-g">${qmInp(`extras.${i}.tit`, x.tit, "Título", "ESTANDE DE TIRO – IESP", true)}${qmInp(`extras.${i}.sub`, x.sub, "Linha de baixo", "HORÁRIO 5:45H NO CFAP", true)}</div>
       ${qmTxt(`extras.${i}.linhas`, x.linhas, "Nomes (um por linha)", "1º TEN FULANO\n3º SGT BELTRANO")}
       <label class="qm-chk"><input type="checkbox" data-qm="extras.${i}.so"${x.so?" checked":""}> Só neste dia (não passa para os próximos quadros)</label>
-      <div class="qm-cx-bts"><button type="button" class="btn sm perigo" data-qm-act="del-ext" data-i="${i}">Tirar este quadro</button>${qmPronto}</div>`);
-  });
-  h += mais("add-ext", "+ Quadro extra (ex.: Estande de tiro)");
-  const atn = qmLinhas(q.atencao), obs = qmLinhas(q.obs);
-  if (atn.length || ed) h += `<div class="qm-bloco${eh("atn")?" qm-on":""}"${toca("atn")}>${atn.length ? `<p class="qm-atn"><b>ATENÇÃO!!!</b></p>${atn.map(l=>`<p class="qm-atn">- ${esc(l)}</p>`).join("")}` : '<p class="qm-vz">+ Atenção (sai em vermelho)</p>'}</div>`;
-  if (eh("atn")) h += qmCaixa(`${qmTxt("atencao", q.atencao, "Atenção (uma por linha, sai em vermelho)", "")}<div class="qm-cx-bts">${qmPronto}</div>`);
-  if (obs.length || ed) h += `<div class="qm-bloco${eh("obs")?" qm-on":""}"${toca("obs")}>${obs.length ? `<p class="qm-obs"><b>OBSERVAÇÕES DA ESCALA:</b></p>${obs.map(l=>`<p class="qm-obs">- ${esc(l)}</p>`).join("")}` : '<p class="qm-vz">+ Observações</p>'}</div>`;
-  if (eh("obs")) h += qmCaixa(`${qmTxt("obs", q.obs, "Observações da escala (uma por linha)", "")}<div class="qm-cx-bts">${qmPronto}</div>`);
-  const a = q.assin || {};
-  h += `<div class="qm-ass${eh("ass")?" qm-on":""}"${toca("ass")}>${a.nome ? `<b>${esc(a.nome)}</b><br>` : ed ? '<span class="qm-vz">+ Nome de quem assina</span><br>' : ""}${esc(a.cargo || "")}</div>`;
-  if (eh("ass")) h += qmCaixa(`<div class="qm-g">${qmInp("assin.nome", a.nome, "Quem assina", "NOME – POSTO", true)}${qmInp("assin.cargo", a.cargo, "Cargo", "Chefe do Corpo de Alunos", true)}</div><div class="qm-cx-bts">${qmPronto}</div>`);
-  return h + `</div>`;
+      <div class="qm-cx-bts"><button type="button" class="btn sm perigo" data-qm-act="del-ext" data-i="${i}">Tirar este quadro</button>${qmPronto}</div>`); }
+  if (s.t==="atn") return qmCaixa(`${qmTxt("atencao", q.atencao, "Atenção (uma por linha, sai em vermelho)", "Os militares em instrução… UNIFORME 5ºA2")}${negrito}<div class="qm-cx-bts">${qmPronto}</div>`);
+  if (s.t==="obs") return qmCaixa(`${qmTxt("obs", q.obs, "Observações da escala (uma por linha)", "")}${negrito}<div class="qm-cx-bts">${qmPronto}</div>`);
+  if (s.t==="ass"){ const a = q.assin || {}; return qmCaixa(`<div class="qm-g">${qmInp("assin.nome", a.nome, "Quem assina", "NOME **SOBRENOME** – POSTO", true)}${qmInp("assin.cargo", a.cargo, "Cargo", "Chefe do Corpo de Alunos", true)}</div>${negrito}<div class="qm-cx-bts">${qmPronto}</div>`); }
+  return "";
+}
+// a folha na tela: igual ao PDF; toque numa parte para ajustar ali mesmo
+function qmFolha(d, q, ed){
+  const L = qmLayout(d, q, qmMedirTela, ed), s = ed ? (ui.qmSel || null) : null, zoom = ui.qmZoom || 1;
+  let g = `<rect x="0" y="0" width="${L.W}" height="${L.H}" fill="#fff"/>`;
+  L.it.forEach(o=>{ g += o.k==="r"
+    ? `<rect x="${qmN(o.x)}" y="${qmN(o.y)}" width="${qmN(o.w)}" height="${qmN(o.h)}" fill="${o.f||"none"}"${o.s?' stroke="#000" stroke-width=".5"':""}/>`
+    : `<text x="${qmN(o.x)}" y="${qmN(o.y)}" font-size="${qmN(o.z)}"${o.b?' font-weight="700"':""} fill="${o.c}">${esc(o.s)}</text>`; });
+  let alvo = null;
+  if (ed) L.hits.forEach(o=>{ const on = s && s.t===o.t && (o.i==null || s.i===o.i); if (on) alvo = o;
+    g += `<rect class="qm-hit${on?" on":""}" data-qm-sel="${o.t}"${o.i!=null?` data-i="${o.i}"`:""} tabindex="0" role="button" aria-label="Ajustar ${QM_ROTULO[o.t]}${o.i!=null?" "+(o.i+1):""}" x="${qmN(o.x)}" y="${qmN(o.y)}" width="${qmN(o.w)}" height="${qmN(o.h)}"/>`; });
+  const cx = s ? qmCaixaDe(d, q, s) : "";
+  let h = `<div class="qm-zoom${zoom>1?" ampliado":""}" id="qm-zoom"><div class="qm-papel" style="width:${zoom*100}%;max-width:${Math.round(L.W*1.45*zoom)}px">
+    <svg class="qm-svg" viewBox="0 0 ${L.W} ${L.H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Quadro de missões de ${fmt(d)} – GU ${esc(q.gu)}">${g}</svg>
+    ${cx && alvo ? `<div class="qm-pop" style="top:${qmN((alvo.y+alvo.h)/L.H*100)}%">${cx}</div>` : ""}</div></div>`;
+  if (cx && !alvo) h += `<div class="qm-pop-solta">${cx}</div>`;
+  if (ed){ const bt = (act, txt, sel) => `<button type="button" class="btn sm ghost" ${sel ? `data-qm-sel="${sel}"` : `data-qm-act="${act}"`}>${txt}</button>`;
+    h += `<div class="qm-mais-bts">${bt("add-mon","+ Monitor")}${bt("add-fun","+ Função")}${bt("add-ext","+ Quadro extra (ex.: estande)")}
+      ${q.ferias ? "" : bt("", "+ Linha de férias", "fer")}${qmLinhas(q.atencao).length ? "" : bt("", "+ Atenção (vermelho)", "atn")}
+      ${qmLinhas(q.obs).length ? "" : bt("", "+ Observações", "obs")}${(q.assin||{}).nome ? "" : bt("", "+ Quem assina", "ass")}</div>`; }
+  return h;
 }
 function vMissoes(){
   const d = ui.qmData || hoje(), w = parse(d).getDay(), {q, salvo, de} = qmBase(d), P = qmProntos(q).length;
@@ -1574,7 +1695,10 @@ function vMissoes(){
   h += `<div class="toolbar"><span class="qm-gu ${q.gu==="ALFA"?"alfa":"bravo"}">GU ${esc(q.gu)}</span><span class="pill info">${P} pronto${P===1?"":"s"}</span>
     ${pub ? '<span class="pill ok">Publicado</span>' : podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-qm-act="publicar">Marcar como publicado</button>' : '<span class="pill warn">Rascunho</span>'}
     <span style="flex:1"></span><button class="btn grande" data-qm-act="pdf">Baixar PDF</button></div>`;
-  if (podeEscrever) h += `<p class="hint qm-dica">✎ Toque numa linha do documento para ajustar: nome, pelotões, férias, quem faz cada função… Tudo salva sozinho.${pub ? "" : ""} ${podeEscrever ? '<button type="button" class="btn sm ghost" data-qm-act="desfazer">Gerar de novo</button>' : ""}</p>`;
+  const zm = ui.qmZoom || 1;
+  h += `<div class="qm-dica">${podeEscrever ? '<p class="hint">✎ Toque numa parte do documento para ajustar ali mesmo. Tudo salva sozinho.</p>' : ""}
+    <span class="qm-zbts" role="group" aria-label="Tamanho da folha"><button type="button" class="btn sm ghost" data-qm-act="zoom" data-n="-0.5"${zm<=1?" disabled":""} aria-label="Diminuir">−</button><span>${Math.round(zm*100)}%</span><button type="button" class="btn sm ghost" data-qm-act="zoom" data-n="0.5"${zm>=3?" disabled":""} aria-label="Aumentar">+</button></span>
+    ${podeEscrever ? '<button type="button" class="btn sm ghost" data-qm-act="desfazer">Gerar de novo</button>' : ""}</div>`;
   return h + qmFolha(d, q, podeEscrever);
 }
 function qmSet(o, path, val){ const ks = path.split("."); let x = o;
@@ -1590,7 +1714,7 @@ document.addEventListener("change", async ev=>{
 function qmSelecionar(el){ const t = el.dataset.qmSel, i = el.dataset.i != null ? +el.dataset.i : null;
   const s = ui.qmSel || {}; ui.qmSel = (s.t===t && s.i===i) ? null : {t, i}; render();
   const cx = document.querySelector(".qm-caixa input, .qm-caixa textarea"); if (cx && ui.qmSel && !/^(fun)$/.test(t)) cx.focus({preventScroll:true});
-  const c = document.querySelector(".qm-caixa"); if (c) c.scrollIntoView({block:"nearest", behavior:"smooth"}); }
+  const c = document.querySelector(".qm-caixa"); if (c) c.scrollIntoView({block:"nearest", inline:"nearest", behavior:"smooth"}); }
 document.addEventListener("keydown", ev=>{ const el = ev.target.closest && ev.target.closest("[data-qm-sel]"); if (el && (ev.key==="Enter" || ev.key===" ")){ ev.preventDefault(); qmSelecionar(el); } });
 document.addEventListener("click", async ev=>{
   const sel = ev.target.closest("[data-qm-sel]"); if (sel && !ev.target.closest("[data-qm-act]")){ qmSelecionar(sel); return; }
@@ -1600,6 +1724,7 @@ document.addEventListener("click", async ev=>{
   if (act==="ir"){ ui.qmData = b.dataset.d; ui.qmSel = null; render(); return; }
   if (act==="hoje"){ ui.qmData = hoje(); ui.qmSel = null; render(); return; }
   if (act==="fechar"){ ui.qmSel = null; render(); return; }
+  if (act==="zoom"){ ui.qmZoom = Math.max(1, Math.min(3, (ui.qmZoom||1) + +b.dataset.n)); render(); return; }
   if (act==="pdf"){ await qmBaixar(d); return; }
   if ((act==="desfazer" || act.startsWith("del-")) && !b.hasAttribute("data-armed")){
     const tx = b.textContent; b.setAttribute("data-armed",""); b.textContent = act==="desfazer" ? "Confirmar? (perde os ajustes deste dia)" : "Confirmar?";
@@ -1629,47 +1754,18 @@ async function qmAuto(){
   for (const d of [hoje(), addDias(hoje(),1)]){ if (qmGerado(d)) continue; const {q, de} = qmBase(d); if (!de) continue; q.situacao = "rascunho"; S.mis.dias[d] = copia(q); n++; }
   if (n) try { await salvarMis(); } catch(err){ console.error(err); }
 }
-// ---- PDF no layout do documento (Word) do Corpo de Alunos
+// ---- PDF: a mesma folha da tela (qmLayout), em pontos, folha A4 (BRAVO) ou Carta (ALFA)
 function montarQM(d, q){
-  const { jsPDF } = window.jspdf, doc = new jsPDF({unit:"mm", format:"a4"});
-  const W = 210, M = 14, AZ = [23,54,93], VERM = [192,0,0], AZC = [218,238,243], LIL = [229,223,236], LAR = [248,203,173], AMA = [255,255,0];
-  const own = q.gu==="ALFA" ? "a" : "b", oth = own==="a" ? "b" : "a", mons = (q.mons||[]).filter(m=>m.nome), P = qmProntos(q).length;
-  const linhas = t => String(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
-  const tx = s => String(s||"").replace(/[–—]/g, "-");
-  let y = 14;
-  doc.setFont("helvetica","bold"); doc.setFontSize(12.5); doc.setTextColor(...AZ);
-  doc.text(tx(`QUADRO DE MISSÕES DO DIA ${qmData(d)} - GU ${q.gu}`), W/2, y, {align:"center"}); y += 6;
-  doc.setFontSize(10); doc.setTextColor(...VERM); doc.text(tx(`OFICIAL DE DIA: ${qmOficial(d, q) || "-"}`), W/2, y, {align:"center"}); y += 7;
-  doc.setFontSize(9); doc.setTextColor(...AZ); doc.text(tx(`1. DISTRIBUIÇÃO DOS PELOTÕES (GU ${q.gu}) - EFETIVO: ${P} PRONTOS em antiguidade`), M, y); y += 2;
-  const corpo = mons.map((m,i)=>[String(i+1), tx(m.nome + (m.ferias ? " - FÉRIAS" : "")), tx(m[own]||""), tx(m[oth]||"")]);
-  if (q.ferias) corpo.push([{content: tx(q.ferias), colSpan:4, styles:{fillColor:LAR, fontStyle:"bold", halign:"left", textColor:[0,0,0]}}]);
-  doc.autoTable({startY:y, margin:{left:M, right:M}, theme:"grid",
-    head:[["Antig.", "Graduação e Nome", `Pelotão ${own.toUpperCase()}`, `Pelotão ${oth.toUpperCase()}`]], body:corpo,
-    styles:{font:"helvetica", fontSize:8, cellPadding:{top:1.2, bottom:1.2, left:2, right:2}, halign:"center", valign:"top", lineColor:[0,0,0], lineWidth:0.15, textColor:[0,0,0]},
-    headStyles:{fillColor:AZ, textColor:[255,255,255], fontStyle:"bold"},
-    columnStyles:{0:{cellWidth:16}, 1:{cellWidth:62, halign:"left"}, 2:{fillColor:AZC}, 3:{fillColor:LIL}},
-    didParseCell:h=>{ if (h.section!=="body" || h.row.index>=mons.length) return; const m = mons[h.row.index];
-      if (m.ferias){ h.cell.styles.textColor = VERM; h.cell.styles.fontStyle = "bold"; }
-      if (m.nota) h.cell.styles.minCellHeight = 9; },
-    didDrawCell:h=>{ if (h.section!=="body" || h.column.index!==2 || h.row.index>=mons.length) return; const m = mons[h.row.index]; if (!m.nota) return;
-      doc.setFontSize(6.8); doc.setFont("helvetica","bold"); const t = tx(m.nota), w = doc.getTextWidth(t) + 2, cx = h.cell.x + h.cell.width/2, yy = h.cell.y + h.cell.height - 2.2;
-      doc.setFillColor(...AMA); doc.rect(cx - w/2, yy - 2.6, w, 3.4, "F"); doc.setTextColor(0,0,0); doc.text(t, cx, yy, {align:"center"}); }});
-  y = doc.lastAutoTable.finalY + 6;
-  doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(...AZ); doc.text("2. ESCALA DE FUNÇÕES", M, y); y += 2;
-  const fun = (q.funcoes||[]).filter(f=>f.f||f.nome).map(f=>[tx(f.f + (f.nome ? " - " + f.nome : ""))]);
-  const tab = (head, body, extra) => { doc.autoTable(Object.assign({startY:y, margin:{left:M, right:M}, theme:"grid", head, body,
-      styles:{font:"helvetica", fontSize:8.5, cellPadding:1.3, halign:"center", lineColor:[0,0,0], lineWidth:0.15, textColor:[0,0,0]},
-      headStyles:{fillColor:AZ, textColor:[255,255,255], fontStyle:"bold", halign:"center"}}, extra||{})); y = doc.lastAutoTable.finalY + 4; };
-  tab([["ESCALA DE FUNÇÕES"]], fun.length ? fun : [["-"]]);
-  (q.extras||[]).forEach(x=>{ const h = [[tx(x.tit||"")]]; if (x.sub) h.push([tx(x.sub)]); tab(h, linhas(x.linhas).map(l=>[tx(l)])); });
-  const par = (t, cor, neg) => { doc.setFont("helvetica", neg ? "bold" : "normal"); doc.setFontSize(9); doc.setTextColor(...cor);
-    doc.splitTextToSize(tx(t), W - 2*M).forEach(l=>{ doc.text(l, M, y); y += 4; }); };
-  if (linhas(q.atencao).length){ y += 1; par("ATENÇÃO!!!", VERM, true); linhas(q.atencao).forEach(l=>par("- " + l, VERM)); }
-  if (linhas(q.obs).length){ y += 1; par("OBSERVAÇÕES DA ESCALA:", [0,0,0], true); linhas(q.obs).forEach(l=>par("- " + l, [0,0,0])); }
-  const a = q.assin || {}; y = Math.max(y + 12, 262);
-  doc.setTextColor(0,0,0); doc.setFontSize(9);
-  if (a.nome){ doc.setFont("helvetica","bold"); doc.text(tx(a.nome), W/2, y, {align:"center"}); y += 4.5; }
-  if (a.cargo){ doc.setFont("helvetica","normal"); doc.text(tx(a.cargo), W/2, y, {align:"center"}); }
+  const { jsPDF } = window.jspdf, doc = new jsPDF({unit:"pt", format: q.gu==="ALFA" ? "letter" : "a4"});
+  // largura letra por letra: o jsPDF mede com kerning mas desenha sem; somando as letras, a medida bate com o desenho
+  const cache = {}, medir = (s, z, b) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(10);
+    return [...String(s)].reduce((t,ch)=>{ const k = (b?"b":"n")+ch; if (cache[k]==null) cache[k] = doc.getTextWidth(ch); return t + cache[k]; }, 0) * z / 10; };
+  const L = qmLayout(d, q, medir, false);
+  doc.setLineWidth(0.5); doc.setDrawColor(0,0,0);
+  L.it.forEach(o=>{
+    if (o.k==="r"){ if (o.f) doc.setFillColor(o.f); doc.rect(o.x, o.y, o.w, o.h, o.f && o.s ? "FD" : o.f ? "F" : "S"); }
+    else { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.z); doc.setTextColor(o.c); doc.text(String(o.s), o.x, o.y); }
+  });
   return doc.output("blob");
 }
 async function qmBaixar(d){
