@@ -517,6 +517,9 @@ a.db-t:hover{border-color:var(--ouro)}
 .db-esc-am b{color:var(--t1);font-weight:600}
 @media (max-width:640px){.db-esc-gs{grid-template-columns:repeat(2,minmax(0,1fr))}.db-esc-g:last-child{grid-column:1/-1}}
 @media (max-width:1000px){.s4{grid-column:1/-1}.db-kpi2.s4{grid-column:span 6}.db-kpi2.s4:last-of-type{grid-column:1/-1}}
+.db-ofs{display:flex;flex-direction:column;gap:4px;font-size:.84rem;color:var(--t2);border-top:1px solid var(--t-ln);padding-top:8px;margin-top:4px}
+.db-of-g b{color:var(--t1);font-weight:600;margin-right:4px}.db-of-g.ferias b,.db-of-g.afast b{color:var(--verm)}.db-of-g.folga b{color:var(--t-ok)}
+.db-esc-gs{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))!important}
 #db-tip{position:fixed;z-index:60;pointer-events:none;background:#060a22;color:#fff;border:1px solid #3a4685;border-radius:6px;padding:5px 9px;font-size:.8rem;max-width:min(320px,90vw);box-shadow:0 4px 14px rgba(0,0,0,.4)}
 @media (max-width:1000px){.s3{grid-column:span 6}.s4,.s6,.s8{grid-column:1/-1}}
 @media (max-width:640px){.dsb{gap:8px}.db-t{padding:10px 11px}.db-num{font-size:2rem}.db-num.md{font-size:1.4rem}
@@ -1468,15 +1471,18 @@ function vInicio(){
     <a class="db-t s4 db-kpi2" href="#documento" data-act="ir" data-d="${am}"><h2>Escala de amanhã</h2><span class="db-num md">${DIAS_C[parse(am).getDay()]} ${fmt(am)}</span>
       <span class="db-tag ${stAm[1]}">${stAm[0]}</span>${dxAm ? `<span class="db-sb">Dispositivo ${dxAm}</span>` : ""}</a>`;
   // ---- escalados hoje (oficiais, adjunto e monitores) — primeiro quadro
-  const ocH = (S.serv.ocorr||{})[d] || {}, svAm = servDia(am), ofAm = (eAm && eAm.oficial) || svAm.oficial;
+  const ofq = oficiaisNoDia(d), ocH = (S.serv.ocorr||{})[d] || {}, svAm = servDia(am), ofAm = (eAm && eAm.oficial) || svAm.oficial;
   const pessoa = nome => { const o = ocH[nome] || {}, st = o.s==="faltou" ? `<span class="db-tag crit">faltou</span>` : o.s==="subst" ? `<span class="db-tag warn">substituído${o.por ? " por " + esc(o.por) : ""}</span>` : "";
     return `<li><b>${esc(nome)}</b>${st}</li>`; };
   const grupo = (tit, lista, vazio) => `<div class="db-esc-g"><span class="db-sb">${tit}</span>${lista.length ? `<ul>${lista.map(pessoa).join("")}</ul>` : `<span class="db-vz">${vazio}</span>`}</div>`;
   const escalados = `<a class="db-t s12 db-esc" href="#servico"><h2>Escalados hoje <span class="db-sb">· ${DIAS_C[parse(d).getDay()]} ${fmt(d)}</span></h2><div class="db-esc-gs">
       ${grupo("Oficial de Dia", ofH ? [ofH] : [], (S.serv.listaOf||[]).length ? "—" : "lista dos oficiais não enviada")}
       ${grupo("Adjunto", svH.adjunto ? [svH.adjunto] : [], (S.serv.listaAdj||[]).length ? "—" : "lista dos adjuntos não enviada")}
+      ${ofq && ofq.ops.length ? grupo("Oficial de Operações", ofq.ops, "—") : ""}
       ${grupo(`Monitores${svH.monitores.length ? ` (${svH.monitores.length})` : ""}`, svH.monitores, (S.serv.lista||[]).length ? "—" : "lista dos monitores não enviada")}
-    </div><span class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b> · Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></span></a>`;
+    </div>${ofq ? `<div class="db-ofs">
+      ${[["exp","No expediente"],["secao","A cargo da seção"],["folga","Folga"],["ferias","Férias"],["afast","Licença / afastado"],["outro","Outros"]].filter(([k])=>ofq[k].length)
+        .map(([k,rot])=>`<span class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b> ${esc(ofq[k].map(x=>x.replace(/^\d\s*º?\s*TEN\s+/,"")).join(", "))}</span>`).join("")}</div>` : ""}<span class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b> · Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></span></a>`;
   // ---- 3. semana e companhias
   const sem = `<div class="db-t s6"><h2>Próximos 7 dias</h2><div class="db-sem">${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? `<span class="db-tag crit">não gerada</span>` : e.situacao==="publicada" ? `<span class="db-tag ok">publicada</span>` : `<span class="db-tag warn">rascunho</span>`;
@@ -1494,7 +1500,7 @@ function vInicio(){
   const tO = Object.entries(tC).sort((a,b)=>b[1]-a[1]), tipos = tO.slice(0,5).map(([t,q],k)=>({rot:t, v:q, cor:DB_CORES[k]}));
   if (tO.length > 5) tipos.push({rot:"OUTROS", v: tO.slice(5).reduce((s,x)=>s+x[1],0), cor:"#8a93b8"});
   const graf = `<div class="db-t s8"><h2>Alunos fora · últimos 30 dias</h2><span class="db-sb">Média: ${nBR(med)} por dia</span>
-      ${dbLinhas([{nome:"Alunos fora", cor:"#f2c921", vals:v30}], d30.map(x=>fmt(x).slice(0,5)), {area:true, media:med, W:820, H:230})}</div>
+      ${dbLinhas([{nome:"Alunos fora", cor:"#f2c921", vals:v30}], d30.map(x=>fmt(x).slice(0,5)), {area:true, media:med, W: innerWidth<700 ? 420 : 820, H: innerWidth<700 ? 190 : 230})}</div>
     <div class="db-t s4"><h2>Alterações hoje, por tipo</h2>${dbRosca(tipos, String(altH.length), "hoje")}</div>`;
   return `<section class="dsb" aria-label="Painel do CFAP">${cab}${escalados}${avisos}${kpis}${sem}${cias}${graf}</section><div id="db-tip" role="tooltip" hidden></div>`;
 }
@@ -1613,9 +1619,136 @@ function parseMonitores(texto){
   });
   return out;
 }
+/* ===================== Quadro mensal dos oficiais (EXPED., OF DE DIA, FOLGA, FÉRIAS, OF DE OPERAÇÕES…) ===================== */
+const RX_POSTO_OF = /^\s*(?:(?:TEN(?:ENTE)?[\s-]*)?CEL|MAJ|CAP|[12]\s*[º°O]?\s*TEN|ASP(?:\s*OF)?|SUB[\s-]*TEN|[123]\s*[º°O]?\s*SGT)\b/i;
+const RX_DDMM = /^(\d{1,2})\/(\d{1,2})$/;
+// tipo de cada situação do quadro (o texto original fica guardado)
+function sitOf(t){
+  const u = String(t||"").toUpperCase();
+  if (/OPERA/.test(u)) return "ops";
+  if (/OF\.?\s*DE\s*DIA|OFICIAL\s*DE\s*DIA/.test(u)) return "of";
+  if (/EXPED/.test(u)) return "exp";
+  if (/FOLGA/.test(u)) return "folga";
+  if (/F[ÉE]RIAS/.test(u)) return "ferias";
+  if (/LICEN|DISPENSA|ATESTADO|LUTO|N[ÚU]PCIAS|TRATAMENTO|MISS[ÃA]O|CURSO/.test(u)) return "afast";
+  if (/CARGO\s*DA\s*SE/.test(u)) return "secao";
+  return u.trim() ? "outro" : "";
+}
+// linhas e colunas de um PDF, pela posição do texto na folha
+async function tabelaPdf(buf){
+  const pdf = await window.pdfjsLib.getDocument({data:new Uint8Array(buf), disableWorker:true}).promise, linhas = [];
+  let titulo = "";
+  for (let pg=1; pg<=pdf.numPages; pg++){
+    const its = (await (await pdf.getPage(pg)).getTextContent()).items.filter(i=>i.str.trim())
+      .map(i=>({s:i.str.trim(), x:i.transform[4], y:i.transform[5], w:i.width||0}));
+    if (pg===1) titulo = its.filter(i=>/ESCALA|DEZEMBRO|JANEIRO|FEVEREIRO|MAR[ÇC]O|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|20\d\d/i.test(i.s)).slice(0,3).map(i=>i.s).join(" ");
+    // agrupa em linhas de texto (mesma altura)
+    const ys = [];
+    its.sort((a,b)=>b.y-a.y || a.x-b.x).forEach(i=>{ const l = ys.find(l=>Math.abs(l.y-i.y)<2.5); if (l) l.its.push(i); else ys.push({y:i.y, its:[i]}); });
+    // junta pedaços da mesma palavra/célula (o PDF quebra "1º", "TEN", "VALDEIR" e "01", "/", "12")
+    ys.forEach(l=>{ const o = []; l.its.sort((a,b)=>a.x-b.x).forEach(i=>{ const u = o[o.length-1];
+        if (u && i.x - (u.x+u.w) < 6){ u.s += (i.x - (u.x+u.w) > 1 ? " " : "") + i.s; u.w = i.x + i.w - u.x; } else o.push({...i}); });
+      l.its = o.filter(i=>!/^(SEG|TER|QUA|QUI|SEX|S[ÁA]B|DOM|DATA|OFICIAIS)$/i.test(i.s)); });
+    // cabeçalhos: linhas com 3 ou mais datas dd/mm
+    const cabs = ys.filter(l=>l.its.filter(i=>RX_DDMM.test(i.s)).length>=3);
+    cabs.forEach((cab, k)=>{
+      const cols = cab.its.filter(i=>RX_DDMM.test(i.s)).map(i=>({d:i.s, c:i.x+i.w/2})).sort((a,b)=>a.c-b.c);
+      const passo = cols.length>1 ? (cols[cols.length-1].c-cols[0].c)/(cols.length-1) : 60, limNome = cols[0].c - passo*0.55;
+      const baixo = k+1<cabs.length ? cabs[k+1].y : -1e9;
+      const area = ys.filter(l=>l.y<cab.y-1 && l.y>baixo+1);
+      // começo de cada oficial: texto da 1ª coluna com posto (1º TEN…)
+      const inicios = [];
+      area.forEach(l=>l.its.forEach(i=>{ if (i.x+i.w/2<limNome && RX_POSTO_OF.test(i.s)) inicios.push({y:l.y, nome:[i.s], cel:cols.map(()=>[])}); }));
+      if (!inicios.length) return;
+      area.forEach(l=>l.its.forEach(i=>{
+        if (i.x+i.w/2<limNome){ if (RX_POSTO_OF.test(i.s) || /^(DATA|OFICIAIS)$/i.test(i.s)) return;
+          const r = inicios.filter(r=>r.y>=l.y-0.5).sort((a,b)=>a.y-b.y)[0]; if (r && r.y-l.y<14) r.nome.push(i.s); return; }
+        const r = inicios.slice().sort((a,b)=>Math.abs(a.y-l.y)-Math.abs(b.y-l.y))[0];
+        // 2ª linha de uma célula (fica abaixo do nome): vai para o oficial de cima
+        const acima = inicios.filter(q=>q.y>=l.y-0.5).sort((a,b)=>a.y-b.y)[0];
+        const alvo = acima && (l.y<r.y) && (acima.y-l.y<14) ? acima : r;
+        const c = cols.map((q,j)=>[Math.abs(q.c-(i.x+i.w/2)), j]).sort((a,b)=>a[0]-b[0])[0][1];
+        alvo.cel[c].push(i.s);
+      }));
+      linhas.push(["DATA", ...cols.map(q=>q.d)]);
+      inicios.forEach(r=>linhas.push([r.nome.join(" "), ...r.cel.map(c=>c.join(" "))]));
+    });
+  }
+  return {linhas, titulo};
+}
+// planilha / Word / texto com colunas → mesma tabela
+function tabelaTexto(texto){
+  return String(texto).split(/\r?\n/).map(l=>l.split(/\s*\|\s*|\t/).map(c=>c.trim())).filter(l=>l.some(Boolean));
+}
+async function tabelaDocx(buf, odt){
+  const zip = await window.JSZip.loadAsync(buf);
+  const xml = await zip.file(odt ? "content.xml" : "word/document.xml").async("string");
+  const ta = document.createElement("textarea"), txt = s => { ta.innerHTML = s.replace(/<\/w:p>|<\/text:p>/g," ").replace(/<[^>]+>/g,""); return ta.value.replace(/\s+/g," ").trim(); };
+  const rx = odt ? [/<table:table-row[\s\S]*?<\/table:table-row>/g, /<table:table-cell[\s\S]*?<\/table:table-cell>|<table:table-cell[^>]*\/>/g]
+                 : [/<w:tr[ >][\s\S]*?<\/w:tr>/g, /<w:tc>[\s\S]*?<\/w:tc>/g];
+  return (xml.match(rx[0])||[]).map(tr=>(tr.match(rx[1])||[]).map(txt));
+}
+// tabela → quadro {data: {oficial: situação}}
+function lerQuadroOf(linhas, base, titulo){
+  const ano0 = +((String(titulo||"").match(/20\d\d/)||[])[0] || base.slice(0,4)), mesT = (()=>{ const m = String(titulo||"").toUpperCase().match(/JANEIRO|FEVEREIRO|MAR[ÇC]O|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO/);
+    return m ? ["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"].indexOf(m[0].replace("MARCO","MARÇO"))+1 : +base.slice(5,7); })();
+  const dataDe = s => { const m = RX_DDMM.exec(String(s).trim()) || /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(String(s).trim()); if (!m) return null;
+    const dd = +m[1], mm = +m[2]; if (dd<1||dd>31||mm<1||mm>12) return null;
+    let y = m[3] ? (+m[3]<100 ? 2000 + +m[3] : +m[3]) : ano0;
+    if (!m[3]){ if (mm - mesT > 6) y--; else if (mesT - mm > 6) y++; }
+    return `${y}-${pad(mm)}-${pad(dd)}`; };
+  const q = {}, nomes = [];
+  let cols = null;
+  linhas.forEach(l=>{
+    const ds = l.map(dataDe);
+    if (ds.filter(Boolean).length < 3 && l.filter((c,j)=>j>0 && String(c||"").trim()).length < 2) return; // linha sem situações (observações, grades)
+    if (ds.filter(Boolean).length >= 3){ cols = ds; return; }
+    if (!cols) return;
+    const ni = l.findIndex(c=>RX_POSTO_OF.test(c)); if (ni<0) return;
+    const nome = l[ni].replace(/\s+/g," ").toUpperCase().replace(/^(\d)\s*[°O]\s*/,"$1º ").trim();
+    if (!nomes.includes(nome)) nomes.push(nome);
+    l.forEach((c,j)=>{ const d = cols[j]; if (!d || j===ni) return; const t = String(c||"").replace(/\s+/g," ").trim().toUpperCase(); if (!t) return;
+      (q[d] = q[d] || {})[nome] = t; });
+  });
+  const dias = Object.keys(q).sort();
+  return {quadro:q, nomes, dias};
+}
+async function quadroDoArquivo(file){
+  const nome = file.name.toLowerCase(), buf = await file.arrayBuffer(), base = hoje();
+  let t = {linhas:[], titulo:""};
+  if (nome.endsWith(".pdf")){ if (!window.pdfjsLib) throw new Error("leitor de PDF indisponível"); t = await tabelaPdf(buf); }
+  else if (nome.endsWith(".docx") || nome.endsWith(".odt")) t.linhas = await tabelaDocx(buf, nome.endsWith(".odt"));
+  else if (/\.(xlsx|xls|ods|csv)$/.test(nome)){ const wb = window.XLSX.read(buf, {type:"array", cellDates:true});
+    const dt = v => v instanceof Date ? `${pad(v.getDate())}/${pad(v.getMonth()+1)}/${v.getFullYear()}` : String(v==null?"":v).trim();
+    wb.SheetNames.forEach(n=>{ t.linhas.push(...window.XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:""}).map(l=>l.map(dt))); }); t.titulo = wb.SheetNames.join(" "); }
+  else t.linhas = tabelaTexto(new TextDecoder().decode(buf));
+  if (!t.titulo) t.titulo = t.linhas.slice(0,3).map(l=>l.join(" ")).join(" ");
+  return lerQuadroOf(t.linhas, base, t.titulo);
+}
+// situação dos oficiais num dia: {of:[], ops:[], exp:[], folga:[], ferias:[], afast:[], secao:[], outro:[]}
+function oficiaisNoDia(d){
+  const q = ((S.serv.quadroOf||{}).dias||{})[d]; if (!q) return null;
+  const r = {of:[], ops:[], exp:[], folga:[], ferias:[], afast:[], secao:[], outro:[]};
+  Object.entries(q).forEach(([n,t])=>{ const s = sitOf(t); if (s) r[s].push(s==="ops" || s==="afast" || s==="outro" ? `${n} (${t.replace(/\s*[–-]\s*OF\.? DE OPERA[ÇC][ÕO]ES/,"")})` : n); });
+  return r;
+}
+
 function vServico(){
   const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje();
   let h = `<div class="pagehead"><div><h1>Servidores do serviço interno</h1></div></div>`;
+  if (p && p.tipo==="quadro"){
+    const q = p.q, dias = q.dias, n = q.nomes.length;
+    return h + `<section class="panel destaque"><h2>Conferir: escala dos oficiais <span class="pill info">${esc(p.nome)}</span></h2>
+      ${dias.length ? `<p class="hint">${n} oficiais, de ${fmt(dias[0])} a ${fmt(dias[dias.length-1])}. Confira o Oficial de Dia de cada dia e toque em <b>Guardar</b>.</p>
+      <div class="tblwrap"><table class="tbl"><thead><tr><th>Dia</th><th>Oficial de Dia</th><th>Oficial de Operações</th><th>Férias / licença / folga</th></tr></thead><tbody>
+      ${dias.map(d=>{ const s = {of:[], ops:[], fora:[]}; Object.entries(q.quadro[d]).forEach(([nm,tx])=>{ const k = sitOf(tx);
+          if (k==="of") s.of.push(nm); else if (k==="ops") s.ops.push(`${nm} (${tx.replace(/\s*[–-]\s*OF\.? DE OPERA[ÇC][ÕO]ES/,"")})`); else if (k==="ferias"||k==="afast"||k==="folga") s.fora.push(`${nm} (${tx.toLowerCase()})`); });
+        return `<tr><th class="num">${DIAS_C[parse(d).getDay()]} ${fmt(d)}</th><td data-rot="Oficial de Dia"><b>${esc(s.of.join(", ")||"—")}</b></td><td data-rot="Oficial de Operações">${esc(s.ops.join(", "))}</td><td data-rot="Férias / licença / folga"><small>${esc(s.fora.join(" · "))}</small></td></tr>`; }).join("")}
+      </tbody></table></div>
+      <div class="toolbar"><button class="btn grande" data-act="quadro-guardar">Guardar escala dos oficiais</button><button class="btn ghost" data-act="mon-cancelar">Cancelar</button></div>
+      <p class="hint">O Oficial de Dia de cada dia entra sozinho na escala. ${(S.serv.listaOf||[]).length ? "" : `A lista dos oficiais também é preenchida com estes ${n}.`}</p>`
+      : `<p class="hint">Não reconheci o quadro neste documento (datas na primeira linha e um oficial por linha). Mande o documento para ajustarmos a leitura.</p><div class="toolbar"><button class="btn ghost" data-act="mon-cancelar">Voltar</button></div>`}</section>`;
+  }
   if (p && p.tipo==="lista"){
     const K = LISTAS[p.chave], ja = (S.serv[p.chave]||[]).length, n = p.linhas.filter(x=>x.marcado && x.nome.trim()).length;
     return h + `<section class="panel destaque"><h2>Conferir: ${K.tit.toLowerCase()} <span class="pill info">${esc(p.nome)}</span></h2>
@@ -1678,6 +1811,13 @@ function vServico(){
       ${L.length && c.modo!=="nao" ? `<p class="muted" style="margin:8px 0 4px;font-size:.85rem">Próximos dias (entra sozinho na escala; o que você mudar na escala vale mais):</p>
       <div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}</details>`;
   };
+  const QO = S.serv.quadroOf || {}, qd = Object.keys(QO.dias||{}).sort(), hj = oficiaisNoDia(base);
+  h += `<section class="panel"><div class="ph"><h2>Escala dos oficiais do mês</h2>${qd.length ? `<span class="pill ok">${fmt(qd[0])} a ${fmt(qd[qd.length-1])}</span>` : '<span class="pill warn">não enviada</span>'}</div>
+    <p class="hint" style="margin:0">O quadro do mês (EXPED., OF DE DIA, FOLGA, FÉRIAS, OF DE OPERAÇÕES…). O Oficial de Dia de cada dia entra sozinho na escala e o Início mostra a situação de cada oficial.</p>
+    ${podeEscrever ? `<label class="drop-alt"><span class="btn">Enviar escala dos oficiais</span><input type="file" data-quadro-arq accept=".pdf,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden><span class="muted" style="font-size:.85rem">PDF, Word ou planilha</span></label>` : ""}
+    ${hj ? `<p style="margin:0">Hoje: Oficial de Dia <b>${esc(hj.of.join(", ")||"—")}</b>${hj.ops.length ? ` · Operações <b>${esc(hj.ops.join(", "))}</b>` : ""}</p>` : ""}
+    ${QO.nome ? `<p class="muted" style="margin:0;font-size:.85rem">Último documento: ${esc(QO.nome)} · ${fmt(String(QO.em).slice(0,10))}</p>` : ""}
+    ${podeEscrever && qd.length ? `<div><button class="btn ghost sm danger" data-act="quadro-apagar" data-confirm>Apagar escala dos oficiais</button></div>` : ""}</section>`;
   h += `<div class="cols3"><div class="col-pilha">${lista("listaOf")}${rod("of")}</div><div class="col-pilha">${lista("listaAdj")}${rod("adj")}</div><div class="col-pilha">${lista("lista")}${rod("mon")}</div></div>`;
   return h;
 }
@@ -1703,6 +1843,12 @@ document.addEventListener("change", async ev=>{
     ui.rodAberto = q;
     try { await salvarServ(); flash("Rodízio guardado."); } catch(_){ flash("Não foi possível guardar. Tente de novo.", "crit"); }
     render(); return;
+  }
+  if (el.dataset && el.dataset.quadroArq != null && el.files && el.files[0]){
+    const f = el.files[0];
+    try { ui.servPrevia = {tipo: "quadro", nome: f.name, q: await quadroDoArquivo(f)}; }
+    catch(err){ flash(`Não foi possível ler “${f.name}”.`, "crit"); }
+    el.value = ""; render(); window.scrollTo(0,0); return;
   }
   if (el.dataset && el.dataset.monArq && el.files && el.files[0]){
     const f = el.files[0];
@@ -2260,6 +2406,22 @@ document.addEventListener("click", async ev=>{
     else if (act==="apagar-exemplos"){ const k = S.imp.filter(i=>i.ex).length; S.imp = S.imp.filter(i=>!i.ex); await salvarImp(); flash(`${k} alteração(ões) de exemplo apagada(s). As outras continuam.`); }
     else if (act==="rm-imp"){ S.imp = S.imp.filter(i=>i.id!==b.dataset.id); await salvarImp(); flash("Impedimento removido."); }
     else if (act==="mon-cancelar"){ ui.servPrevia = null; }
+    else if (act==="quadro-guardar" && ui.servPrevia && ui.servPrevia.q){
+      const q = ui.servPrevia.q, antes = JSON.stringify(S.serv), QO = S.serv.quadroOf = S.serv.quadroOf || {};
+      QO.dias = {...(QO.dias||{}), ...q.quadro}; QO.nome = ui.servPrevia.nome; QO.em = new Date().toISOString();
+      S.serv.oficiais = S.serv.oficiais || {};
+      q.dias.forEach(d=>{ const of = Object.entries(q.quadro[d]).filter(([,tx])=>sitOf(tx)==="of").map(([nm])=>nm)[0];
+        if (of) S.serv.oficiais[d] = {...(S.serv.oficiais[d]||{}), oficial: of}; });
+      if (!(S.serv.listaOf||[]).length) S.serv.listaOf = q.nomes.map(nome=>({nome, grade:""}));
+      ui.servPrevia = null;
+      try { await salvarServ(); flash(`Escala dos oficiais guardada: ${q.dias.length} dias, ${q.nomes.length} oficiais.`); }
+      catch(_){ S.serv = JSON.parse(antes); flash("Não foi possível guardar. Tente de novo.", "crit"); } }
+    else if (act==="quadro-apagar"){ const antes = S.serv.quadroOf, dias = Object.keys((antes||{}).dias||{});
+      const ofAntes = JSON.stringify(S.serv.oficiais||{});
+      dias.forEach(d=>{ const o = (S.serv.oficiais||{})[d]; const nomeQ = Object.entries(antes.dias[d]).filter(([,tx])=>sitOf(tx)==="of").map(([nm])=>nm)[0];
+        if (o && o.oficial===nomeQ){ delete o.oficial; if (!Object.keys(o).length) delete S.serv.oficiais[d]; } });
+      S.serv.quadroOf = {};
+      try { await salvarServ(); flash("Escala dos oficiais apagada."); } catch(_){ S.serv.quadroOf = antes; S.serv.oficiais = JSON.parse(ofAntes); flash("Não foi possível apagar. Tente de novo.", "crit"); } }
     else if (act==="mon-linha" && ui.servPrevia){ ui.servPrevia.linhas.push({nome: "", grade: "", marcado: true}); }
     else if (act==="mon-guardar" && ui.servPrevia){
       const novos = ui.servPrevia.linhas.filter(x=>x.marcado && x.nome.trim()).map(x=>({nome: x.nome.trim(), grade: x.grade||""}));
@@ -3292,7 +3454,7 @@ setView();
   db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
   db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
-  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : [], listaAdj: Array.isArray(v.listaAdj) ? v.listaAdj : [], rodizio: v.rodizio || {}}; renderSeguro(); }, ()=>{});
+  db.doc("cfap/servico").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : [], listaAdj: Array.isArray(v.listaAdj) ? v.listaAdj : [], rodizio: v.rodizio || {}, quadroOf: v.quadroOf || {}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/xerifes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.xer = {dias: v.dias||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
   db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
