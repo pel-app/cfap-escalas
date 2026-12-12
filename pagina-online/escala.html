@@ -3864,6 +3864,7 @@ function edMontarSentinelas(){
     let t = Infinity, b = -Infinity; edVisMapa.forEach(([a, z])=>{ t = Math.min(t, a); b = Math.max(b, z); });
     edVis = edVisMapa.size ? {top: t - scrollY, bottom: b - scrollY} : {top: 0, bottom: 0};
     if (edMenuAbrindo){ edMenuAbrindo = false; edPosMenu(); }   // só ao abrir; depois o menu rola junto com a célula
+    else if (!edArr) edMedidas();   // as bolinhas de ajuste continuam à vista
   }, {threshold: [0, .25, .5, .75, 1]});
   [...c.children].forEach(d=>io.observe(d));
   edSent = {alt, el: c, io};
@@ -3933,10 +3934,15 @@ function edMedidas(){
   document.querySelectorAll(".ed-med").forEach(x=>x.remove());
   const td = ed.sel[0];
   if (ui.view!=="documento" || !podeEscrever || !td || ed.sel.length>1 || !document.body.contains(td) || td.isContentEditable || edArr) return;
-  const c = edCel(td), r = td.getBoundingClientRect(), al = [];
-  if (c.c0>0) al.push(["v", c.c0, r.left, r.top + r.height/2]);
-  if (c.c1<4) al.push(["v", c.c1+1, r.right, r.top + r.height/2]);
-  al.push(["h", 0, r.left + Math.min(r.width/2, 60), r.bottom]);
+  // sempre à vista: no meio da parte da célula que aparece na tela (com zoom, rolando ou célula maior que a tela)
+  const c = edCel(td), r = td.getBoundingClientRect(), al = [], {top: vt, bot: vb} = edAreaVisivel(), z = $("#ed-zoom");
+  const zr = z ? z.getBoundingClientRect() : {left: 0, right: innerWidth}, vl = Math.max(0, zr.left), vr = Math.min(document.documentElement.clientWidth, zr.right), m = 14;
+  if (r.bottom < vt || r.top > vb || r.right < vl || r.left > vr) return;   // célula fora da tela
+  const X = x => Math.max(vl + m, Math.min(vr - m, x)), Y = y => Math.max(vt + m, Math.min(vb - m, y));
+  const cy = Y((Math.max(r.top, vt) + Math.min(r.bottom, vb)) / 2), cx = X((Math.max(r.left, vl) + Math.min(r.right, vr)) / 2);
+  if (c.c0>0) al.push(["v", c.c0, X(r.left), cy]);
+  if (c.c1<4) al.push(["v", c.c1+1, X(r.right), cy]);
+  al.push(["h", 0, cx, Y(r.bottom)]);
   al.forEach(([tipo, i, x, y])=>{ const b = document.createElement("button"); b.type = "button"; b.className = "ed-med ed-med-"+tipo;
     b.dataset.tipo = tipo; b.dataset.i = i; b.title = tipo==="v" ? "Arraste para os lados: largura da coluna" : "Arraste para cima ou para baixo: altura da linha";
     b.setAttribute("aria-label", b.title); b.style.left = (x + scrollX) + "px"; b.style.top = (y + scrollY) + "px"; document.body.appendChild(b); });
@@ -3963,7 +3969,9 @@ function edArrIni(ev, td, tipo, i){
   const c = edCel(td), ri = +td.dataset.g.split(",")[0]; let tr = td.closest("tr"); const g = tr.dataset.grupo;
   for (let k=1; k<c.rs && tr.nextElementSibling; k++) tr = tr.nextElementSibling;   // célula juntada para baixo: muda a última linha dela
   const guia = document.createElement("div"); guia.className = "ed-guia ed-guia-"+tipo; document.body.appendChild(guia);
-  edArr = {tipo, i, g, tr, guia, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, val: null, mexeu: false};
+  const dI = docDe(S.escalas[ui.data]), lI = ui.edGrade[ri], tb = $("#ed-tab"), esc0 = tb.getBoundingClientRect().width / (tb.offsetWidth || 1);
+  const ini = tipo==="v" ? bordasDe(dI, lI.grupo, lI.k)[i] : (ui.edGrade[[...tr.parentNode.children].indexOf(tr)] || {}).alt || tr.getBoundingClientRect().height / esc0 / 1.44;
+  edArr = {tipo, i, g, tr, guia, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, ini, val: null, mexeu: false};
   if (tipo==="v"){   // limites: as divisas vizinhas que aparecem nessas linhas
     const {R, ocup} = edLinhasDaDivisa(ri, c.rs, i), d = docDe(S.escalas[ui.data]); let lo = 0, hi = 100;
     R.forEach(r=>{ const l = ui.edGrade[r], B = bordasDe(d, l.grupo, l.k);
@@ -3981,7 +3989,7 @@ function edArrMove(ev){
   if (Math.abs(ev.clientX-A.x0) + Math.abs(ev.clientY-A.y0) > 3) A.mexeu = true;
   const tab = $("#ed-tab"), t = tab.getBoundingClientRect();
   if (A.tipo==="v"){
-    let p = Math.max(A.lo, Math.min(A.hi, (ev.clientX - t.left)/t.width*100)), perto = null;
+    let p = Math.max(A.lo, Math.min(A.hi, A.ini + (ev.clientX - A.x0)/t.width*100)), perto = null;
     const tol = 9 / t.width * 100;   // ímã: puxa quando passa a menos de ~9 pontos de tela de outra divisa
     A.ima.forEach(x=>{ if (x>=A.lo && x<=A.hi && Math.abs(x-p) <= tol && (perto==null || Math.abs(x-p) < Math.abs(perto-p))) perto = x; });
     A.val = perto != null ? perto : Math.round(p*10)/10;
@@ -3989,8 +3997,8 @@ function edArrMove(ev){
     const y1 = A.trs[0].getBoundingClientRect().top, y2 = A.trs[1].getBoundingClientRect().bottom;   // guia só nas linhas que mudam
     Object.assign(A.guia.style, {left: (t.left + t.width*A.val/100 + scrollX) + "px", top: (y1 + scrollY) + "px", height: (y2 - y1) + "px"});
   } else {
-    const rr = A.tr.getBoundingClientRect(), k = t.width / (tab.offsetWidth || t.width), hpx = Math.max(3, ev.clientY - rr.top);
-    A.val = Math.round(hpx/k/1.44*2)/2;   // em pontos, como no PDF
+    const rr = A.tr.getBoundingClientRect(), k = t.width / (tab.offsetWidth || t.width);
+    A.val = Math.max(2, Math.round((A.ini + (ev.clientY - A.y0)/k/1.44)*2)/2);   // em pontos, como no PDF
     const alts = ui.edGrade.map(l=>l.alt).filter(Boolean), perto = alts.reduce((m,x)=>Math.abs(x-A.val) <= 1.5 && (m==null || Math.abs(x-A.val) < Math.abs(m-A.val)) ? x : m, null);
     if (perto != null) A.val = perto; A.guia.classList.toggle("ed-guia-ima", perto != null);
     Object.assign(A.guia.style, {left: (t.left + scrollX) + "px", width: t.width + "px", top: (rr.top + A.val*1.44*k + scrollY) + "px"});
@@ -4030,7 +4038,9 @@ document.addEventListener("pointermove", ev=>{
 });
 document.addEventListener("pointerup", edArrFim);
 document.addEventListener("pointercancel", ev=>{ if (edArr && ev.pointerId===edArr.id){ edArr.guia.remove(); edArr = null; edMedidas(); } });
-document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ed-zoom") edMedidas(); }, true);
+let edMedRaf = 0;
+document.addEventListener("scroll", ()=>{ if (edArr || !ed.sel.length) return; cancelAnimationFrame(edMedRaf); edMedRaf = requestAnimationFrame(edMedidas); }, true);
+addEventListener("resize", ()=>{ if (!edArr && ed.sel.length) edMedidas(); });
 /* alças ⠿ à esquerda de cada parte: arrastar para mudar de lugar */
 function edTopo(el, ate){ let y = 0; while (el && el!==ate){ y += el.offsetTop; el = el.offsetParent; } return y; }
 function edAlcas(){
@@ -4139,6 +4149,7 @@ let edPinca = null;
 document.addEventListener("touchstart", ev=>{
   const z = ev.target.closest && ev.target.closest("#ed-zoom, #ed-menu") && $("#ed-zoom"); if (!z || ev.touches.length!==2) return;
   const [a, b] = ev.touches, zr = z.getBoundingClientRect();
+  document.querySelectorAll(".ed-med").forEach(x=>x.remove());   // some durante a pinça; volta no lugar certo ao soltar
   edPinca = {d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY) || 1, z0: ui.edZoom||1, k0: edEscala(z),
     cx: (a.clientX+b.clientX)/2 - zr.left, cy: (a.clientY+b.clientY)/2 - zr.top, sl: z.scrollLeft,
     mt: (m => m ? m.getBoundingClientRect().top : null)(document.getElementById("ed-menu"))};   // o menu fica parado na tela durante a pinça
@@ -4159,7 +4170,7 @@ document.addEventListener("touchmove", ev=>{
   { const m = document.getElementById("ed-menu"); if (m && edPinca.mt != null) m.style.top = (edPinca.mt + scrollY) + "px"; }
 }, {passive:false});
 document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ed-zoom") ui.edSL = ev.target.scrollLeft; }, true);
-document.addEventListener("touchend", ev=>{ if (edPinca && ev.touches.length<2){ edPinca = null; edAlcas(); edMenuSeTampar(); } });
+document.addEventListener("touchend", ev=>{ if (edPinca && ev.touches.length<2){ edPinca = null; edAlcas(); edMenuSeTampar(); edMedidas(); } });
 // depois da pinça o menu continua onde estava; só sai do lugar se ficou em cima da célula
 function edMenuSeTampar(){
   const m = document.getElementById("ed-menu"), td = ed.sel[0]; if (!m || !td) return;
