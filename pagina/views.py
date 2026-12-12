@@ -231,6 +231,8 @@ def api_importar(request):
             _gravar("cfap", "servico", c["servico"], request.user)
         if isinstance(c.get("xerifes"), dict):   # registro de xerifes de cada pelotão
             _gravar("cfap", "xerifes", c["xerifes"], request.user)
+        if isinstance(c.get("missoes"), dict):   # quadro de missões dos monitores (GU ALFA/BRAVO)
+            _gravar("cfap", "missoes", c["missoes"], request.user)
         _gravar("cfap", "impedimentos", {"lista": c.get("impedimentos") or []}, request.user)
         _gravar("cfap", "alunos", {"lista": alunos}, request.user)
         for data, esc in escalas.items():
