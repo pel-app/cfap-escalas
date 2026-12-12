@@ -518,6 +518,10 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .db-cia-c:hover{background:var(--t-hv);box-shadow:0 4px 12px rgba(11,31,126,.1)}
 .db-cia-c-n{font-size:.95rem;color:var(--marinho)}.db-cia-c-p{font-family:var(--font-d);font-size:1.9rem;font-weight:700;line-height:1;color:var(--marinho);font-variant-numeric:tabular-nums}
 .db-cia-c small{color:var(--t2);font-size:.78rem;line-height:1.35}.db-cia-c small b{color:var(--t1)}
+.db-pontos{display:flex;justify-content:center;gap:4px;margin-top:2px}.db-pontos[hidden],.db-ponto[hidden]{display:none}
+.db-ponto{width:24px;height:24px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.db-ponto::after{content:"";width:8px;height:8px;border-radius:99px;background:#c5cde3;transition:width .2s,background .2s}
+.db-ponto.on::after{width:22px;background:var(--marinho)}
 .db-cia-c-ad{border-top:1px solid var(--t-ln);padding-top:6px;overflow-wrap:anywhere}
 .db-cia3:hover{background:var(--t-hv)}
 .db-cia3-n{display:flex;flex-direction:column;min-width:0}.db-cia3-n small{color:var(--t2);font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1467,6 +1471,21 @@ document.addEventListener("click", ev=>{
   const pn = document.getElementById("av-pn"); if (pn && !pn.hidden && !ev.target.closest("#av-pn")) avisosAbrir(false);
 });
 document.addEventListener("keydown", ev=>{ if (ev.key==="Escape") avisosAbrir(false); });
+function ciasPontos(el){
+  (el ? [el] : document.querySelectorAll(".db-cias-h")).forEach(h=>{
+    const pts = h.nextElementSibling; if (!pts || !pts.classList.contains("db-pontos")) return;
+    const cs = [...h.children]; if (!cs.length) return;
+    pts.hidden = h.scrollWidth <= h.clientWidth + 2;
+    const passo = cs.length > 1 ? cs[1].offsetLeft - cs[0].offsetLeft : 1;
+    const n = Math.min(cs.length, Math.ceil((h.scrollWidth - h.clientWidth) / passo - 0.05) + 1);   // posições possíveis
+    let k = Math.min(n - 1, Math.round(h.scrollLeft / passo)); if (h.scrollLeft + h.clientWidth >= h.scrollWidth - 2) k = n - 1;
+    [...pts.children].forEach((b,i)=>{ b.hidden = i >= n; b.classList.toggle("on", i===k); b.setAttribute("aria-selected", i===k ? "true" : "false"); });
+  });
+}
+document.addEventListener("scroll", ev=>{ if (ev.target.classList && ev.target.classList.contains("db-cias-h")) ciasPontos(ev.target); }, true);
+window.addEventListener("resize", ()=>ciasPontos());
+document.addEventListener("click", ev=>{ const b = ev.target.closest(".db-ponto"); if (!b) return;
+  const h = b.parentElement.previousElementSibling, c = h && h.children[+b.dataset.k]; if (c) h.scrollTo({left: c.offsetLeft - h.firstElementChild.offsetLeft, behavior:"smooth"}); });
 /* ===================== Início: painel geral (sala de situação, estilo escuro) ===================== */
 const DB_CORES = ["#1f6fd1","#e76624","#00a888","#b07a04","#d43d80"]; // validadas (daltonismo) no fundo branco
 const nBR = v => Number(v).toLocaleString("pt-BR", {maximumFractionDigits:1});
@@ -1547,14 +1566,14 @@ function vInicio(){
   const sem = `<div class="db-t s6"><h2>Escalas</h2><div class="db-sem"><div class="db-sem-l db-sem-cab" aria-hidden="true"><span>Dia</span><span>Of de Dia</span><span>Situação</span></div>${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? `<span class="db-tag crit">não gerada</span>` : e.situacao==="publicada" ? `<span class="db-tag ok">publicada</span>` : `<span class="db-tag warn">rascunho</span>`;
       return `<a class="db-sem-l${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><b>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</b><span>${of ? esc(of) : "Of. Dia: —"}</span>${st}</a>`; }).join("")}</div></div>`;
-  const cias = `<div class="db-t s6"><h2>Companhias hoje <span class="db-sb">· arraste para o lado · toque para ver os pelotões</span></h2><div class="db-cias-h">
+  const cias = `<div class="db-t s6"><h2>Companhias hoje</h2><div class="db-cias-h">
     ${S.cias.map(c=>{ const r = resumoCia(c, d);
-      return `<a class="db-cia-c" href="#companhia" data-act="cia" data-c="${esc(c.nome)}" data-tip="${esc(`${c.nome}: ${r.al.length-r.alt.length} de ${r.al.length} no CFAP`)}">
+      return `<a class="db-cia-c" href="#companhia" data-act="cia" data-c="${esc(c.nome)}">
         <b class="db-cia-c-n">${esc(c.nome)}</b><span class="db-cia-c-p">${r.pc}%</span>
         <span class="db-hb-t"><span style="width:${r.pc}%"></span></span>
         <small>${r.al.length-r.alt.length} de ${r.al.length} no CFAP · <b>${r.alt.length} fora</b></small>
         <small class="db-cia-c-ad">Aluno de Dia<br><b>${r.ad ? esc(nomeAl(r.ad.n).replace("AL SD PM ","")) : "—"}</b></small></a>`; }).join("")}
-  </div></div>`;
+  </div><div class="db-pontos" role="tablist" aria-label="Companhias">${S.cias.map((c,k)=>`<button type="button" role="tab" class="db-ponto${k?"":" on"}" data-k="${k}" aria-label="${esc(c.nome)}"></button>`).join("")}</div></div>`;
   // ---- 4. alterações: 30 dias e tipos de hoje
   const d30 = Array.from({length:30}, (_,k)=>addDias(d, k-29)), v30 = d30.map(foraEm);
   const med = v30.reduce((s,v)=>s+v,0)/30;
@@ -1984,6 +2003,7 @@ function render(){
   document.body.classList.toggle("db-escuro", ui.view==="inicio");
   navContar();
   avisosAtualizar();
+  ciasPontos();
   rotularTabelas();
   $("#estado").textContent = ui.publico ? "Versão pública · somente consulta" : db ? (podeEscrever ? `${S.ativos.length} alunos · dados compartilhados` : `${S.ativos.length} alunos · somente consulta`) : "Modo local (sem salvar)";
 }
