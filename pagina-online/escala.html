@@ -2825,8 +2825,8 @@ document.addEventListener("click", async ev=>{
     }
     else if (act==="pdf"){
       const e0 = S.escalas[ui.data], nv = e0 ? montarGrade(e0).filter(l=>!l.oculta && l.cel.some(c=>c.pend)).length : 0;
-      if (nv && edArmar(b, `⚠ ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} (“escreva aqui”). Toque de novo para baixar assim`)){
-        if (ui.view==="documento") edToast(`Tem ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} no documento (onde pisca “escreva aqui”). Escreva, pinte ou apague antes de baixar.`, true);
+      if (nv && edArmar(b, `⚠ ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} (“Escreva aqui”). Toque de novo para baixar assim`)){
+        if (ui.view==="documento") edToast(`Tem ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} no documento (onde pisca “Escreva aqui”). Escreva, pinte ou apague antes de baixar.`, true);
         else { flash(`Tem ${nv} linha(s) vazia(s) no documento. Confira na tela do documento antes de baixar.`, "warn"); render(); }
         const v = document.querySelector("#ed-tab td.ed-pend"); if (v) v.scrollIntoView({block:"center", behavior:"smooth"});
         return; }
@@ -3332,7 +3332,7 @@ function vDocumento(){
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
     <table class="ed-tab" id="ed-tab"><colgroup>${FG.larg.map(x=>`<col style="width:${x.toFixed(3)}%">`).join("")}</colgroup><tbody>
-    ${G.map((l,ri)=>`<tr${l.alt ? ` style="height:${(l.alt*1.44).toFixed(1)}px"` : ""} data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${FG.span(c)}" rowspan="${c.rs}" style="${est(c)}"${c.pend ? ' class="ed-pend"' : ""} data-g="${ri},${ci}" tabindex="-1">${c.pend ? '<span class="ed-escreva">escreva aqui</span>' : edConteudo(c)}</td>`).join("")}</tr>`).join("")}
+    ${G.map((l,ri)=>`<tr${l.alt ? ` style="height:${(l.alt*1.44).toFixed(1)}px"` : ""} data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${FG.span(c)}" rowspan="${c.rs}" style="${est(c)}"${c.pend ? ' class="ed-pend"' : ""} data-g="${ri},${ci}" tabindex="-1">${c.pend ? '<span class="ed-escreva">Escreva aqui</span>' : edConteudo(c)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
     <div class="ed-ass">${esc(S.cfg.assinante||"________________________________")}<br><small>${esc(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
