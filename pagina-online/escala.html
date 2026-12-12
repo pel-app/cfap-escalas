@@ -1540,13 +1540,12 @@ function vInicio(){
   const ant = Math.max(1, +S.cfg.diasAntecedencia || 3), semana = Array.from({length:7}, (_,k)=>addDias(d,k));
   // ---- 2. números do dia
   const eAm = S.escalas[am];
-  const seta = (v, bomSobe) => !v ? `<span class="db-dl">= igual a ontem</span>` : `<span class="db-dl ${(v>0)===bomSobe?"up":"dn"}">${v>0?"▲":"▼"} ${nBR(Math.abs(v))} aluno${Math.abs(v)>1?"s":""} desde ontem</span>`;
   const svH = servDia(d), eH = S.escalas[d], ofH = (eH && eH.oficial) || svH.oficial;
   const stAm = !eAm ? ["não gerada","crit"] : eAm.situacao==="publicada" ? ["publicada","ok"] : ["rascunho","warn"];
   const dxAm = eAm ? dispositivoDaEscala(eAm) : dispositivoDo(am);
   const kpis = `
-    <a class="db-t s4 db-kpi2" href="#alunos"><h2>Efetivo hoje</h2><span class="db-num">${pct}%</span><span class="db-sb">${nBR(total-foraH)} de ${nBR(total)} alunos no CFAP</span>${seta(foraO-foraH, true)}</a>
-    <a class="db-t s4 db-kpi2" href="#alteracoes"><h2>Alunos fora hoje</h2><span class="db-num">${nBR(foraH)}</span><span class="db-sb">${(k=>k ? `${k} começou${k>1?"aram":""} hoje` : "nenhuma começou hoje")(new Set(altH.filter(i=>i.ini===d).map(i=>i.n)).size)}</span>${seta(foraH-foraO, false)}</a>
+    <a class="db-t s4 db-kpi2" href="#alunos"><h2>Efetivo hoje</h2><span class="db-num">${pct}%</span><span class="db-sb">${nBR(total-foraH)} de ${nBR(total)} alunos no CFAP</span></a>
+    <a class="db-t s4 db-kpi2" href="#alteracoes"><h2>Alunos fora hoje</h2><span class="db-num">${nBR(foraH)}</span><span class="db-sb">${foraH===1?"aluno com alteração":"alunos com alteração"}</span></a>
     <a class="db-t s4 db-kpi2" href="#documento" data-act="ir" data-d="${am}"><h2>Escala de amanhã</h2><span class="db-num md">${DIAS_C[parse(am).getDay()]} ${fmt(am)}</span>
       <span class="db-tag ${stAm[1]}">${stAm[0]}</span>${dxAm ? `<span class="db-sb">Dispositivo ${dxAm}</span>` : ""}</a>`;
   // ---- escalados hoje (oficiais, adjunto e monitores) — primeiro quadro
