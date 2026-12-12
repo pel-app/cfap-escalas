@@ -78,7 +78,7 @@ def montar_grade(data, escala, secoes, cfg):
                     if (r, j) not in topo:
                         ult = None
                         continue
-                    ult = C("" if cels[j] in ("<<", "<>") else cels[j], c0, c1, tam=5.6, rs=topo[(r, j)], tipo="extra",
+                    ult = C("" if cels[j] in ("<<", "<>") else "—" if cels[j] == "-" else cels[j], c0, c1, tam=5.6, rs=topo[(r, j)], tipo="extra",
                             bloco=bid, parte="celula", r=r, j=j, hs=1)
                     celulas.append(ult)
                 L(f"x{bid}_l{r}", sec, celulas)

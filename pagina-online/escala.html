@@ -3067,7 +3067,7 @@ function montarGrade(e){
       b.faixas.forEach((fx,j)=>{
         if (cels[j]==="<<" && ult && ult.rs===1 && topo[r+","+j]===1){ ult.c1 = fx[1]; ult.hs = (ult.hs||1) + 1; return; }
         if (!((r+","+j) in topo)){ ult = null; return; }
-        ult = C(cels[j]==="<<" || cels[j]==="<>" ? "" : cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j, hs:1}); out.push(ult); });
+        ult = C(cels[j]==="<<" || cels[j]==="<>" ? "" : cels[j]==="-" ? "—" : cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j, hs:1}); out.push(ult); });
       L(`x${b.id}_l${r}`, sec, out); });
     b.notas.forEach((n,r)=>L(`x${b.id}_n${r}`, sec, [C(n,0,4,{tam:5.6, esq:true, tipo:"extra", bloco:b.id, parte:"nota", r})]));
   });
