@@ -112,6 +112,9 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - **Cópia de segurança** (`core/copias.py`): middleware `CopiaDoDia` guarda sozinho, no 1º acesso do dia, `cfap-AAAA-MM-DD.sqlite3`
   em `~/cfap-dados/copias` (14 dias). Tela **Cópias** (`/copias/`, só administrador): baixar a de agora ou de um dia.
   `preparar_servidor.py atualizar` guarda `antes-de-atualizar-…` antes de migrar; `voltar-copia` restaura (pergunta qual, guarda a atual antes).
+- **Quadro de Missões** (monitores; aba **Missões** da página, `cfap/missoes`): um quadro por dia, GU troca todo dia
+  (ref 10/12/2026 = BRAVO, 11/12 = ALFA). Dia novo copia o último quadro da mesma GU (extras "só neste dia" não passam);
+  Oficial de Dia vem de `servDia`. Gera hoje e amanhã sozinho (`qmAuto`); ajuste tocando na linha do documento; PDF em `montarQM`.
 - `gerar_dia` reserva os sobreavisos de ontem para a própria função (outra função não pode pegá-los antes).
 - **A página verde também roda no Django** (app `pagina`): `/` entrega `pagina-online/escala.html` com a ponte
   `static/pagina/ponte.js` (imita `window.claude.use` db/user/artifact; dados em `pagina.DocPagina`, link público em `/publico/`).
