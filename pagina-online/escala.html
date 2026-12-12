@@ -3167,6 +3167,13 @@ function montarGrade(e){
     if (!Array.isArray(w) || !largValida(w, w.length) || w.length<2) return;
     let ini = 0; l.cel = w.map((v,j)=>{ const nc = j ? C("", ini, ini+v-1, {tam:c.tam, fundo:c.fundo, cor:c.cor, esq:c.esq, k:l.k+":"+ini, daVazia: !!c.umaCol}) : Object.assign(c, {c1:v-1}); ini += v; return nc; });
     l.dividida = w; });
+  // célula que já existe dividida em pedaços (só ela muda; as vizinhas ficam como estão)
+  const dcel = d.divCel || {};
+  linhas.forEach(l=>{ if (l.divisivel) return; const nov = [];
+    l.cel.forEach(c=>{ nov.push(c); const fr = fracDivCel(dcel[c.k]); if (!fr || !celDivisivel(c)) return;
+      c.sub = {i:0, n:fr.length, f:fr};
+      fr.slice(1).forEach((_,j)=>nov.push(C("", c.c0, c.c1, {rs:c.rs, tam:c.tam, fundo:c.fundo, cor:c.cor, esq:c.esq, k:c.k+"~"+(j+1), dono:c.k, daVazia:true, sub:{i:j+1, n:fr.length, f:fr}}))); });
+    l.cel = nov; });
   // mudanças feitas à mão
   const est = d.estilos || {}, txt = d.textosCel || {}, dia = d.textosDia || {}, ocultas = new Set(d.ocultas || []);
   linhas.forEach(l=>{
@@ -3198,9 +3205,17 @@ function montarGrade(e){
   // linha vazia ainda sem uso: “escreva aqui” piscando na tela (não sai no PDF); some ao escrever ou pintar
   res.forEach(l=>l.cel.forEach(c=>{ c.pend = !c.fundo && (c.vazia || (c.daVazia && !String(c.t).trim())); }));
   // larguras e alturas arrastadas à mão (como no Excel, mas livres): bordas por parte, altura por linha
-  res.forEach(l=>{ const B = bordasDe(d, l.grupo, l.k); l.cel.forEach(c=>{ c.x0 = B[c.c0]; c.x1 = B[c.c1+1]; });
+  res.forEach(l=>{ const B = bordasDe(d, l.grupo, l.k); l.cel.forEach(c=>{ c.x0 = B[c.c0]; c.x1 = B[c.c1+1];
+      if (c.sub){ const cum = c.sub.f.slice(0, c.sub.i).reduce((a,v)=>a+v,0), w = c.x1 - c.x0; c.X0 = c.x0; c.X1 = c.x1;
+        c.x0 = c.X0 + w*cum; c.x1 = c.sub.i===c.sub.n-1 ? c.X1 : c.X0 + w*(cum + c.sub.f[c.sub.i]); } });
     const a = +((d.alturas||{})[l.k]); if (a >= 4 && a <= 150) l.alt = a; });
   return res;
+}
+// célula existente que pode ser dividida (as linhas de ponta a ponta usam “divisoes”, as seções acrescentadas têm as suas colunas)
+const celDivisivel = c => c && ["fixo","aluno","dados","oficial","observacao"].includes(c.tipo) && !c.dono;
+function fracDivCel(f){
+  if (!Array.isArray(f) || f.length<2 || f.length>5 || !f.every(x=>typeof x==="number" && x>0)) return null;
+  const s = f.reduce((a,v)=>a+v,0); return f.map(x=>x/s);
 }
 // posição (em % da largura da folha) das 4 divisas internas das 5 colunas — as do documento oficial
 const BORDAS_PAD = [0, 19.04, 34.63, 57.91, 81.09, 100];
@@ -3700,6 +3715,28 @@ const acoesEd = {
     if (w.length<2) delete d.divisoes[l.k]; else d.divisoes[l.k] = w;
     ui.edAviso = w.length<2 ? "Divisão tirada: a linha voltou a ser uma célula só." : `Divisão tirada: agora são ${w.length} colunas.`; edSalvar(true);
   },
+  dividirCel(n){
+    const td = ed.sel[0], c0 = td && edCel(td); if (!c0) return;
+    const tr = td.closest("tr"), l = ui.edGrade.find(x=>x.k===tr.dataset.linha) || {}, c = c0.dono ? l.cel.find(x=>x.k===c0.dono) : c0;
+    if (!celDivisivel(c)){ edAviso("Essa célula não pode ser dividida.", true); return; }
+    edSnapshot(); const d = docDe(S.escalas[ui.data]); d.divCel = d.divCel || {};
+    if (n<=1) delete d.divCel[c.k];
+    else { const B = bordasDe(d, l.grupo, l.k), base = []; for (let j=c.c0; j<=c.c1; j++) base.push(B[j+1]-B[j]);
+      d.divCel[c.k] = n===base.length ? base.map(x=>Math.round(x/(c.X1!=null ? c.X1-c.X0 : c.x1-c.x0)*1e4)/1e4) : Array(n).fill(Math.round(1e4/n)/1e4); }
+    ed.sub = null; ui.edAviso = n<=1 ? "Divisão tirada: voltou a ser uma célula só." : `Célula dividida em ${n}. Toque em cada pedaço e escreva.`; edSalvar(true);
+  },
+  tirarDivCel(lado){
+    const td = ed.sel[0], c = td && edCel(td); if (!c || !c.sub) return;
+    const dono = c.dono || c.k, i = c.sub.i, b = lado==="d" ? i : i-1, n = c.sub.n;
+    if (b<0 || b>=n-1) return;
+    edSnapshot(); const d = docDe(S.escalas[ui.data]), f = c.sub.f.slice(), kp = j => j ? dono+"~"+j : dono;
+    f.splice(b, 2, f[b] + f[b+1]);
+    [d.textosCel, d.estilos].forEach(o=>{ if (!o) return; delete o[kp(b+1)];   // o pedaço que juntou some; os de depois andam uma casa
+      for (let j=b+2; j<n; j++){ if (kp(j) in o) o[kp(j-1)] = o[kp(j)]; delete o[kp(j)]; } });
+    d.divCel = d.divCel || {};
+    if (f.length<2) delete d.divCel[dono]; else d.divCel[dono] = f.map(x=>Math.round(x*1e4)/1e4);
+    ui.edAviso = f.length<2 ? "Divisão tirada: voltou a ser uma célula só." : `Divisão tirada: agora são ${f.length} pedaços.`; edSalvar(true);
+  },
   larguras(i){
     const td = ed.sel[0], c = td && edCel(td), tr = td && td.closest("tr"), l = tr && ui.edGrade.find(x=>x.k===tr.dataset.linha);
     if (c && c.tipo==="extra"){ const b = edBloco(c.bloco), n = estruturaEd(b).n, w = (LARG_OPCOES[n]||[])[i]; if (!w) return;
@@ -3776,6 +3813,8 @@ function edItensMenu(){
   if (l.secOculta) return [["voltar-secao", "Voltar “"+nomeGrupo(g)+"”"]];
   if (oculta) return [["mostrar", "Voltar esta linha"]];
   const nLarg = c.tipo==="extra" && c.bloco!=null && edBloco(c.bloco) ? estruturaEd(edBloco(c.bloco)).n : l.dividida ? l.dividida.length : 0;
+  if (ed.sub==="dividircel") return [["—", "Dividir esta célula em"], ...[2,3,4,5].map(n=>["dcel-"+n, n+" pedaços"+(c.sub && c.sub.n===n ? " ✓" : "")]),
+    ...(c.sub ? [["dcel-1", "Tirar todas as divisões", 1]] : []), ["sub-voltar", "← Voltar"]];
   if (ed.sub==="dividir") return [["—", "Dividir esta linha em"], ...[2,3,4,5].map(n=>["div-"+n, n+" colunas"+(l.dividida && l.dividida.length===n ? " ✓" : "")]),
     ...(l.dividida ? [["div-1", "Tirar todas as divisões", 1]] : []), ["sub-voltar", "← Voltar"]];
   if (ed.sub==="larguras"){ const atual = c.tipo==="extra" ? (prepararBlocoEd(edBloco(c.bloco), 0)||{}).faixas : null;
@@ -3794,6 +3833,10 @@ function edItensMenu(){
   if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno"]);
   else if (edEditavel(c)) it.push(["texto", "Escrever aqui"]);
   it.push(["sub:formatar", "Cor e letra"]);
+  if (!l.divisivel && (celDivisivel(c) || c.dono)){
+    it.push(["sub:dividircel", c.sub ? "Mudar nº de divisões" : "Dividir esta célula"]);
+    if (c.sub && c.sub.i<c.sub.n-1) it.push(["dcel-tirar:d", "Tirar divisão à direita"]);
+    if (c.sub && c.sub.i>0) it.push(["dcel-tirar:e", "Tirar divisão à esquerda"]); }
   if (c.tipo==="extra" && c.parte==="celula"){
     if (c.j + (c.hs||1) < nLarg && !(c.rs>1)) it.push(["juntar-direita", "Juntar com a da direita"]);
     if (c.hs>1) it.push(["separar-direita", "Separar (lado)"]);
@@ -3858,6 +3901,10 @@ const DICA_ED = {
   mostrar: ["↩", "A linha aparece de novo no documento"],
   "voltar-secao": ["↩", "A parte aparece de novo no documento"],
   "medidas-padrao": ["⇔", "Desfaz as larguras e alturas arrastadas nesta parte"],
+  "sub:dividircel": ["▥", "Partir só esta célula em 2, 3, 4 ou 5 pedaços (as outras não mudam)"],
+  "dcel-1": ["▭", "Volta a ser uma célula só"],
+  "dcel-tirar:d": ["⇥", "Junta este pedaço com o da direita; as outras divisões ficam"],
+  "dcel-tirar:e": ["⇤", "Junta este pedaço com o da esquerda; as outras divisões ficam"],
   "div-1": ["▭", "Volta a ser uma célula só (o que estava escrito nos pedaços volta se dividir de novo)"],
   "div-tirar:d": ["⇥", "Junta esta célula com a da direita; as outras divisões ficam"],
   "div-tirar:e": ["⇤", "Junta esta célula com a da esquerda; as outras divisões ficam"],
@@ -3966,6 +4013,8 @@ document.addEventListener("click", ev=>{
   if (a==="sub-voltar"){ ed.sub = null; return edMenu(); }
   if (a.startsWith("fundo:") || a.startsWith("letra:")) return edPintar(a.slice(0,5), a.slice(6));
   if (a.startsWith("fmt:")){ const [, f, v] = a.split(":"); return edFormatar(f, v); }
+  if (a.startsWith("dcel-tirar:")){ ed.mostrar = true; return acoesEd.tirarDivCel(a.slice(11)); }
+  if (a.startsWith("dcel-")){ ed.mostrar = true; return acoesEd.dividirCel(+a.slice(5)); }
   if (a.startsWith("div-tirar:")){ ed.mostrar = true; return acoesEd.tirarDivisao(a.slice(10)); }
   if (a.startsWith("div-")){ ed.mostrar = true; return acoesEd.dividir(+a.slice(4)); }
   if (a.startsWith("larg-")){ ed.mostrar = true; return acoesEd.larguras(+a.slice(5)); }
@@ -3991,18 +4040,19 @@ function edMedidas(){
   if (r.bottom < vt || r.top > vb || r.right < vl || r.left > vr) return;   // célula fora da tela
   const X = x => Math.max(vl + m, Math.min(vr - m, x)), Y = y => Math.max(vt + m, Math.min(vb - m, y));
   const cy = Y((Math.max(r.top, vt) + Math.min(r.bottom, vb)) / 2), cx = X((Math.max(r.left, vl) + Math.min(r.right, vr)) / 2);
-  if (c.c0>0) al.push(["v", c.c0, X(r.left), cy]);
-  if (c.c1<4) al.push(["v", c.c1+1, X(r.right), cy]);
+  const esq = c.sub && c.sub.i>0 ? ["s", c.sub.i-1] : c.c0>0 ? ["v", c.c0] : null, dir = c.sub && c.sub.i<c.sub.n-1 ? ["s", c.sub.i] : c.c1<4 ? ["v", c.c1+1] : null;
+  if (esq) al.push([...esq, X(r.left), cy]);
+  if (dir) al.push([...dir, X(r.right), cy]);
   al.push(["h", 0, cx, Y(r.bottom)]);
   al.forEach(([tipo, i, x, y])=>{ const b = document.createElement("button"); b.type = "button"; b.className = "ed-med ed-med-"+tipo;
-    b.dataset.tipo = tipo; b.dataset.i = i; b.title = tipo==="v" ? "Arraste para os lados: largura da coluna" : "Arraste para cima ou para baixo: altura da linha";
+    b.dataset.tipo = tipo; b.dataset.i = i; b.title = tipo!=="h" ? "Arraste para os lados: largura da coluna" : "Arraste para cima ou para baixo: altura da linha";
     b.setAttribute("aria-label", b.title); b.style.left = (x + scrollX) + "px"; b.style.top = (y + scrollY) + "px"; document.body.appendChild(b); });
 }
 let edArr = null;
 function edBordaPerto(td, ev){
   const r = td.getBoundingClientRect(), c = edCel(td);
-  if (Math.abs(ev.clientX - r.right) <= 4 && c.c1<4) return ["v", c.c1+1];
-  if (Math.abs(ev.clientX - r.left) <= 4 && c.c0>0) return ["v", c.c0];
+  if (Math.abs(ev.clientX - r.right) <= 4){ if (c.sub && c.sub.i<c.sub.n-1) return ["s", c.sub.i]; if (c.c1<4) return ["v", c.c1+1]; }
+  if (Math.abs(ev.clientX - r.left) <= 4){ if (c.sub && c.sub.i>0) return ["s", c.sub.i-1]; if (c.c0>0) return ["v", c.c0]; }
   if (Math.abs(ev.clientY - r.bottom) <= 3) return ["h", 0];
   return null;
 }
@@ -4019,9 +4069,10 @@ function edArrIni(ev, td, tipo, i){
   ev.preventDefault();
   const c = edCel(td), ri = +td.dataset.g.split(",")[0]; let tr = td.closest("tr"); const g = tr.dataset.grupo;
   for (let k=1; k<c.rs && tr.nextElementSibling; k++) tr = tr.nextElementSibling;   // célula juntada para baixo: muda a última linha dela
-  const guia = document.createElement("div"); guia.className = "ed-guia ed-guia-"+tipo; document.body.appendChild(guia);
+  const guia = document.createElement("div"); guia.className = "ed-guia ed-guia-"+(tipo==="s" ? "v" : tipo); document.body.appendChild(guia);
   const dI = docDe(S.escalas[ui.data]), lI = ui.edGrade[ri], tb = $("#ed-tab"), esc0 = tb.getBoundingClientRect().width / (tb.offsetWidth || 1);
-  const ini = tipo==="v" ? bordasDe(dI, lI.grupo, lI.k)[i] : (ui.edGrade[[...tr.parentNode.children].indexOf(tr)] || {}).alt || tr.getBoundingClientRect().height / esc0 / 1.44;
+  const cum = j => c.sub ? c.X0 + (c.X1-c.X0)*c.sub.f.slice(0, j).reduce((a,v)=>a+v,0) : 0;
+  const ini = tipo==="s" ? cum(i+1) : tipo==="v" ? bordasDe(dI, lI.grupo, lI.k)[i] : (ui.edGrade[[...tr.parentNode.children].indexOf(tr)] || {}).alt || tr.getBoundingClientRect().height / esc0 / 1.44;
   edArr = {tipo, i, g, tr, guia, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, ini, val: null, mexeu: false};
   if (tipo==="v"){   // limites: as divisas vizinhas que aparecem nessas linhas
     const {R, ocup} = edLinhasDaDivisa(ri, c.rs, i), d = docDe(S.escalas[ui.data]); let lo = 0, hi = 100;
@@ -4031,6 +4082,12 @@ function edArrIni(ev, td, tipo, i){
     // ímã: divisas das outras linhas (e as do documento oficial) para alinhar, se chegar perto
     const ima = new Set(BORDAS_PAD.slice(1,5)); ui.edGrade.forEach((l,r)=>{ if (!R.includes(r)) l.cel.forEach(x=>{ ima.add(x.x0); ima.add(x.x1); }); });
     Object.assign(edArr, {R, lo: lo + 2, hi: hi - 2, trs: [linhas[R[0]], linhas[R[R.length-1]]], ima: [...ima].filter(x=>x>0 && x<100)});
+  } else if (tipo==="s"){   // divisa entre dois pedaços de uma célula dividida: só ela muda
+    const R = []; for (let q=ri; q<ri+c.rs; q++) R.push(q);
+    const linhas = [...document.querySelectorAll("#ed-tab tbody > tr")], ima = new Set(BORDAS_PAD.slice(1,5));
+    ui.edGrade.forEach((l,r)=>{ if (!R.includes(r)) l.cel.forEach(x=>{ ima.add(x.x0); ima.add(x.x1); }); });
+    Object.assign(edArr, {R, lo: cum(i) + 1.5, hi: cum(i+2) - 1.5, dono: c.dono || c.k, sub: c.sub, X0: c.X0, X1: c.X1,
+      trs: [linhas[R[0]], linhas[R[R.length-1]]], ima: [...ima].filter(x=>x>0 && x<100)});
   }
   document.querySelectorAll(".ed-med").forEach(x=>{ x.style.visibility = "hidden"; });
   edArrMove(ev);
@@ -4039,7 +4096,7 @@ function edArrMove(ev){
   const A = edArr; if (!A || ev.pointerId!==A.id) return; ev.preventDefault();
   if (Math.abs(ev.clientX-A.x0) + Math.abs(ev.clientY-A.y0) > 3) A.mexeu = true;
   const tab = $("#ed-tab"), t = tab.getBoundingClientRect();
-  if (A.tipo==="v"){
+  if (A.tipo==="v" || A.tipo==="s"){
     let p = Math.max(A.lo, Math.min(A.hi, A.ini + (ev.clientX - A.x0)/t.width*100)), perto = null;
     const tol = 9 / t.width * 100;   // ímã: puxa quando passa a menos de ~9 pontos de tela de outra divisa
     A.ima.forEach(x=>{ if (x>=A.lo && x<=A.hi && Math.abs(x-p) <= tol && (perto==null || Math.abs(x-p) < Math.abs(perto-p))) perto = x; });
@@ -4066,6 +4123,11 @@ function edArrFim(ev){
       for (let j=A.i+1; j<=4; j++) B[j] = Math.max(B[j], B[j-1]+0.2);
       d.bordasLinha[l.k] = B.slice(1,5).map(x=>Math.round(x*100)/100); });
     ui.edAviso = "Largura da coluna mudada.";
+  } else if (A.tipo==="s"){
+    const f = A.sub.f.slice(), w = A.X1 - A.X0, ant = f.slice(0, A.i).reduce((a,v)=>a+v,0), p = (A.val - A.X0)/w;
+    const par = f[A.i] + f[A.i+1]; f[A.i] = p - ant; f[A.i+1] = par - f[A.i];
+    d.divCel = d.divCel || {}; d.divCel[A.dono] = f.map(x=>Math.round(x*1e4)/1e4);
+    ui.edAviso = "Largura do pedaço mudada.";
   } else {
     d.alturas = d.alturas || {};
     if (A.val < 5) delete d.alturas[A.tr.dataset.linha]; else d.alturas[A.tr.dataset.linha] = A.val;

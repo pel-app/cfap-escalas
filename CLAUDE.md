@@ -67,7 +67,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   Estilo Excel no editor (menu da célula): linha inteira pode ser **dividida** em 2–5 colunas (`divisoes` {chave_linha: larguras},
   larguras somam 5), seções acrescentadas têm `larguras` próprias e célula `"<<"` = juntada com a da esquerda (vazia = junta com a de cima), `"<>"` = em branco. "Inserir linha vazia": linha de uma célula com "-", mostrado como traço comprido "—" (some ao editar; com cor de fundo vira `"<>"`). Célula de linha vazia sem uso (`c.pend`: traço ou pedaço vazio da divisão, sem cor) mostra "escreva aqui" piscando em vermelho fraco só na tela (`ed-pend`; some ao escrever ou pintar) e "Baixar PDF" pede 2º toque; cada linha vazia é seção de 1 coluna (`umaCol`) e pode ser dividida (`divisoes`). "Inserir quadro novo" saiu do menu a pedido do usuário.
   Larguras e alturas LIVRES (arrastar bolinhas azuis da célula tocada; no computador, a borda): página `doc.bordasLinha` {chave_linha: 4 divisas em %} — só a linha tocada (+ as presas por célula juntada, `edLinhasDaDivisa`); `doc.bordas` {grupo} = formato antigo; ímã: puxa para divisas de outras linhas a menos de ~9px (guia laranja)
-  e `doc.alturas` {chave_linha: pontos}; `bordasDe`/`gradeFina` juntam as divisas numa grade fina (tela e PDF). Ainda NÃO no Python.
+  e `doc.alturas` {chave_linha: pontos}; célula que já existe dividida só ela: `doc.divCel` {chave_célula: frações} (pedaços `k~1`…, menu "Dividir esta célula", bolinha tipo "s"); `bordasDe`/`gradeFina` juntam as divisas numa grade fina (tela e PDF). Ainda NÃO no Python.
 
 ## Como publicar uma mudança na página online
 
