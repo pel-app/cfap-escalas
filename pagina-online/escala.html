@@ -3055,7 +3055,7 @@ function montarGrade(e){
       b.faixas.forEach((fx,j)=>{
         if (cels[j]==="<<" && ult && ult.rs===1 && topo[r+","+j]===1){ ult.c1 = fx[1]; ult.hs = (ult.hs||1) + 1; return; }
         if (!((r+","+j) in topo)){ ult = null; return; }
-        ult = C(cels[j]==="<<" ? "" : cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j, hs:1}); out.push(ult); });
+        ult = C(cels[j]==="<<" || cels[j]==="<>" ? "" : cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j, hs:1}); out.push(ult); });
       L(`x${b.id}_l${r}`, sec, out); });
     b.notas.forEach((n,r)=>L(`x${b.id}_n${r}`, sec, [C(n,0,4,{tam:5.6, esq:true, tipo:"extra", bloco:b.id, parte:"nota", r})]));
   });
@@ -3167,6 +3167,7 @@ function nomeGrupo(g){
   if (fixos[g]) return fixos[g];
   const l = (ui.edGrade||[]).find(x=>x.grupo===g), t = l && l.cel[0] ? l.cel[0].t : "";
   if (g.startsWith("txt_")) return "Quadro: " + (t.length>48 ? t.slice(0,46)+"…" : t);
+  if (!t.trim() || /^[-—]$/.test(t.trim())) return l && l.cel.length===1 && l.cel[0].parte==="celula" ? "Linha vazia" : "Seção acrescentada";
   return t ? (t.length>48 ? t.slice(0,46)+"…" : t) : "Seção acrescentada";
 }
 const rgbHex = h => [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
@@ -3370,8 +3371,9 @@ function edEditar(td, inicial){
   if (c.tipo==="aluno") return edAbrirTroca(c);
   if (!edEditavel(c)) return;
   const original = td.innerText; let cancelado = false, tecla = null;
+  const soTraco = c.tipo==="extra" && /^[-—]$/.test(original.trim());   // célula "vazia" (só o traço): vem limpa para escrever
   td.contentEditable = "true"; td.classList.add("ed-editando");
-  if (inicial != null) td.textContent = inicial;
+  if (inicial != null) td.textContent = inicial; else if (soTraco) td.textContent = "";
   td.focus();
   const r = document.createRange(); r.selectNodeContents(td); if (inicial != null) r.collapse(false);
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
@@ -3381,7 +3383,7 @@ function edEditar(td, inicial){
     td.removeEventListener("blur", fim); td.removeEventListener("keydown", tecla);
     if (cancelado){ td.innerText = original; edMenu(); return; }
     const texto = td.innerText.replace(/\r/g,"").replace(/\n+$/,"").trim();
-    if (texto === original.trim()){ edMenu(); return; }
+    if (texto === original.trim() || (soTraco && !texto)){ if (soTraco && !texto) td.innerText = original; edMenu(); return; }
     edSnapshot(); edAplicarTexto(c, texto); c.t = texto; edMudou(); edMenu();
   };
   tecla = ev => {
@@ -3457,7 +3459,11 @@ function edPintar(campo, cor){
   edSnapshot();
   const d = docDe(S.escalas[ui.data]); d.estilos = d.estilos || {};
   ed.sel.forEach(td=>{ const c = edCel(td), s = d.estilos[c.k] = d.estilos[c.k] || {};
-    if (campo==="fundo"){ s.fundo = cor==="FFFFFF" ? "" : cor; td.style.background = "#"+cor; } else { s.cor = cor; td.style.color = "#"+cor; } });
+    if (campo==="fundo"){ s.fundo = cor==="FFFFFF" ? "" : cor; td.style.background = "#"+cor;
+      if (c.tipo==="extra" && c.parte==="celula"){   // linha vazia: com cor fica limpa (sem o traço); de volta ao branco, o traço volta
+        const t = cor==="FFFFFF" ? (c.t==="" && edBloco(c.bloco) && estruturaEd(edBloco(c.bloco)).linhas[c.r][c.j]==="<>" ? "-" : null) : (/^[-—]$/.test(String(c.t).trim()) ? "<>" : null);
+        if (t != null){ edAplicarTexto(c, t); c.t = t==="<>" ? "" : t; td.textContent = c.t; } } }
+    else { s.cor = cor; td.style.color = "#"+cor; } });
   edMudou();
 }
 function edPosicaoDe(td){
@@ -3532,6 +3538,14 @@ const acoesEd = {
     x.linhas[c.r][k] = "<<"; }, "Célula juntada com a da direita."); },
   "separar-direita"(){ edNaSecao((x,c)=>{ if (c.parte!=="celula" || !(c.hs>1)) return "Selecione uma célula juntada para o lado.";
     for (let k=c.j+1;k<c.j+c.hs;k++) if (x.linhas[c.r][k]==="<<") x.linhas[c.r][k] = "—"; }, "Células separadas."); },
+  "linha-vazia"(){
+    const c = ed.sel[0] && edCel(ed.sel[0]); if (!c) return;
+    if (c.tipo==="extra" && c.parte!=="titulo"){
+      return edNaSecao((x,cc)=>{ const at = cc.parte==="celula" ? cc.r + (cc.rs||1) : cc.parte==="coluna" ? 0 : x.linhas.length;
+        x.linhas.splice(at, 0, ["-"].concat(Array(x.n-1).fill("<<"))); }, "Linha vazia inserida. Toque nela para escrever ou pintar."); }
+    edSnapshot(); edInserir({id: novoIdEd(), titulo:"", colunas:"", linhas:"-", notas:""});
+    ui.edAviso = "Linha vazia inserida. Toque nela para escrever ou pintar."; edSalvar(true);
+  },
   "duplicar-linha"(){ edNaSecao((x,c)=>{ if (c.parte!=="celula") return "Selecione uma célula de linha da seção.";
     x.linhas.splice(c.r+1, 0, x.linhas[c.r].slice()); }, "Linha duplicada logo abaixo."); },
   async guardar(){
@@ -3667,6 +3681,7 @@ function edItensMenu(){
   if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno…"]);
   else if (edEditavel(c)) it.push(["texto", "Escrever / corrigir"]);
   it.push(["sub:formatar", "Cor, negrito, alinhar…"]);
+  if (!(c.tipo==="extra" && c.parte==="titulo")) it.push(["linha-vazia", "Inserir linha vazia abaixo"]);
   if (l.divisivel) it.push(["sub:dividir", l.dividida ? "Mudar nº de colunas" : "Dividir em colunas"]);
   if (l.dividida && l.dividida.length<5) it.push(["sub:larguras", "Largura das colunas"]);
   if (c.tipo==="extra"){

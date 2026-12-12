@@ -70,7 +70,7 @@ def montar_grade(data, escala, secoes, cfg):
             for r, cels in enumerate(b["linhas"]):
                 celulas, ult = [], None
                 for j, (c0, c1) in enumerate(b["faixas"]):
-                    # “<<” = juntada com a célula da esquerda (como mesclar no Excel)
+                    # “<<” = juntada com a célula da esquerda (como mesclar no Excel); “<>” = célula em branco (linha vazia pintada)
                     if cels[j] == "<<" and ult and ult["rs"] == 1 and topo.get((r, j)) == 1:
                         ult["c1"] = c1
                         ult["hs"] += 1
@@ -78,7 +78,7 @@ def montar_grade(data, escala, secoes, cfg):
                     if (r, j) not in topo:
                         ult = None
                         continue
-                    ult = C("" if cels[j] == "<<" else cels[j], c0, c1, tam=5.6, rs=topo[(r, j)], tipo="extra",
+                    ult = C("" if cels[j] in ("<<", "<>") else cels[j], c0, c1, tam=5.6, rs=topo[(r, j)], tipo="extra",
                             bloco=bid, parte="celula", r=r, j=j, hs=1)
                     celulas.append(ult)
                 L(f"x{bid}_l{r}", sec, celulas)
