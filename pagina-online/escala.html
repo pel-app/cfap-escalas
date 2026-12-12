@@ -1566,7 +1566,7 @@ function vInicio(){
   const sem = `<div class="db-t s6"><h2>Escalas</h2><div class="db-sem"><div class="db-sem-l db-sem-cab" aria-hidden="true"><span>Dia</span><span>Of de Dia</span><span>Situação</span></div>${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? `<span class="db-tag crit">não gerada</span>` : e.situacao==="publicada" ? `<span class="db-tag ok">publicada</span>` : `<span class="db-tag warn">rascunho</span>`;
       return `<a class="db-sem-l${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><b>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</b><span>${of ? esc(of) : "Of. Dia: —"}</span>${st}</a>`; }).join("")}</div></div>`;
-  const cias = `<div class="db-t s6"><h2>Companhias hoje</h2><div class="db-cias-h">
+  const cias = `<div class="db-t s6"><h2>Esforço das companhias hoje</h2><div class="db-cias-h">
     ${S.cias.map(c=>{ const r = resumoCia(c, d);
       return `<a class="db-cia-c" href="#companhia" data-act="cia" data-c="${esc(c.nome)}">
         <b class="db-cia-c-n">${esc(c.nome)}</b><span class="db-cia-c-p">${r.pc}%</span>
