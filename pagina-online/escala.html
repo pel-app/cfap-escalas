@@ -508,7 +508,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .db-tag.ok{border-color:var(--t-ok);color:var(--t-ok)}.db-tag.warn{border-color:var(--ouro-esc);color:var(--ouro-esc);background:#fdf6dc}.db-tag.crit{border-color:var(--verm);color:var(--verm)}
 .db-sem{display:flex;flex-direction:column}
 .db-sem-l{display:grid;grid-template-columns:5.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--t-ln);color:var(--t1);text-decoration:none;font-size:.84rem}
-.db-sem-l:last-child{border-bottom:0}.db-sem-l span:not(.db-tag){color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-sem-l:last-child{border-bottom:0}.db-sem-l.db-sem-cab{padding-top:0;padding-bottom:6px;border-bottom:1px solid var(--t-ln)}.db-sem-cab span,.db-sem-cab span:not(.db-tag){color:var(--t2);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.db-sem-cab span:last-child{text-align:right}.db-sem-l span:not(.db-tag){color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .db-sem-l.hoje{background:#e8edfa;border-radius:6px;font-weight:600}.db-sem-l:hover{background:var(--t-hv)}
 .db-hb{display:flex;flex-direction:column;gap:2px}
 .db-cia3{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em 3.6em;gap:8px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--t-ln);color:var(--t1);text-decoration:none;border-radius:6px}
@@ -1537,7 +1537,7 @@ function vInicio(){
       ${[["exp","No expediente"],["secao","A cargo da seção"],["folga","Folga"],["ferias","Férias"],["afast","Licença / afastado"],["outro","Outros"]].filter(([k])=>ofq[k].length)
         .map(([k,rot])=>`<span class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b> ${esc(ofq[k].map(x=>x.replace(/^\d\s*º?\s*TEN\s+/,"")).join(", "))}</span>`).join("")}</div>` : ""}<span class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b> · Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></span></a>`;
   // ---- 3. semana e companhias
-  const sem = `<div class="db-t s6"><h2>Próximos 7 dias</h2><div class="db-sem">${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
+  const sem = `<div class="db-t s6"><h2>Escalas <span class="db-sb">· próximos 7 dias</span></h2><div class="db-sem"><div class="db-sem-l db-sem-cab" aria-hidden="true"><span>Dia</span><span>Of de Dia</span><span>Situação</span></div>${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? `<span class="db-tag crit">não gerada</span>` : e.situacao==="publicada" ? `<span class="db-tag ok">publicada</span>` : `<span class="db-tag warn">rascunho</span>`;
       return `<a class="db-sem-l${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><b>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</b><span>${of ? esc(of) : "Of. Dia: —"}</span>${st}</a>`; }).join("")}</div></div>`;
   const cias = `<div class="db-t s6"><h2>Companhias hoje <span class="db-sb">· toque para ver os pelotões</span></h2><div class="db-hb">
