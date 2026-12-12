@@ -3179,13 +3179,15 @@ function montarGrade(e){
   linhas.ordemGrupos = ordem;
   const res = final.flatMap(g=>mapa[g]); res.ordemGrupos = ordem;
   // larguras e alturas arrastadas à mão (como no Excel, mas livres): bordas por parte, altura por linha
-  res.forEach(l=>{ const B = bordasDe(d, l.grupo); l.cel.forEach(c=>{ c.x0 = B[c.c0]; c.x1 = B[c.c1+1]; });
+  res.forEach(l=>{ const B = bordasDe(d, l.grupo, l.k); l.cel.forEach(c=>{ c.x0 = B[c.c0]; c.x1 = B[c.c1+1]; });
     const a = +((d.alturas||{})[l.k]); if (a >= 4 && a <= 150) l.alt = a; });
   return res;
 }
 // posição (em % da largura da folha) das 4 divisas internas das 5 colunas — as do documento oficial
 const BORDAS_PAD = [0, 19.04, 34.63, 57.91, 81.09, 100];
-function bordasDe(d, g){
+function bordasDe(d, g, k){
+  const ok = b => Array.isArray(b) && b.length===4 && b.every((v,i)=>typeof v==="number" && v>0 && v<100 && (i===0 || v>b[i-1]));
+  const bl = ((d && d.bordasLinha) || {})[k]; if (k && ok(bl)) return [0, ...bl, 100];   // ajuste livre só desta linha
   const b = ((d && d.bordas) || {})[g];
   return Array.isArray(b) && b.length===4 && b.every((v,i)=>typeof v==="number" && v>0 && v<100 && (i===0 || v>b[i-1])) ? [0, ...b, 100] : BORDAS_PAD;
 }
@@ -3596,7 +3598,7 @@ const acoesEd = {
     const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo; if (!g) return;
     edSnapshot(); const d = docDe(S.escalas[ui.data]);
     if (d.bordas) delete d.bordas[g];
-    if (d.alturas) ui.edGrade.filter(l=>l.grupo===g).forEach(l=>{ delete d.alturas[l.k]; });
+    ui.edGrade.filter(l=>l.grupo===g).forEach(l=>{ if (d.alturas) delete d.alturas[l.k]; if (d.bordasLinha) delete d.bordasLinha[l.k]; });
     ui.edAviso = "Larguras e alturas desta parte de volta ao normal."; edSalvar(true);
   },
   "linha-vazia"(){
@@ -3770,7 +3772,7 @@ function edItensMenu(){
     if (k>0) it.push(["mover-cima", "Subir"]);
     if (k<ordem.length-1) it.push(["mover-baixo", "Descer"]);
     it.push(["nova-secao", "Inserir quadro novo"]);
-    { const dd = S.escalas[ui.data].doc || {}; if ((dd.bordas||{})[g] || ui.edGrade.some(x=>x.grupo===g && x.alt)) it.push(["medidas-padrao", "Larguras e alturas normais"]); }
+    { const dd = S.escalas[ui.data].doc || {}; if ((dd.bordas||{})[g] || ui.edGrade.some(x=>x.grupo===g && (x.alt || (dd.bordasLinha||{})[x.k]))) it.push(["medidas-padrao", "Larguras e alturas normais"]); }
     if (g.startsWith("x")) it.push(["guardar", "Guardar para outros dias"], ["apagar-secao", "Apagar esta parte", 1]);
     else it.push(["tirar-secao", "Tirar esta parte", 1]);
   }
@@ -3944,12 +3946,28 @@ function edBordaPerto(td, ev){
   if (Math.abs(ev.clientY - r.bottom) <= 3) return ["h", 0];
   return null;
 }
+// linhas que andam juntas ao arrastar a divisa i a partir da linha ri: a própria e as presas por células juntadas
+function edLinhasDaDivisa(ri, rs, i){
+  const G = ui.edGrade, ocup = G.map(()=>[]);
+  G.forEach((l,r)=>l.cel.forEach(c=>{ for (let q=r; q<r+c.rs && q<G.length; q++) ocup[q].push([c, r]); }));
+  const R = new Set(), pend = []; for (let q=ri; q<ri+rs; q++) pend.push(q);
+  while (pend.length){ const r = pend.pop(); if (R.has(r) || r>=G.length) continue; R.add(r);
+    ocup[r].forEach(([c, r0])=>{ if (c.c0===i || c.c1+1===i) for (let q=r0; q<r0+c.rs; q++) if (!R.has(q)) pend.push(q); }); }
+  return {R: [...R].sort((a,b)=>a-b), ocup};
+}
 function edArrIni(ev, td, tipo, i){
   ev.preventDefault();
-  const c = edCel(td); let tr = td.closest("tr"); const g = tr.dataset.grupo;
+  const c = edCel(td), ri = +td.dataset.g.split(",")[0]; let tr = td.closest("tr"); const g = tr.dataset.grupo;
   for (let k=1; k<c.rs && tr.nextElementSibling; k++) tr = tr.nextElementSibling;   // célula juntada para baixo: muda a última linha dela
   const guia = document.createElement("div"); guia.className = "ed-guia ed-guia-"+tipo; document.body.appendChild(guia);
   edArr = {tipo, i, g, tr, guia, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, val: null, mexeu: false};
+  if (tipo==="v"){   // limites: as divisas vizinhas que aparecem nessas linhas
+    const {R, ocup} = edLinhasDaDivisa(ri, c.rs, i), d = docDe(S.escalas[ui.data]); let lo = 0, hi = 100;
+    R.forEach(r=>{ const l = ui.edGrade[r], B = bordasDe(d, l.grupo, l.k);
+      ocup[r].forEach(([x])=>[x.c0, x.c1+1].forEach(j=>{ if (j<i) lo = Math.max(lo, B[j]); if (j>i) hi = Math.min(hi, B[j]); })); });
+    const linhas = [...document.querySelectorAll("#ed-tab tbody > tr")];
+    Object.assign(edArr, {R, lo: lo + 2, hi: hi - 2, trs: [linhas[R[0]], linhas[R[R.length-1]]]});
+  }
   document.querySelectorAll(".ed-med").forEach(x=>{ x.style.visibility = "hidden"; });
   edArrMove(ev);
 }
@@ -3958,9 +3976,10 @@ function edArrMove(ev){
   if (Math.abs(ev.clientX-A.x0) + Math.abs(ev.clientY-A.y0) > 3) A.mexeu = true;
   const tab = $("#ed-tab"), t = tab.getBoundingClientRect();
   if (A.tipo==="v"){
-    const p = Math.max(2*A.i, Math.min(100 - 2*(5-A.i), (ev.clientX - t.left)/t.width*100));
+    const p = Math.max(A.lo, Math.min(A.hi, (ev.clientX - t.left)/t.width*100));
     A.val = Math.round(p*10)/10;
-    Object.assign(A.guia.style, {left: (t.left + t.width*A.val/100 + scrollX) + "px", top: (t.top + scrollY) + "px", height: t.height + "px"});
+    const y1 = A.trs[0].getBoundingClientRect().top, y2 = A.trs[1].getBoundingClientRect().bottom;   // guia só nas linhas que mudam
+    Object.assign(A.guia.style, {left: (t.left + t.width*A.val/100 + scrollX) + "px", top: (y1 + scrollY) + "px", height: (y2 - y1) + "px"});
   } else {
     const rr = A.tr.getBoundingClientRect(), k = t.width / (tab.offsetWidth || t.width), hpx = Math.max(3, ev.clientY - rr.top);
     A.val = Math.round(hpx/k/1.44*2)/2;   // em pontos, como no PDF
@@ -3972,10 +3991,11 @@ function edArrFim(ev){
   if (!A.mexeu || A.val==null){ edMedidas(); return; }
   edSnapshot(); const d = docDe(S.escalas[ui.data]);
   if (A.tipo==="v"){
-    const B = bordasDe(d, A.g).slice(); B[A.i] = A.val;
-    for (let j=A.i-1; j>=1; j--) B[j] = Math.min(B[j], B[j+1]-2);   // empurra as outras divisas, sem cruzar
-    for (let j=A.i+1; j<=4; j++) B[j] = Math.max(B[j], B[j-1]+2);
-    (d.bordas = d.bordas || {})[A.g] = B.slice(1,5).map(x=>Math.round(x*10)/10);
+    d.bordasLinha = d.bordasLinha || {};
+    A.R.forEach(r=>{ const l = ui.edGrade[r], B = bordasDe(d, l.grupo, l.k).slice(); B[A.i] = A.val;
+      for (let j=A.i-1; j>=1; j--) B[j] = Math.min(B[j], B[j+1]-0.2);   // divisas escondidas (células juntadas) vão junto, sem cruzar
+      for (let j=A.i+1; j<=4; j++) B[j] = Math.max(B[j], B[j-1]+0.2);
+      d.bordasLinha[l.k] = B.slice(1,5).map(x=>Math.round(x*100)/100); });
     ui.edAviso = "Largura da coluna mudada.";
   } else {
     d.alturas = d.alturas || {};
