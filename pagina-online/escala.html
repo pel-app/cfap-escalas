@@ -250,6 +250,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-guia{position:absolute;z-index:46;pointer-events:none;background:#2b6cb0}
 .ed-guia-v{width:2px;margin-left:-1px}
 .ed-guia-h{height:2px;margin-top:-1px}
+.ed-guia-ima{background:#e8590c;box-shadow:0 0 0 2px rgba(232,89,12,.3)}
+.ed-guia-v.ed-guia-ima{width:3px}
+.ed-guia-h.ed-guia-ima{height:3px}
 .ed-menu-tit{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
 
 /* ---- navegação simples: 3 botões (A) ou menu ☰ (B) ---- */
@@ -3966,7 +3969,9 @@ function edArrIni(ev, td, tipo, i){
     R.forEach(r=>{ const l = ui.edGrade[r], B = bordasDe(d, l.grupo, l.k);
       ocup[r].forEach(([x])=>[x.c0, x.c1+1].forEach(j=>{ if (j<i) lo = Math.max(lo, B[j]); if (j>i) hi = Math.min(hi, B[j]); })); });
     const linhas = [...document.querySelectorAll("#ed-tab tbody > tr")];
-    Object.assign(edArr, {R, lo: lo + 2, hi: hi - 2, trs: [linhas[R[0]], linhas[R[R.length-1]]]});
+    // ímã: divisas das outras linhas (e as do documento oficial) para alinhar, se chegar perto
+    const ima = new Set(BORDAS_PAD.slice(1,5)); ui.edGrade.forEach((l,r)=>{ if (!R.includes(r)) l.cel.forEach(x=>{ ima.add(x.x0); ima.add(x.x1); }); });
+    Object.assign(edArr, {R, lo: lo + 2, hi: hi - 2, trs: [linhas[R[0]], linhas[R[R.length-1]]], ima: [...ima].filter(x=>x>0 && x<100)});
   }
   document.querySelectorAll(".ed-med").forEach(x=>{ x.style.visibility = "hidden"; });
   edArrMove(ev);
@@ -3976,14 +3981,19 @@ function edArrMove(ev){
   if (Math.abs(ev.clientX-A.x0) + Math.abs(ev.clientY-A.y0) > 3) A.mexeu = true;
   const tab = $("#ed-tab"), t = tab.getBoundingClientRect();
   if (A.tipo==="v"){
-    const p = Math.max(A.lo, Math.min(A.hi, (ev.clientX - t.left)/t.width*100));
-    A.val = Math.round(p*10)/10;
+    let p = Math.max(A.lo, Math.min(A.hi, (ev.clientX - t.left)/t.width*100)), perto = null;
+    const tol = 9 / t.width * 100;   // ímã: puxa quando passa a menos de ~9 pontos de tela de outra divisa
+    A.ima.forEach(x=>{ if (x>=A.lo && x<=A.hi && Math.abs(x-p) <= tol && (perto==null || Math.abs(x-p) < Math.abs(perto-p))) perto = x; });
+    A.val = perto != null ? perto : Math.round(p*10)/10;
+    A.guia.classList.toggle("ed-guia-ima", perto != null);
     const y1 = A.trs[0].getBoundingClientRect().top, y2 = A.trs[1].getBoundingClientRect().bottom;   // guia só nas linhas que mudam
     Object.assign(A.guia.style, {left: (t.left + t.width*A.val/100 + scrollX) + "px", top: (y1 + scrollY) + "px", height: (y2 - y1) + "px"});
   } else {
     const rr = A.tr.getBoundingClientRect(), k = t.width / (tab.offsetWidth || t.width), hpx = Math.max(3, ev.clientY - rr.top);
     A.val = Math.round(hpx/k/1.44*2)/2;   // em pontos, como no PDF
-    Object.assign(A.guia.style, {left: (t.left + scrollX) + "px", width: t.width + "px", top: (rr.top + hpx + scrollY) + "px"});
+    const alts = ui.edGrade.map(l=>l.alt).filter(Boolean), perto = alts.reduce((m,x)=>Math.abs(x-A.val) <= 1.5 && (m==null || Math.abs(x-A.val) < Math.abs(m-A.val)) ? x : m, null);
+    if (perto != null) A.val = perto; A.guia.classList.toggle("ed-guia-ima", perto != null);
+    Object.assign(A.guia.style, {left: (t.left + scrollX) + "px", width: t.width + "px", top: (rr.top + A.val*1.44*k + scrollY) + "px"});
   }
 }
 function edArrFim(ev){

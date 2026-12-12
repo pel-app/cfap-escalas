@@ -66,7 +66,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   Edições à mão ficam em `EscalaDia.ajustes`: `estilos`, `textos_celula`, `ocultas`, `blocos`, `destaque_turma`...
   Estilo Excel no editor (menu da célula): linha inteira pode ser **dividida** em 2–5 colunas (`divisoes` {chave_linha: larguras},
   larguras somam 5), seções acrescentadas têm `larguras` próprias e célula `"<<"` = juntada com a da esquerda (vazia = junta com a de cima), `"<>"` = em branco. "Inserir linha vazia": linha de uma célula com "-", mostrado como traço comprido "—" (some ao editar; com cor de fundo vira `"<>"`).
-  Larguras e alturas LIVRES (arrastar bolinhas azuis da célula tocada; no computador, a borda): página `doc.bordasLinha` {chave_linha: 4 divisas em %} — só a linha tocada (+ as presas por célula juntada, `edLinhasDaDivisa`); `doc.bordas` {grupo} = formato antigo
+  Larguras e alturas LIVRES (arrastar bolinhas azuis da célula tocada; no computador, a borda): página `doc.bordasLinha` {chave_linha: 4 divisas em %} — só a linha tocada (+ as presas por célula juntada, `edLinhasDaDivisa`); `doc.bordas` {grupo} = formato antigo; ímã: puxa para divisas de outras linhas a menos de ~9px (guia laranja)
   e `doc.alturas` {chave_linha: pontos}; `bordasDe`/`gradeFina` juntam as divisas numa grade fina (tela e PDF). Ainda NÃO no Python.
 
 ## Como publicar uma mudança na página online
