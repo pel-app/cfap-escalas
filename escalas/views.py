@@ -14,7 +14,7 @@ from core.permissoes import exige, exige_tela
 from core.utils import DIAS_SEMANA, contexto_data, data_da_tela
 
 from . import regras
-from .documento import CORES, CORES_TEXTO, POSICOES
+from .documento import CORES, CORES_TEXTO, POSICOES, largura_valida
 from .nomes import nome_base
 from .models import EscalaDia, Funcao, Manutencao, ModeloEscala, SecaoGuardada, Servico
 
@@ -444,7 +444,7 @@ def editar_documento(request):
         textos = _ler_blocos(request.POST.get("textos"))
         if textos != padrao["textos"]:
             novos["textos"] = textos
-        for chave in ("estilos", "textos_celula", "ocultas", "textos_dia"):   # feitos no editor visual
+        for chave in ("estilos", "textos_celula", "ocultas", "textos_dia", "divisoes"):   # feitos no editor visual
             if (salvo or {}).get(chave):
                 novos[chave] = salvo[chave]
         blocos, guardadas, destaque_copiado = _ler_secoes_extras(request, salvo)
@@ -579,7 +579,7 @@ def _ler_secoes_extras(request, salvo):
         outra = EscalaDia.objects.filter(data=origem).first()
         if outra:
             blocos += [dict(b) for b in (outra.ajustes or {}).get("blocos") or []]
-            for chave in ("estilos", "textos_celula", "ocultas"):
+            for chave in ("estilos", "textos_celula", "ocultas", "divisoes"):
                 if (outra.ajustes or {}).get(chave):
                     copiados_extra[chave] = outra.ajustes[chave]
             destaque_copiado = (outra.ajustes or {}).get("destaque_turma", "")
@@ -634,13 +634,13 @@ def editor_visual(request):
                            f"text-align:{c['alinhar']};vertical-align:{c['valign']};font-weight:{700 if c['negrito'] else 400};"
                            f"font-style:{'italic' if c['italico'] else 'normal'}")
             c["formato"] = {k: c[k] for k in ("alinhar", "valign", "negrito", "italico", "tam")}
-            c["dados"] = json.dumps({k: c.get(k) for k in ("chave", "tipo", "bloco", "parte", "r", "j", "vagas", "rs", "formato")})
+            c["dados"] = json.dumps({k: c.get(k) for k in ("chave", "tipo", "bloco", "parte", "r", "j", "vagas", "rs", "hs", "formato")})
     aj = escala.ajustes or {}
     estado = {
         "estilos": aj.get("estilos") or {}, "textos_celula": aj.get("textos_celula") or {},
         "textos_dia": aj.get("textos_dia") or {},
         "oficial_dia": escala.oficial_dia, "adjunto": escala.adjunto, "observacao": escala.observacao,
-        "ocultas": aj.get("ocultas") or [], "blocos": aj.get("blocos") or [],
+        "ocultas": aj.get("ocultas") or [], "blocos": aj.get("blocos") or [], "divisoes": aj.get("divisoes") or {},
         "destaque_turma": aj.get("destaque_turma") or "",
     }
     ctx = contexto_data(data)
@@ -711,7 +711,10 @@ def _salvar_editor(request, escala, d):
             continue
         bloco = {c: _texto(b.get(c), 3000) for c in CAMPOS_SECAO}
         bloco["id"] = _texto(b.get("id"), 20) or f"b{len(blocos)}"
+        if largura_valida(b.get("larguras")):
+            bloco["larguras"] = b["larguras"]
         blocos.append(bloco)
+    divisoes = {_texto(k, 80): w for k, w in (d.get("divisoes") or {}).items() if largura_valida(w) and len(w) >= 2}
     destaque = _texto(d.get("destaque_turma"), 120).strip().upper()
     # só deste dia: pelotões da manutenção escritos à mão, Oficial de Dia, Adjunto e observação
     textos_dia = {_texto(k, 80): _texto(v) for k, v in (d.get("textos_dia") or {}).items()}
@@ -725,7 +728,7 @@ def _salvar_editor(request, escala, d):
         registrar(request.user, f"Escala {data:%d/%m}: Oficial de Dia “{escala.oficial_dia}”, Adjunto “{escala.adjunto}”", "escala")
 
     for chave, valor in (("estilos", estilos), ("textos_celula", textos), ("ocultas", ocultas),
-                         ("blocos", blocos), ("destaque_turma", destaque)):
+                         ("blocos", blocos), ("destaque_turma", destaque), ("divisoes", divisoes)):
         if valor:
             novos[chave] = valor
         else:

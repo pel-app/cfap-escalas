@@ -222,6 +222,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-menu button:hover,.ed-menu button:focus-visible{background:var(--surface2);outline:none}
 .ed-menu button.perigo{color:var(--crit)}
 .ed-menu button[data-armed]{background:var(--crit);color:#fff;font-weight:600}
+.ed-menu-cores{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 6px;grid-column:1/-1}
+.ed-menu button.ed-menu-cor{width:34px;height:34px;padding:0;border:1px solid #888;border-radius:6px;display:grid;place-items:center;font:800 16px/1 Arial,sans-serif;background:#fff}
+.ed-menu button.ed-menu-cor:hover{outline:2px solid var(--accent)}
+.ed-larg{display:flex;gap:3px;flex:1;max-width:170px;height:18px}.ed-larg i{display:block;border:1.5px solid currentColor;border-radius:3px;background:var(--surface2)}
+.ed-larg.on i{background:color-mix(in srgb,var(--accent) 25%,var(--surface))}
+.ed-menu button:has(.ed-larg){display:flex;align-items:center;gap:8px}.ed-larg-ok{font-size:.75rem;color:var(--accent);font-weight:700;white-space:nowrap}
 .ed-menu-tit{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
 
 /* ---- navegação simples: 3 botões (A) ou menu ☰ (B) ---- */
@@ -2972,6 +2978,9 @@ const POSICOES_ED = [["depois_cabecalho","Logo depois do Auxiliar ao Oficial de 
 const SECAO_POS_ED = {cabecalho:"depois_cabecalho", turma:"depois_turma", balizamento:"depois_balizamento", aluno_de_dia:"depois_aluno_de_dia",
   missao:"depois_missao", manutencao:"depois_manutencao", textos:"depois_textos", fim:"depois_textos"};
 const LARG_QTD = {1:[5], 2:[3,2], 3:[2,2,1], 4:[2,1,1,1], 5:[1,1,1,1,1]};
+// larguras que dá para escolher (a folha tem 5 colunas fixas; cada coluna nova ocupa 1 ou mais delas)
+const LARG_OPCOES = {2:[[3,2],[2,3],[4,1],[1,4]], 3:[[2,2,1],[1,2,2],[2,1,2],[1,3,1],[3,1,1],[1,1,3]], 4:[[2,1,1,1],[1,2,1,1],[1,1,2,1],[1,1,1,2]], 5:[[1,1,1,1,1]]};
+const largValida = (w, n) => Array.isArray(w) && w.length===n && w.every(v=>Number.isInteger(v) && v>=1) && w.reduce((a,v)=>a+v,0)===5;
 // e.doc guarda o formato. Só do dia (não passa adiante): textosDia. Controle: soDia, definidoEm, herdadoDe.
 function formatoDoc(doc){ const f = copia(doc||{}); ["textosDia","soDia","definidoEm","herdadoDe"].forEach(k=>delete f[k]);
   if (/^\s*DISPOSITIVO\s+\d/i.test(f.destaque||"")) delete f.destaque;   // o dispositivo muda todo dia (rodízio): não passa adiante
@@ -3016,7 +3025,7 @@ function prepararBlocoEd(b, i){
   const x = estruturaEd(b);
   const titulo = String(b.titulo||"").trim();
   if (!titulo && !x.cols.length && !x.linhas.length && !x.notas.length) return null;
-  const larg = LARG_QTD[x.n], ini = larg.map((_,k)=>larg.slice(0,k).reduce((a,v)=>a+v,0));
+  const larg = largValida(b.larguras, x.n) ? b.larguras : LARG_QTD[x.n], ini = larg.map((_,k)=>larg.slice(0,k).reduce((a,v)=>a+v,0));
   const mesclas = [];
   for (let j=0;j<x.n;j++){ const g = []; x.linhas.forEach((cels,r)=>{ if (cels[j]==="" && g.length) g[g.length-1][1] = r; else g.push([r,r]); }); mesclas.push(g); }
   return {id: b.id || ("i"+i), posicao: POSICOES_ED.some(p=>p[0]===b.posicao) ? b.posicao : "depois_balizamento", titulo,
@@ -3042,8 +3051,12 @@ function montarGrade(e){
     if (b.colunas.length>1 || (b.colunas.length && b.linhas.length))
       L(`x${b.id}_cols`, sec, b.colunas.map((t,j)=>C(t, b.faixas[j][0], b.faixas[j][1], {tam:6.6, fundo: b.cor_colunas==="branco" ? null : COR[b.cor_colunas], tipo:"extra", bloco:b.id, parte:"coluna", j})));
     const topo = {}; b.mesclas.forEach((gs,j)=>gs.forEach(([t,f])=>{ topo[t+","+j] = f-t+1; }));
-    b.linhas.forEach((cels,r)=>L(`x${b.id}_l${r}`, sec, b.faixas.map((fx,j)=>(r+","+j) in topo
-      ? C(cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j}) : null).filter(Boolean)));
+    b.linhas.forEach((cels,r)=>{ const out = []; let ult = null;   // "<<" = juntada com a célula da esquerda
+      b.faixas.forEach((fx,j)=>{
+        if (cels[j]==="<<" && ult && ult.rs===1 && topo[r+","+j]===1){ ult.c1 = fx[1]; ult.hs = (ult.hs||1) + 1; return; }
+        if (!((r+","+j) in topo)){ ult = null; return; }
+        ult = C(cels[j]==="<<" ? "" : cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j, hs:1}); out.push(ult); });
+      L(`x${b.id}_l${r}`, sec, out); });
     b.notas.forEach((n,r)=>L(`x${b.id}_n${r}`, sec, [C(n,0,4,{tam:5.6, esq:true, tipo:"extra", bloco:b.id, parte:"nota", r})]));
   });
 
@@ -3107,6 +3120,13 @@ function montarGrade(e){
   if (e.obs) L("obs", "fim", [C("OBS.: "+e.obs,0,4,{tam:5.6, esq:true, tipo:"observacao"})]);
   L("escalante", "fim", [C("ESCALANTE: "+(S.cfg.escalante||"________________"),0,4,{tam:5.6, esq:true})]);
 
+  // linha de texto (de ponta a ponta) dividida em colunas: o 1º pedaço guarda o texto e o formato de antes
+  const divs = d.divisoes || {};
+  linhas.forEach(l=>{ const w = divs[l.k]; if (l.cel.length!==1) return; const c = l.cel[0];
+    if (c.c0!==0 || c.c1!==4 || c.tipo!=="fixo") return; l.divisivel = true;
+    if (!Array.isArray(w) || !largValida(w, w.length) || w.length<2) return;
+    let ini = 0; l.cel = w.map((v,j)=>{ const nc = j ? C("", ini, ini+v-1, {tam:c.tam, fundo:c.fundo, cor:c.cor, esq:c.esq, k:l.k+":"+ini}) : Object.assign(c, {c1:v-1}); ini += v; return nc; });
+    l.dividida = w; });
   // mudanças feitas à mão
   const est = d.estilos || {}, txt = d.textosCel || {}, dia = d.textosDia || {}, ocultas = new Set(d.ocultas || []);
   linhas.forEach(l=>{
@@ -3299,6 +3319,7 @@ document.addEventListener("selectionchange", ()=>{
 });
 function edSelecionar(td, somar){
   if (!td) return;
+  if (ed.sel[0] !== td || somar) ed.sub = null;
   if (!somar){ ed.sel.forEach(x=>x.classList.remove("ed-on")); ed.sel = []; }
   if (ed.linhasSel && ed.linhasSel.td !== td) ed.linhasSel = null;
   if (ed.sel.includes(td) && somar){ td.classList.remove("ed-on"); ed.sel = ed.sel.filter(x=>x!==td); }
@@ -3505,6 +3526,14 @@ const acoesEd = {
   juntar(){ edNaSecao((x,c)=>{ if (c.parte!=="celula" || c.r===0) return "Selecione uma célula de linha da seção (não a primeira)."; x.linhas[c.r][c.j] = ""; }, "Célula juntada com a de cima."); },
   separar(){ edNaSecao((x,c)=>{ if (c.parte!=="celula" || !(c.rs>1)) return "Selecione uma célula juntada (que ocupa mais de uma linha)."; for (let r=c.r+1;r<c.r+c.rs;r++) x.linhas[r][c.j] = "—"; }, "Células separadas."); },
   "mais-nota"(){ edNaSecao(x=>{ x.notas.push("NOVA LINHA"); }, "Linha livre incluída."); },
+  "juntar-direita"(){ edNaSecao((x,c)=>{ const k = c.j + (c.hs||1);
+    if (c.parte!=="celula") return "Selecione uma célula de linha da seção.";
+    if (k>=x.n) return "Não há célula à direita."; if (c.rs>1) return "Separe primeiro as células juntadas para baixo.";
+    x.linhas[c.r][k] = "<<"; }, "Célula juntada com a da direita."); },
+  "separar-direita"(){ edNaSecao((x,c)=>{ if (c.parte!=="celula" || !(c.hs>1)) return "Selecione uma célula juntada para o lado.";
+    for (let k=c.j+1;k<c.j+c.hs;k++) if (x.linhas[c.r][k]==="<<") x.linhas[c.r][k] = "—"; }, "Células separadas."); },
+  "duplicar-linha"(){ edNaSecao((x,c)=>{ if (c.parte!=="celula") return "Selecione uma célula de linha da seção.";
+    x.linhas.splice(c.r+1, 0, x.linhas[c.r].slice()); }, "Linha duplicada logo abaixo."); },
   async guardar(){
     const c = ed.sel[0] && edCel(ed.sel[0]); if (!c || c.tipo!=="extra") return;
     const b = copia(edBloco(c.bloco)); delete b.id;
@@ -3542,6 +3571,22 @@ const acoesEd = {
     const g = ed.sel[0] && ed.sel[0].closest("tr").dataset.grupo; if (!g) return;
     edSnapshot(); const d = docDe(S.escalas[ui.data]); d.ocultasSec = (d.ocultasSec||[]).filter(x=>x!==g);
     ui.edAviso = `“${nomeGrupo(g)}” de volta no documento.`; edSalvar(true);
+  },
+  dividir(n){
+    const tr = ed.sel[0] && ed.sel[0].closest("tr"), l = tr && ui.edGrade.find(x=>x.k===tr.dataset.linha);
+    if (!l || !l.divisivel){ edAviso("Essa linha não pode ser dividida.", true); return; }
+    edSnapshot(); const d = docDe(S.escalas[ui.data]); d.divisoes = d.divisoes || {};
+    if (n<=1) delete d.divisoes[l.k]; else d.divisoes[l.k] = LARG_QTD[n].slice();
+    ed.sub = null; ui.edAviso = n<=1 ? "A linha voltou a ser uma célula só." : `Linha dividida em ${n} colunas. Toque em cada uma e escreva.`; edSalvar(true);
+  },
+  larguras(i){
+    const td = ed.sel[0], c = td && edCel(td), tr = td && td.closest("tr"), l = tr && ui.edGrade.find(x=>x.k===tr.dataset.linha);
+    if (c && c.tipo==="extra"){ const b = edBloco(c.bloco), n = estruturaEd(b).n, w = (LARG_OPCOES[n]||[])[i]; if (!w) return;
+      edSnapshot(); b.larguras = w.slice(); }
+    else if (l && l.dividida){ const w = (LARG_OPCOES[l.dividida.length]||[])[i]; if (!w) return;
+      edSnapshot(); const d = docDe(S.escalas[ui.data]); d.divisoes = d.divisoes || {}; d.divisoes[l.k] = w.slice(); }
+    else return;
+    ui.edAviso = "Largura das colunas mudada."; edSalvar(true);
   },
   padrao(){
     edSnapshot(); const e = S.escalas[ui.data]; e.doc = {};
@@ -3608,14 +3653,33 @@ function edItensMenu(){
   const it = [];
   if (l.secOculta) return [["voltar-secao", "↩ Voltar “"+nomeGrupo(g)+"” para o documento"]];
   if (oculta) return [["mostrar", "↩ Voltar esta linha para o documento"]];
+  const nLarg = c.tipo==="extra" && c.bloco!=null && edBloco(c.bloco) ? estruturaEd(edBloco(c.bloco)).n : l.dividida ? l.dividida.length : 0;
+  if (ed.sub==="dividir") return [["—", "Dividir esta linha em"], ...[2,3,4,5].map(n=>["div-"+n, n+" colunas"+(l.dividida && l.dividida.length===n ? " ✓" : "")]),
+    ...(l.dividida ? [["div-1", "Juntar tudo numa célula só", 1]] : []), ["sub-voltar", "← Voltar"]];
+  if (ed.sub==="larguras"){ const atual = c.tipo==="extra" ? (prepararBlocoEd(edBloco(c.bloco), 0)||{}).faixas : null;
+    const w0 = l.dividida || (atual ? atual.map(f=>f[1]-f[0]+1) : null);
+    return [["—", "Largura das colunas"], ...(LARG_OPCOES[nLarg]||[]).map((w,i)=>["larg-"+i, "Larguras " + w.join(" + ") + (JSON.stringify(w)===JSON.stringify(w0) ? " (atual)" : ""), 0, edLargHtml(w, JSON.stringify(w)===JSON.stringify(w0))]),
+      ["sub-voltar", "← Voltar"]]; }
+  if (ed.sub==="formatar") return [["—", "Formatar"], ["fmt:negrito", c.negrito ? "Tirar negrito" : "Negrito"], ["fmt:italico", c.italico ? "Tirar itálico" : "Itálico"],
+    ["fmt:alinhar:left", "Texto à esquerda"], ["fmt:alinhar:center", "Texto no centro"], ["fmt:alinhar:right", "Texto à direita"], ["fmt:alinhar:justify", "Texto justificado"],
+    ["fmt:menor", "Letra menor (A−)"], ["fmt:maior", "Letra maior (A+)"],
+    ["—", "Cor do fundo"], ["#fundo"], ["—", "Cor da letra"], ["#letra"], ["fmt:limpar", "Limpar formatação"], ["sub-voltar", "← Voltar"]];
   if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno…"]);
   else if (edEditavel(c)) it.push(["texto", "Escrever / corrigir"]);
+  it.push(["sub:formatar", "Cor, negrito, alinhar…"]);
+  if (l.divisivel) it.push(["sub:dividir", l.dividida ? "Mudar nº de colunas" : "Dividir em colunas"]);
+  if (l.dividida && l.dividida.length<5) it.push(["sub:larguras", "Largura das colunas"]);
   if (c.tipo==="extra"){
     if (c.parte==="celula"){ it.push(["inserir-linha", "Inserir linha abaixo"], ["apagar-linha", "Apagar linha", 1]);
       it.push(["inserir-coluna", "Inserir coluna à direita"], ["menos-coluna", "Apagar coluna", 1]);
-      if (c.r>0) it.push(["juntar", "Juntar com a célula de cima"]); if (c.rs>1) it.push(["separar", "Separar células"]); }
+      if (c.r>0) it.push(["juntar", "Juntar com a célula de cima"]); if (c.rs>1) it.push(["separar", "Separar células"]);
+      if (c.j + (c.hs||1) < nLarg && !(c.rs>1)) it.push(["juntar-direita", "Juntar com a célula da direita"]);
+      if (c.hs>1) it.push(["separar-direita", "Separar células (lado)"]);
+      it.push(["duplicar-linha", "Duplicar linha"]);
+      if (nLarg>1 && nLarg<5) it.push(["sub:larguras", "Largura das colunas"]); }
     else if (c.parte==="nota") it.push(["inserir-linha", "Inserir linha abaixo"], ["apagar-linha", "Apagar linha", 1]);
-    else if (c.parte==="coluna") it.push(["inserir-coluna", "Inserir coluna à direita"], ["menos-coluna", "Apagar coluna", 1], ["mais-linha", "Inserir linha"]);
+    else if (c.parte==="coluna"){ it.push(["inserir-coluna", "Inserir coluna à direita"], ["menos-coluna", "Apagar coluna", 1], ["mais-linha", "Inserir linha"]);
+      if (nLarg>1 && nLarg<5) it.push(["sub:larguras", "Largura das colunas"]); }
     else if (c.parte==="titulo") it.push(["mais-linha", "Inserir linha"], ["mais-nota", "Inserir linha livre (texto)"]);
   } else if (l.ocultavel) it.push(["apagar-linha", "Apagar linha", 1]);
   if (movel){
@@ -3628,6 +3692,10 @@ function edItensMenu(){
   }
   return it;
 }
+// desenho das larguras (proporcional às 5 colunas da folha)
+const LARG_COLS = [19.3,15.3,23.3,23.1,19];
+function edLargHtml(w, on){ let ini = 0;
+  return `<span class="ed-larg${on?" on":""}" aria-hidden="true">${w.map(v=>{ const f = LARG_COLS.slice(ini, ini+v).reduce((a,x)=>a+x,0); ini += v; return `<i style="flex:${f}"></i>`; }).join("")}</span>${on ? '<span class="ed-larg-ok">atual</span>' : ""}`; }
 function edMenu(){
   const velho = document.getElementById("ed-menu"); if (velho) velho.remove();
   const td = ed.sel[0];
@@ -3637,8 +3705,9 @@ function edMenu(){
   if (!itens.length) return;
   const m = document.createElement("div"); m.id = "ed-menu"; m.className = "ed-menu"; m.setAttribute("role", "menu");
   m.innerHTML = `<button type="button" class="ed-menu-x" data-menu="fechar" aria-label="Fechar o menu" title="Fechar">✕</button>` +
-    itens.map(([a, t, perigo])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
-    : `<button type="button" role="menuitem" data-menu="${a}"${perigo ? ' class="perigo"' : ""}>${esc(t)}</button>`).join("");
+    itens.map(([a, t, perigo, html])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
+    : a==="#fundo" || a==="#letra" ? `<div class="ed-menu-cores">${(a==="#fundo" ? CORES_ED : CORES_TXT_ED).map(c=>`<button type="button" role="menuitem" data-menu="${a.slice(1)}:${c[2]}" title="${esc(c[1])}" aria-label="${a==="#fundo"?"Fundo":"Letra"}: ${esc(c[1])}" class="ed-menu-cor" style="${a==="#fundo" ? `background:#${c[2]}` : `color:#${c[2]}`}">${a==="#letra" ? "A" : ""}</button>`).join("")}</div>`
+    : `<button type="button" role="menuitem" data-menu="${a}"${perigo ? ' class="perigo"' : ""}${html ? ` aria-label="${esc(t)}"` : ""}>${html || esc(t)}</button>`).join("");
   document.body.appendChild(m);
   // computador com espaço: na margem ao lado da folha; celular: faixa centrada na tela
   const f = $("#ed-folha").getBoundingClientRect(), mw = m.offsetWidth;
@@ -3718,6 +3787,12 @@ document.addEventListener("click", ev=>{
   if (["apagar-secao","tirar-secao"].includes(a) && edArmar(b, a==="apagar-secao" ? "Clique de novo para apagar" : "Clique de novo para tirar")) return;
   if (a==="trocar" && c) return edAbrirTroca(c);
   if (a==="texto" && ed.sel[0]){ document.getElementById("ed-menu").remove(); return edEditar(ed.sel[0]); }
+  if (a.startsWith("sub:")){ ed.sub = a.slice(4); return edMenu(); }
+  if (a==="sub-voltar"){ ed.sub = null; return edMenu(); }
+  if (a.startsWith("fundo:") || a.startsWith("letra:")) return edPintar(a.slice(0,5), a.slice(6));
+  if (a.startsWith("fmt:")){ const [, f, v] = a.split(":"); return edFormatar(f, v); }
+  if (a.startsWith("div-")){ ed.mostrar = true; return acoesEd.dividir(+a.slice(4)); }
+  if (a.startsWith("larg-")){ ed.mostrar = true; return acoesEd.larguras(+a.slice(5)); }
   if (acoesEd[a]){ ed.mostrar = true; acoesEd[a](); }
 });
 document.addEventListener("mousedown", ev=>{ if (ev.target.closest && ev.target.closest("#ed-menu")) ev.preventDefault(); });

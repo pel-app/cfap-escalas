@@ -13,10 +13,12 @@ Mudanças feitas à mão (em EscalaDia.ajustes, valem daqui para frente como o r
   "estilos":        {chave_da_celula: {"fundo": "5B9BD5" ou "" (sem cor), "cor": "FF0000"}}
   "textos_celula":  {chave_da_celula: "novo texto"}
   "ocultas":        [chave_da_linha, ...]   (linhas tiradas do documento)
+  "divisoes":       {chave_da_linha: [1, 3, 1]}   (linha de texto dividida em colunas; soma 5)
+Nas seções acrescentadas: "larguras" escolhe a largura das colunas e a célula “<<” fica juntada com a da esquerda.
 """
 
 from .documento import (
-    CORES, CORES_TEXTO, LINHA_EM_BRANCO, blocos_de_texto, cabecalho_dia, info_documento, linhas_manutencao, nome_aluno,
+    largura_valida, CORES, CORES_TEXTO, LINHA_EM_BRANCO, blocos_de_texto, cabecalho_dia, info_documento, linhas_manutencao, nome_aluno,
 )
 
 VERMELHO, CINZA, CINZA_ESCURO = CORES["vermelho"][1], CORES["cinza"][1], CORES["cinza_escuro"][1]
@@ -66,10 +68,20 @@ def montar_grade(data, escala, secoes, cfg):
                 for t, f in grupos:
                     topo[(t, j)] = f - t + 1
             for r, cels in enumerate(b["linhas"]):
-                L(f"x{bid}_l{r}", sec, [
-                    C(cels[j], c0, c1, tam=5.6, rs=topo[(r, j)], tipo="extra", bloco=bid, parte="celula", r=r, j=j)
-                    for j, (c0, c1) in enumerate(b["faixas"]) if (r, j) in topo
-                ])
+                celulas, ult = [], None
+                for j, (c0, c1) in enumerate(b["faixas"]):
+                    # “<<” = juntada com a célula da esquerda (como mesclar no Excel)
+                    if cels[j] == "<<" and ult and ult["rs"] == 1 and topo.get((r, j)) == 1:
+                        ult["c1"] = c1
+                        ult["hs"] += 1
+                        continue
+                    if (r, j) not in topo:
+                        ult = None
+                        continue
+                    ult = C("" if cels[j] == "<<" else cels[j], c0, c1, tam=5.6, rs=topo[(r, j)], tipo="extra",
+                            bloco=bid, parte="celula", r=r, j=j, hs=1)
+                    celulas.append(ult)
+                L(f"x{bid}_l{r}", sec, celulas)
             for n, nota in enumerate(b["notas"]):
                 L(f"x{bid}_n{n}", sec, [C(nota, 0, 4, tam=5.6, esquerda=True, tipo="extra", bloco=bid, parte="nota", r=n)])
 
@@ -191,6 +203,25 @@ ALINHAMENTOS_V = ("top", "middle", "bottom")
 
 def aplicar_edicoes(linhas, aj):
     """Aplica as cores e textos mudados à mão e tira as linhas ocultadas."""
+    # linha de texto (de ponta a ponta) dividida em colunas: o 1º pedaço guarda o texto e o formato de antes
+    divisoes = aj.get("divisoes") or {}
+    for l in linhas:
+        w = divisoes.get(l["chave"])
+        if len(l["celulas"]) != 1 or not largura_valida(w) or len(w) < 2:
+            continue
+        c = l["celulas"][0]
+        if c["c0"] != 0 or c["c1"] != 4 or c["tipo"] != "fixo":
+            continue
+        novas, ini = [], 0
+        for j, v in enumerate(w):
+            if j == 0:
+                c["c1"] = v - 1
+                novas.append(c)
+            else:
+                novas.append(C("", ini, ini + v - 1, tam=c["tam"], fundo=c["fundo"], cor=c["cor"], esquerda=c["esquerda"],
+                               chave=f"{l['chave']}:{ini}"))
+            ini += v
+        l["celulas"] = novas
     estilos = aj.get("estilos") or {}
     textos = aj.get("textos_celula") or {}
     textos_dia = aj.get("textos_dia") or {}

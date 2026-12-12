@@ -64,6 +64,8 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   Regras em `escalas/regras.py` (`formato_herdado`, `aplicar_daqui_para_frente`).
 - PDF, Excel e editor visual saem todos de `escalas/grade.py` (uma grade de 5 colunas). Mudou o layout? Mude lá.
   Edições à mão ficam em `EscalaDia.ajustes`: `estilos`, `textos_celula`, `ocultas`, `blocos`, `destaque_turma`...
+  Estilo Excel no editor (menu da célula): linha inteira pode ser **dividida** em 2–5 colunas (`divisoes` {chave_linha: larguras},
+  larguras somam 5), seções acrescentadas têm `larguras` próprias e célula `"<<"` = juntada com a da esquerda (vazia = junta com a de cima).
 
 ## Como publicar uma mudança na página online
 

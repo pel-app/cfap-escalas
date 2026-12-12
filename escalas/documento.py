@@ -172,6 +172,12 @@ POSICOES = [
 LARGURAS_POR_QTD = {1: [5], 2: [3, 2], 3: [2, 2, 1], 4: [2, 1, 1, 1], 5: [1, 1, 1, 1, 1]}
 
 
+def largura_valida(w, n=None):
+    """Larguras escolhidas (quantas das 5 colunas da folha cada coluna ocupa), ex.: [1, 3, 1]."""
+    return (isinstance(w, list) and len(w) >= 1 and (n is None or len(w) == n)
+            and all(isinstance(v, int) and not isinstance(v, bool) and v >= 1 for v in w) and sum(w) == 5)
+
+
 def _celulas(texto):
     """Células separadas por “|”. Dentro da célula, “//” quebra a linha."""
     return ["\n".join(p.strip() for p in c.split("//")).strip() for c in str(texto or "").split("|")]
@@ -192,7 +198,7 @@ def preparar_bloco(b):
     if not (titulo or colunas or linhas or notas):
         return None
     pos = b.get("posicao") if b.get("posicao") in dict(POSICOES) else "depois_balizamento"
-    larg = LARGURAS_POR_QTD[n]
+    larg = b.get("larguras") if largura_valida(b.get("larguras"), n) else LARGURAS_POR_QTD[n]
     inicio = [sum(larg[:i]) for i in range(n)]
     return {
         "id": str(b.get("id") or ""), "posicao": pos, "titulo": titulo,
