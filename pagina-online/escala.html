@@ -3260,7 +3260,7 @@ function pdfLinhasAlinhadas(doc, c, r){
 }
 function corpoPDF(G, FG, k){
   const PT = 25.4/72;
-  return G.map(l=>l.cel.map(c=>({content:c.t, colSpan:FG.span(c), rowSpan:c.rs,
+  return G.map(l=>l.cel.map(c=>({content: c.pend && !String(c.t).trim() ? "—" : c.t, colSpan:FG.span(c), rowSpan:c.rs,
     linhasAl: c.linhasAl && String(c.t).includes("\n") ? c.linhasAl : null,
     styles: {fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k, halign: c.alinhar, valign: c.valign,
       ...(l.alt && c.rs===1 ? {minCellHeight: l.alt*PT*k} : {}),
@@ -3458,7 +3458,7 @@ function edAplicarTexto(c, texto){
     if (c.parte==="titulo"){ b.titulo = texto; return; }
     const x = estruturaEd(b);
     if (c.parte==="coluna") x.cols[c.j] = texto || "—";
-    else if (c.parte==="celula") x.linhas[c.r][c.j] = texto || "—";
+    else if (c.parte==="celula") x.linhas[c.r][c.j] = texto || (c.umaCol ? "-" : "—");   // linha vazia apagada volta a ser linha vazia
     else if (c.parte==="nota") x.notas[c.r] = texto;
     gravarEd(b, x);
   }
@@ -3481,7 +3481,11 @@ function edEditar(td, inicial){
     if (cancelado){ td.innerHTML = html0; edMenu(); return; }
     const texto = td.innerText.replace(/\r/g,"").replace(/\n+$/,"").trim();
     if ((!soTraco && texto === original.trim()) || (soTraco && !texto)){ if (soTraco && !texto) td.innerHTML = html0; edMenu(); return; }
-    edSnapshot(); edAplicarTexto(c, texto); c.t = texto; if (c.pend){ c.pend = false; td.classList.remove("ed-pend"); } edMudou(); edMenu();
+    edSnapshot(); edAplicarTexto(c, texto); c.t = texto;
+    if (!texto && !c.fundo && (c.vazia || c.daVazia || (c.tipo==="extra" && c.umaCol))){   // apagou tudo: volta o “Escreva aqui”, igual linha nova
+      c.vazia = c.vazia || c.tipo==="extra"; c.pend = true; td.classList.add("ed-pend"); td.innerHTML = '<span class="ed-escreva">Escreva aqui</span>'; }
+    else if (c.pend){ c.pend = false; td.classList.remove("ed-pend"); }
+    edMudou(); edMenu();
   };
   tecla = ev => {
     ev.stopPropagation();
