@@ -189,6 +189,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-tab td:focus{outline:2px solid #2b6cb0;outline-offset:-2px}
 .ed-tab td.ed-feito{animation:edFeito 1.6s ease-out}
 @keyframes edFeito{0%,35%{box-shadow:inset 0 0 0 9999px rgba(56,161,105,.5)}100%{box-shadow:inset 0 0 0 9999px rgba(56,161,105,0)}}
+/* linha vazia ainda sem uso: laranja só na tela (não sai no PDF), para ninguém esquecer dela */
+.ed-tab td.ed-vazia{background:repeating-linear-gradient(135deg,#ffa94d 0 8px,#ffd8a8 8px 16px)!important;box-shadow:inset 0 0 0 3px #e8590c;color:#c92a2a!important;padding-top:5px;padding-bottom:5px;font-size:12px!important;animation:edVazia 1.4s ease-in-out 3}
+@keyframes edVazia{50%{box-shadow:inset 0 0 0 3px #e8590c,0 0 0 4px rgba(232,89,12,.45)}}
 .ed-tab tr.ed-oculta td{opacity:.35;text-decoration:line-through}
 .ed-ass{text-align:center;font:10.2px/1.3 Arial,Helvetica,sans-serif;padding:44px 0 6px}
 .ed-ass small{font-size:9px}
@@ -2817,7 +2820,14 @@ document.addEventListener("click", async ev=>{
       const pb = problemas(e);
       flash(pb.length ? `Escala gerada, mas há ${pb.length} vaga(s) sem aluno disponível. Confira abaixo.` : "Escala gerada. Confira e baixe o PDF para enviar no grupo.", pb.length?"warn":"");
     }
-    else if (act==="pdf"){ await baixarPDF(ui.data); return; }
+    else if (act==="pdf"){
+      const e0 = S.escalas[ui.data], nv = e0 ? montarGrade(e0).filter(l=>!l.oculta && l.cel.some(c=>c.vazia && !c.fundo)).length : 0;
+      if (nv && edArmar(b, `⚠ ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} (laranja). Toque de novo para baixar assim`)){
+        if (ui.view==="documento") edToast(`Tem ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} no documento (em laranja). Escreva, pinte ou apague antes de baixar.`, true);
+        else { flash(`Tem ${nv} linha(s) vazia(s) no documento. Confira na tela do documento antes de baixar.`, "warn"); render(); }
+        const v = document.querySelector("#ed-tab td.ed-vazia"); if (v) v.scrollIntoView({block:"center", behavior:"smooth"});
+        return; }
+      await baixarPDF(ui.data); return; }
     else if (act==="pdf-compartilhar"){ await compartilharPDF(); return; }
     else if (act==="pdf-fechar"){ ui.pdf = null; }
     else if (act==="gerar-pdf"){ const e = gerarEscala(ui.data, ($("#g-mod")||{}).value);
@@ -3081,7 +3091,8 @@ function montarGrade(e){
       b.faixas.forEach((fx,j)=>{
         if (cels[j]==="<<" && ult && ult.rs===1 && topo[r+","+j]===1){ ult.c1 = fx[1]; ult.hs = (ult.hs||1) + 1; return; }
         if (!((r+","+j) in topo)){ ult = null; return; }
-        ult = C(cels[j]==="<<" || cels[j]==="<>" ? "" : cels[j]==="-" ? "—" : cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j, hs:1}); out.push(ult); });
+        ult = C(cels[j]==="<<" || cels[j]==="<>" ? "" : cels[j]==="-" ? "—" : cels[j], fx[0], fx[1], {tam:5.6, rs: topo[r+","+j], tipo:"extra", bloco:b.id, parte:"celula", r, j, hs:1,
+          vazia: cels[j]==="-", umaCol: b.faixas.length===1}); out.push(ult); });
       L(`x${b.id}_l${r}`, sec, out); });
     b.notas.forEach((n,r)=>L(`x${b.id}_n${r}`, sec, [C(n,0,4,{tam:5.6, esq:true, tipo:"extra", bloco:b.id, parte:"nota", r})]));
   });
@@ -3149,7 +3160,7 @@ function montarGrade(e){
   // linha de texto (de ponta a ponta) dividida em colunas: o 1º pedaço guarda o texto e o formato de antes
   const divs = d.divisoes || {};
   linhas.forEach(l=>{ const w = divs[l.k]; if (l.cel.length!==1) return; const c = l.cel[0];
-    if (c.c0!==0 || c.c1!==4 || c.tipo!=="fixo") return; l.divisivel = true;
+    if (c.c0!==0 || c.c1!==4 || !(c.tipo==="fixo" || (c.tipo==="extra" && c.umaCol))) return; l.divisivel = true;
     if (!Array.isArray(w) || !largValida(w, w.length) || w.length<2) return;
     let ini = 0; l.cel = w.map((v,j)=>{ const nc = j ? C("", ini, ini+v-1, {tam:c.tam, fundo:c.fundo, cor:c.cor, esq:c.esq, k:l.k+":"+ini}) : Object.assign(c, {c1:v-1}); ini += v; return nc; });
     l.dividida = w; });
@@ -3315,7 +3326,7 @@ function vDocumento(){
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
     <table class="ed-tab" id="ed-tab"><colgroup>${FG.larg.map(x=>`<col style="width:${x.toFixed(3)}%">`).join("")}</colgroup><tbody>
-    ${G.map((l,ri)=>`<tr${l.alt ? ` style="height:${(l.alt*1.44).toFixed(1)}px"` : ""} data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${FG.span(c)}" rowspan="${c.rs}" style="${est(c)}" data-g="${ri},${ci}" tabindex="-1">${edConteudo(c)}</td>`).join("")}</tr>`).join("")}
+    ${G.map((l,ri)=>`<tr${l.alt ? ` style="height:${(l.alt*1.44).toFixed(1)}px"` : ""} data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${FG.span(c)}" rowspan="${c.rs}" style="${est(c)}"${l.cel.some(x=>x.vazia && !x.fundo) ? ' class="ed-vazia"' : ""} data-g="${ri},${ci}" tabindex="-1">${edConteudo(c)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
     <div class="ed-ass">${esc(S.cfg.assinante||"________________________________")}<br><small>${esc(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
@@ -3606,7 +3617,7 @@ const acoesEd = {
   },
   "linha-vazia"(){
     const c = ed.sel[0] && edCel(ed.sel[0]); if (!c) return;
-    if (c.tipo==="extra" && c.parte!=="titulo"){
+    if (c.tipo==="extra" && c.parte!=="titulo" && !c.umaCol){
       return edNaSecao((x,cc)=>{ const at = cc.parte==="celula" ? cc.r + (cc.rs||1) : cc.parte==="coluna" ? 0 : x.linhas.length;
         x.linhas.splice(at, 0, ["-"].concat(Array(x.n-1).fill("<<"))); }, "Linha vazia inserida. Toque nela para escrever ou pintar."); }
     edSnapshot(); edInserir({id: novoIdEd(), titulo:"", colunas:"", linhas:"-", notas:""});
@@ -3765,7 +3776,7 @@ function edItensMenu(){
   if (l.divisivel) it.push(["sub:dividir", l.dividida ? "Mudar nº de colunas" : "Dividir em colunas"]);
   if ((l.dividida && l.dividida.length<5) || (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna") && nLarg>1 && nLarg<5)) it.push(["sub:larguras", "Largura das colunas"]);
   if ((c.tipo==="extra" && (c.parte==="celula" || c.parte==="nota")) || (c.tipo!=="extra" && l.ocultavel)) it.push(["apagar-linha", "Apagar linha", 1]);
-  if (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna")){
+  if (c.tipo==="extra" && (c.parte==="celula" || c.parte==="coluna") && !c.umaCol){
     T("Coluna");
     it.push(["inserir-coluna", "Inserir coluna"]);
     if (nLarg>1) it.push(["menos-coluna", "Apagar coluna", 1]);
@@ -3774,7 +3785,6 @@ function edItensMenu(){
     T("Parte: " + nomeGrupo(g));
     if (k>0) it.push(["mover-cima", "Subir"]);
     if (k<ordem.length-1) it.push(["mover-baixo", "Descer"]);
-    it.push(["nova-secao", "Inserir quadro novo"]);
     { const dd = S.escalas[ui.data].doc || {}; if ((dd.bordas||{})[g] || ui.edGrade.some(x=>x.grupo===g && (x.alt || (dd.bordasLinha||{})[x.k]))) it.push(["medidas-padrao", "Larguras e alturas normais"]); }
     if (g.startsWith("x")) it.push(["guardar", "Guardar para outros dias"], ["apagar-secao", "Apagar esta parte", 1]);
     else it.push(["tirar-secao", "Tirar esta parte", 1]);
