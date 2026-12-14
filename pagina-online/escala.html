@@ -2220,8 +2220,16 @@ function vCompanhia(){
     let g = `<div class="pagehead"><div><a class="btn ghost sm" href="#companhia">‹ ${esc(c.nome)}</a><h1 style="margin-top:8px">${p}º Pelotão</h1>
       <p class="dash-sub">${esc(c.nome)} · ${fmtLongo(d)}</p></div>
       <div class="toolbar">${pels.map(x=>`<a class="btn ${x===p?"":"ghost"} sm" href="#pelotao" data-act="pel" data-p="${x}">${x}º</a>`).join("")}</div></div>`;
-    g += `<section class="panel db-pel-pag${P.eAd ? " adia" : ""}">${P.cab(false)}
-      <div class="toolbar">${P.altsP.length ? `<button type="button" class="btn ${ver==="alt"?"":"ghost"}" data-act="pel-ver" data-v="alt" aria-expanded="${ver==="alt"}">Ver alterações (${P.altsP.length})</button>` : ""}<button type="button" class="btn ${ver==="al"?"":"ghost"}" data-act="pel-ver" data-v="al" aria-expanded="${ver==="al"}">Ver alunos (${P.al.length})</button></div>
+    // painel azul igual ao da companhia (pedido do usuário)
+    const noP = P.al.length-P.alt.length, pcP = P.al.length ? Math.round(noP/P.al.length*100) : 0, hojeP = P.altsP.filter(i=>i.ini<=d).length, proxP = P.altsP.length-hojeP;
+    g += `<section class="db-hero"><div class="db-kpis">
+      <a class="db-kpi anel" href="#alunos"><span class="db-anelbox">${anelSvg(pcP)}<b>${pcP}%</b></span><span class="lbl">Efetivo hoje</span><span class="val">${noP}<small> / ${P.al.length}</small></span><span class="sub">alunos no CFAP hoje</span></a>
+      <button type="button" class="db-kpi db-kpi-b${P.altsP.length?" warn":""}" data-act="pel-ver" data-v="alt" aria-expanded="${ver==="alt"}"><span class="lbl">Alterações do ${p}º pel</span><span class="val">${P.altsP.length}</span><span class="sub">${P.altsP.length ? `${hojeP} hoje${proxP ? ` · ${proxP} próxima${proxP===1?"":"s"}` : ""} · <u>${ver==="alt" ? "esconder" : "ver alterações"}</u>` : "nenhuma alteração"}</span></button>
+      ${P.eAd ? `<a class="db-kpi" href="#documento" data-act="ir" data-d="${d}"><span class="lbl">Aluno de Dia hoje</span><span class="val" style="font-size:1.3rem">${r.ad.n}</span><span class="sub">${esc(nomeAl(r.ad.n))}</span></a>`
+        : `<span class="db-kpi"><span class="lbl">Xerife hoje</span><span class="val" style="font-size:1.3rem">${P.xn || "—"}</span><span class="sub">${P.xn ? esc(nomeAl(P.xn)) : "não informado"}</span></span>`}
+    </div></section>`;
+    g += `<section class="panel db-pel-pag${P.eAd ? " adia" : ""}">
+      <div class="toolbar"><button type="button" class="btn ${ver==="al"?"":"ghost"}" data-act="pel-ver" data-v="al" aria-expanded="${ver==="al"}">${ver==="al" ? "Esconder alunos" : `Ver alunos (${P.al.length})`}</button></div>
       ${ver==="alt" ? tabAlt(P.altsP) : ""}
       ${ver==="al" ? `<ul class="db-pel-lista">
         ${P.al.map(a=>`<li${r.fora.has(a.n) ? ' class="fora"' : P.altsP.some(x=>x.n===a.n && x.ini<=d) ? ' class="sem"' : ""}><span class="nm"><b>${a.n}</b> ${esc(a.g)}${P.xn==a.n ? ' <span class="pill">xerife</span>' : ""}${P.eAd && r.ad.n===a.n ? ' <span class="pill ok">Aluno de Dia</span>' : ""}</span><span class="sit">${P.st(a)}</span></li>`).join("")}
