@@ -647,7 +647,7 @@ button.db-kpi{font:inherit;text-align:left;cursor:pointer;width:100%}
 .db-kpi .val small.db-kpi-q{font-size:.6em;color:#fff;margin-left:4px}
 .db-kpi-nm{display:block;line-height:1.3}.db-hero .db-kpi-nm b{color:#fff;font-weight:600}
 @media (min-width:1001px){.db-kpis .db-kpi-b[data-k="mon"]{order:1}}
-.db-kpi-b[data-k="mon"] .val{white-space:nowrap}@media (max-width:1000px){.db-hero .db-kpi-b[data-k="mon"] .val{font-size:clamp(1.05rem,5vw,1.6rem)}.db-hero .db-kpi-b[data-k="mon"] .val small.db-kpi-q{font-size:1em}}@media (min-width:1001px){.db-hero .db-kpi-b[data-k="mon"] .val{font-size:2rem}}
+.db-kpi-b[data-k="mon"] .val{white-space:nowrap}
 .db-ov-fundo{position:fixed;inset:0;background:rgba(10,14,30,.45);z-index:80}
 .db-ov{position:fixed;z-index:81;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,calc(100vw - 24px));max-height:86vh;overflow:auto;background:var(--surface);color:var(--fg);border-radius:14px;border-top:5px solid var(--accent);box-shadow:0 12px 40px rgba(0,0,0,.3);padding:16px 18px;display:flex;flex-direction:column;gap:12px}
 .db-ov-cab,.db-ov-pe{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.db-ov-pe{border-top:1px solid var(--line);padding-top:10px;font-size:.88rem;color:var(--muted)}.db-ov-pe b{color:var(--fg)}
@@ -2062,7 +2062,7 @@ function vInicio(){
     ${kpi("Alterações hoje", altAtivas.length, altAtivas.length ? `ativas no efetivo · ${novasH} nova${novasH===1?"":"s"} hoje` : "nenhuma alteração ativa", altAtivas.length ? "warn" : "", "#alteracoes")}
     <!--AUXK-->
   </div></section>`;
-  const cartaoAdj = `${kpiB("adj", "Adjunto", rA.val, rA.sub, rA.f || !adjs.length ? "warn" : "")}`, cartaoMon = `${kpiB("mon", "Monitores", `<small>GU</small> ${esc(qmH.gu || qmGu(d))}${monTot ? ` <small class="db-kpi-q">${monTot-monFer-rM.f}/${monTot}</small>` : ""}`, "", rM.f || !mons.length ? "warn" : "")}`;
+  const cartaoAdj = `${kpiB("adj", "Adjunto", rA.val, rA.sub, rA.f || !adjs.length ? "warn" : "")}`, cartaoMon = `${kpiB("mon", "Monitores", monTot ? `${monTot-monFer-rM.f}<small> / ${monTot}</small>` : "—", `<span class="db-kpi-nm">GU <b>${esc(qmH.gu || qmGu(d))}</b></span>`, rM.f || !mons.length ? "warn" : "")}`;
   const cartaoOf = `${kpiB("of", "Oficiais", ofTot ? `${ofTot-ofFora}<small> / ${ofTot}</small>` : rO.val, [ofH ? `<span class="db-kpi-nm">OF de Dia: <b>${esc(ofH)}</b></span>` : "", ...(ofqK ? ofqK.ops : []).map(x=>`<span class="db-kpi-nm">Operações: <b>${esc(x.replace(/\s*\(.*\)\s*$/,""))}</b></span>`)].join(""), rO.f || !ofs.length ? "warn" : "")}`;
   // ---- escalados hoje (oficiais, adjunto e monitores)
   const ofq = oficiaisNoDia(d), svAm = servDia(am), eAm = S.escalas[am], ofAm = (eAm && eAm.oficial) || svAm.oficial;
