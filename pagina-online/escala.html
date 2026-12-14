@@ -643,7 +643,8 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .sv-aj>summary::-webkit-details-marker{display:none}.sv-aj>summary::after{content:"›";font-size:1.4rem;color:var(--muted);transition:transform .15s}
 .sv-aj[open]>summary::after{transform:rotate(90deg)}.sv-aj>summary small{display:block;color:var(--muted);font-size:.82rem;font-weight:400}
 .sv-ajc{display:grid;gap:10px;padding:0 0 14px;min-width:0}.sv-sub>.panel{border:0;padding:0;background:none}
-.sv-afnovo{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;background:var(--surface2);border-radius:8px;padding:10px}.sv-afnovo>b{grid-column:1/-1}.sv-afnovo label{display:grid;gap:2px;font-size:.85rem;color:var(--muted)}.sv-afnovo select,.sv-afnovo input{min-width:0;width:100%}.sv-afnovo .sv-afobs{grid-column:1/-1}
+.sv-afnovo{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;background:var(--surface2);border-radius:8px;padding:10px}.sv-afnovo>b{grid-column:1/-1}.sv-afnovo label{display:grid;gap:2px;font-size:.85rem;color:var(--muted)}.sv-afnovo select,.sv-afnovo input{min-width:0;width:100%}
+.sv-hist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.sv-hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}.sv-hist li>div{min-width:0}.sv-hist small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}.sv-hist .btn{flex:none}.sv-afnovo .sv-afobs{grid-column:1/-1}
 .qo-af td.qo-afo{min-width:180px}.qo-af td.qo-afo input{max-width:none;width:100%;min-width:0}
 @media(max-width:640px){.qo-af td.qo-afo{flex:1 1 100%;order:9;min-width:0}}
 </style>
@@ -762,7 +763,7 @@ const copia = o => JSON.parse(JSON.stringify(o));  // os dados recebidos vêm co
 
 /* ===================== estado ===================== */
 let db = null, downloads = null, podeEscrever = true;
-const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}, lista:[], listaOf:[], listaAdj:[]}, mis:{ref:{data:"2026-12-10", gu:"BRAVO"}, dias:{}}, xer:{dias:{}}, pronto:{alunos:false, escalas:false} };
+const S = { alunos:[], imp:[], cfg:{...CONFIG_PADRAO}, bras:{}, escalas:{}, serv:{oficiais:{}, monitores:{}, docs:{}, ocorr:{}, lista:[], listaOf:[], listaAdj:[]}, mis:{ref:{data:"2026-12-10", gu:"BRAVO"}, dias:{}}, xer:{dias:{}}, histOf:[], pronto:{alunos:false, escalas:false} };
 const ui = { view:"escala", data:hoje(), flash:null, previa:null, destaque:false, filtro:"", esc:null, busca2:"", altPrevia:null };
 
 function aluno(n){ return S.alunosMap.get(n); }
@@ -2346,7 +2347,37 @@ function qoAplicar(dias, mes){
     else if (o.oficial && (!velho || o.oficial===velho)){ delete o.oficial; if (Object.keys(o).length) S.serv.oficiais[d] = o; else delete S.serv.oficiais[d]; } });
 }
 function qoFoto(){ (ui.qoHist = ui.qoHist || []).push(JSON.stringify({quadroOf: S.serv.quadroOf||{}, oficiais: S.serv.oficiais||{}, geraOf: S.serv.geraOf||{}})); if (ui.qoHist.length > 20) ui.qoHist.shift(); }
-async function qoSalvar(msg){ try { await salvarServ(); flash(msg); } catch(_){ const a = ui.qoHist.pop(); if (a){ Object.assign(S.serv, JSON.parse(a)); } flash("Não foi possível guardar. Tente de novo.", "crit"); } }
+async function qoSalvar(msg){ try { await salvarServ(); flash(msg); } catch(_){ const a = ui.qoHist.pop(); if (a){ Object.assign(S.serv, JSON.parse(a)); } flash("Não foi possível guardar. Tente de novo.", "crit"); return; }
+  try { await histRegistrar(msg); } catch(err){ console.error(err); } }
+/* Escalas anteriores: as 12 últimas versões (gerada, atualizada) guardadas em cfap/historicoOf, cada uma com os dias do período
+   do mês em forma curta {n:[nomes], d:{dia:[texto de cada nome]}} e os afastamentos do período (para o OBS do PDF). */
+const HIST_MAX = 12;
+function histCod(Q, mes){ const p = qoPeriodo(mes), n = [], d = {};
+  for (let x = p.ini; x <= p.fim; x = addDias(x,1)) Object.keys(Q[x]||{}).forEach(k=>{ if (!n.includes(k)) n.push(k); });
+  for (let x = p.ini; x <= p.fim; x = addDias(x,1)) if (Q[x]) d[x] = n.map(k=>Q[x][k]||"");
+  return Object.keys(d).length ? {n, d} : null; }
+function histDec(v){ const Q = {}; Object.entries(v.d||{}).forEach(([x, l])=>{ Q[x] = {}; (v.n||[]).forEach((k,i)=>{ if (l[i]) Q[x][k] = l[i]; }); }); return Q; }
+async function histRegistrar(msg){
+  if (!podeEscrever || !db) return;
+  const mes = ui.qoMes || qoMesPadrao(), p = qoPeriodo(mes), agora = new Date().toISOString(), c = qoCfg();
+  const cod = histCod((S.serv.quadroOf||{}).dias||{}, mes); if (!cod || !Object.keys(cod.d).some(x=>x>=p.d1 && x<=p.ult)) return;
+  const af = c.afast.filter(a=>a.ini <= p.fim && a.fim >= p.ini), L = (S.histOf||[]).slice(), igual = (a, b) => JSON.stringify(a)===JSON.stringify(b);
+  const ult = L.find(v=>v.mes===mes), gerada = !!ui.qoGerada; ui.qoGerada = false;
+  if (ult && igual(ult.q, cod) && igual(ult.af||[], af)) return;
+  if (!ult){ const a = (ui.qoHist||[])[ui.qoHist.length-1], ant = a && histCod((JSON.parse(a).quadroOf||{}).dias||{}, mes);
+    if (ant && !igual(ant, cod)) L.unshift({mes, tipo:"anterior", em: (JSON.parse(a).quadroOf||{}).em || agora, motivo:"como estava antes da mudança", q: ant, af}); }
+  const topo = L[0];
+  if (!gerada && topo && topo.mes===mes && topo.tipo==="atualizada" && Date.now() - Date.parse(topo.em) < 10*60*1000){
+    L[0] = {...topo, em: agora, q: cod, af, motivo: [msg, ...String(topo.motivo||"").split(" · ")].filter(Boolean).slice(0,3).join(" · ")};
+  } else L.unshift({mes, tipo: gerada ? "gerada" : "atualizada", em: agora, motivo: msg, q: cod, af});
+  S.histOf = L.slice(0, HIST_MAX); await db.doc("cfap/historicoOf").set({lista: S.histOf}); }
+function vHistOf(){
+  const L = S.histOf || [], visto = {};
+  if (!L.length) return `<p class="hint" style="margin:0">Ainda não há escalas guardadas. A cada vez que a escala for gerada ou mudada, a versão fica guardada aqui (as 12 últimas).</p>`;
+  return `<ol class="sv-hist">${L.map((v,i)=>{ const at = !visto[v.mes]; visto[v.mes] = 1; const em = new Date(v.em), hm = isNaN(em) ? "" : `${String(em.getDate()).padStart(2,"0")}/${String(em.getMonth()+1).padStart(2,"0")} às ${String(em.getHours()).padStart(2,"0")}h${String(em.getMinutes()).padStart(2,"0")}`;
+    const tipo = v.tipo==="gerada" ? "Gerada" : v.tipo==="anterior" ? "Versão anterior" : "Atualizada";
+    return `<li><div><b>${QO_MESES[+v.mes.slice(5,7)-1].replace(/^./, m=>m.toUpperCase())} de ${v.mes.slice(0,4)}</b> · ${tipo}${hm ? ` em ${hm}` : ""}${at ? ` <span class="pill ok">atual</span>` : ""}<small>${esc(v.motivo||"")}</small></div>
+      <button class="btn ghost sm" data-qo-act="hist-pdf" data-i="${i}">⬇ PDF</button></li>`; }).join("")}</ol>`; }
 const QO_COR = t => { const s = sitOf(t); return s==="of" ? "qo-of" : s==="ops" ? "qo-ops" : (s==="folga" || s==="ferias" || s==="afast") ? "qo-fora" : ""; };
 // opções ao tocar num quadradinho da escala do mês
 function qoOpcoes(d){ const fds = qoFds(d); return [fds ? "A CARGO DA SEÇÃO" : "EXPED.", "OF DE DIA", "FOLGA", "FÉRIAS", "LICENÇA RECOMPENSA", "ALFA – OF DE OPERAÇÕES", "BRAVO – OF DE OPERAÇÕES"]; }
@@ -2457,11 +2488,12 @@ function vOfMes(x){
   const gerar = podeEscrever ? `<button class="btn${feito ? " ghost" : " grande"}" data-qo-act="gerar" data-de="${de}" data-fim="${p.fim}" data-mes="${mes}"${temDepois ? " data-armar" : ""}>${temDepois ? "↻ Gerar de novo" : `Gerar a escala de ${nomeMes}`}</button>` : "";
   return `<section class="panel sv-mes"><div class="sv-tit"><h2>Escala de ${nomeMes}</h2>
       <label class="sv-mesin" title="Escolher outro mês"><span class="muted">Mês</span><input type="month" value="${mes}" data-qo-mes aria-label="Escolher o mês"></label></div>
-    ${feito ? `<div><span class="pill ok">✓ Pronta · ${fmt(p.ini).slice(0,5)} a ${fmt(p.fim).slice(0,5)}</span></div>` : `<div><span class="pill warn">Ainda não feita</span></div>`}
+    ${feito ? `<div><span class="pill ok">✓ Pronta · ${fmt(p.ini).slice(0,5)} a ${fmt(p.fim).slice(0,5)}</span></div>` : `<div><span class="pill warn">Não gerada</span></div>`}
     ${hj || am ? `<div class="sv-hoje">${hj ? `Hoje: Oficial de Dia <b>${esc(hj.of.join(", ")||"—")}</b>` : ""}${hj && am ? "<br>" : ""}${am ? `Amanhã: <b>${esc(am.of.join(", ")||"—")}</b>` : ""}</div>` : ""}
     ${feito ? `<button class="btn grande" data-qo-act="ver">${ui.qoVer || ui.qoSel ? "Fechar a escala do mês" : "Ver e mudar a escala"}</button>
       <div class="sv-dois"><button class="btn ghost" data-qo-act="pdf" data-mes="${mes}">⬇ Baixar PDF</button>${gerar}</div>` : gerar}
-    ${(ui.qoHist||[]).length && podeEscrever ? `<div><button class="btn ghost sm" data-qo-act="desfazer">↩ Desfazer</button></div>` : ""}
+    <div class="sv-dois">${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost sm" data-qo-act="desfazer">↩ Desfazer</button>` : ""}<button class="btn ghost sm" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar escalas anteriores" : `Escalas anteriores${(S.histOf||[]).length ? ` (${S.histOf.length})` : ""}`}</button></div>
+    ${ui.qoHistVer ? vHistOf() : ""}
     ${feito && temDepois && podeEscrever ? `<p class="hint" style="margin:0">“Gerar de novo” refaz de ${fmt(de).slice(0,5)} a ${fmt(p.fim).slice(0,5)} pela regra.${Object.keys(c.fixos).some(d=>d>=de && d<=p.fim) ? " As trocas feitas à mão continuam." : ""}</p>` : ""}
     ${feito && (ui.qoVer || ui.qoSel) ? `<div class="sv-quadro">${vQuadroMes(c)}</div>` : ""}
   </section>`;
@@ -2502,8 +2534,8 @@ function vOfAjustes(x, extra){
 }
 /* PDF da escala dos oficiais, no modelo do documento assinado (dez/2026): A4 em pé, título sublinhado, uma tabela por semana
    (duas por página), cores medidas no original; no fim, as férias/licenças do período e as grades de Operações */
-function montarQO(mes){
-  const c = qoCfg(), Q = (S.serv.quadroOf||{}).dias||{}, p = qoPeriodo(mes), { jsPDF } = window.jspdf, doc = new jsPDF({unit:"pt", format:"a4"});
+function montarQO(mes, ver){
+  const c = qoCfg(), Q = ver ? histDec(ver.q) : (S.serv.quadroOf||{}).dias||{}, p = qoPeriodo(mes), { jsPDF } = window.jspdf, doc = new jsPDF({unit:"pt", format:"a4"});
   const X = [73.9, 156.9, 205.3, 256.1, 306.0, 356.9, 407.7, 467.2, 527.2], H = doc.internal.pageSize.getHeight();
   const dias = []; for (let d = p.ini; d <= p.fim; d = addDias(d,1)) dias.push(d);
   const nomes = [...c.ordem]; dias.forEach(d=>Object.keys(Q[d]||{}).forEach(n=>{ if (qoIdx(c, n)<0 && !nomes.includes(n)) nomes.push(n); }));
@@ -2542,7 +2574,7 @@ function montarQO(mes){
   }
   // observações: férias e licenças do período e as grades de Operações
   const tit = t => String(t||"").toLowerCase().replace(/(^|\s)\S/g, m=>m.toUpperCase());
-  const af = c.afast.filter(a=>a.ini <= p.fim && a.fim >= p.ini);
+  const af = ver ? (ver.af||[]) : c.afast.filter(a=>a.ini <= p.fim && a.fim >= p.ini);
   const txt = [["b","OBS:"], ...af.map(a=>["n", `${a.nome} – ${tit(a.tipo)} de ${fmt(a.ini).slice(0,5)} a ${fmt(a.fim).slice(0,5)}${a.obs ? ` (${a.obs})` : ""};`]), ["n",""],
     ["b","OFICIAL DE OPERAÇÕES"], ["n","OBS: Uma grade por final de semana, do mais antigo para o mais moderno da grade, caso o"],
     ["n","Oficial esteja com algum afastamento ou de OF de DIA no FDS, é puxado o próximo da grade);"]];
@@ -2552,9 +2584,10 @@ function montarQO(mes){
     if (y + 12.8 > H - 30){ doc.addPage(); y = 60; } if (l) doc.text(l, X[0], y + 9.5); y += 12.8; }); });
   return doc.output("blob");
 }
-async function qoBaixar(mes){
-  const nome = `escala-oficiais-${QO_MESES[+mes.slice(5,7)-1]}-${mes.slice(0,4)}.pdf`; let blob;
-  try { await garantirGeradorPDF(); blob = montarQO(mes); if (!blob || !blob.size) throw new Error("o arquivo saiu vazio"); }
+async function qoBaixar(mes, ver){
+  const vv = ver && new Date(ver.em), suf = vv && !isNaN(vv) ? `-versao-${String(vv.getDate()).padStart(2,"0")}-${String(vv.getMonth()+1).padStart(2,"0")}-${String(vv.getHours()).padStart(2,"0")}h${String(vv.getMinutes()).padStart(2,"0")}` : "";
+  const nome = `escala-oficiais-${QO_MESES[+mes.slice(5,7)-1]}-${mes.slice(0,4)}${suf}.pdf`; let blob;
+  try { await garantirGeradorPDF(); blob = montarQO(mes, ver); if (!blob || !blob.size) throw new Error("o arquivo saiu vazio"); }
   catch(err){ console.error(err); flash(`Não foi possível gerar o PDF: ${err && err.message || "erro"}.`, "crit"); render(); return; }
   if (downloads){
     try { await downloads.save({filename:nome, data:blob}); flash(`PDF salvo: ${nome}.`); render(); return; }
@@ -2563,6 +2596,8 @@ async function qoBaixar(mes){
   baixarDireto(URL.createObjectURL(blob), nome); flash(`PDF gerado: ${nome}.`); render();
 }
 document.addEventListener("click", ev=>{ const b = ev.target.closest("[data-qo-act]"); if (b && b.dataset.qoAct==="pdf"){ qoBaixar(b.dataset.mes); return; }
+  if (b && b.dataset.qoAct==="hist"){ ui.qoHistVer = !ui.qoHistVer; render(); return; }
+  if (b && b.dataset.qoAct==="hist-pdf"){ const v = (S.histOf||[])[+b.dataset.i]; if (v) qoBaixar(v.mes, v); return; }
   if (b && b.dataset.qoAct==="ver"){ ui.qoVer = !(ui.qoVer || ui.qoSel); ui.qoSel = null; ui.qoDepois = null; render(); return; } if (!b || !podeEscrever) return;
   qoClique(b).catch(err=>{ console.error(err); flash("Não foi possível fazer isso agora. Tente de novo.", "crit"); render(); }); });
 async function qoClique(b){
@@ -2577,7 +2612,7 @@ async function qoClique(b){
   if (act==="dep-so"){ ui.qoDepois = null; flash("Só esse dia foi trocado."); render(); return; }
   if (act==="dep-seguir" && ui.qoDepois){ const D = ui.qoDepois; qoFoto(); c.fixos[D.d] = {nome: D.novo, modo:"troca"}; qoGuardarCfg(c); const r = qoRefazer(D.d); ui.qoDepois = null;
     await qoSalvar(`Sequência continuada: ${qoCurto(D.novo)} conta como já tirado. Refeito de ${fmt(addDias(D.d,1))} a ${fmt(r.fim)}.`); render(); return; }
-  if (act==="desfazer"){ const a = (ui.qoHist||[]).pop(); if (a){ Object.assign(S.serv, JSON.parse(a)); try { await salvarServ(); flash("Desfeito."); } catch(_){ flash("Não foi possível desfazer. Tente de novo.", "crit"); } } render(); return; }
+  if (act==="desfazer"){ const a = (ui.qoHist||[]).pop(); if (a){ Object.assign(S.serv, JSON.parse(a)); try { await salvarServ(); flash("Desfeito."); try { await histRegistrar("Mudança desfeita"); } catch(_){} } catch(_){ flash("Não foi possível desfazer. Tente de novo.", "crit"); } } render(); return; }
   if (act==="gerar"){
     if (b.hasAttribute("data-armar") && !b.hasAttribute("data-armed")){ const t = b.textContent; b.setAttribute("data-armed",""); b.textContent = "Toque de novo para trocar os dias que já existem";
       setTimeout(()=>{ if (b.isConnected){ b.removeAttribute("data-armed"); b.textContent = t; } }, 4000); return; }
@@ -2586,7 +2621,7 @@ async function qoClique(b){
     if (I.f && I.f!==st.f.p){ st.f.p = I.f; st.f.dev = st.f.dev.filter(x=>x!==I.f); }
     ["ALFA","BRAVO"].forEach(G=>{ if (I[G]) st.o[G] = {p: I[G], dev: ((st.o[G]||{}).dev||[]).filter(x=>x!==I[G])}; });
     const r = qoGerar(c, de, fim, st);
-    qoFoto(); qoAplicar(r.out, b.dataset.mes); ui.qoMes = b.dataset.mes;
+    qoFoto(); ui.qoGerada = true; qoAplicar(r.out, b.dataset.mes); ui.qoMes = b.dataset.mes;
     const est = {...c.estados, ...r.estados}; Object.keys(est).sort().slice(0, -120).forEach(k=>delete est[k]); c.estados = est; qoGuardarCfg(c);
     const QO = S.serv.quadroOf; QO.nome = "gerada no sistema"; QO.em = new Date().toISOString();
     if (!(S.serv.listaOf||[]).length) S.serv.listaOf = c.ordem.map(nome=>({nome, grade:""}));
@@ -4750,6 +4785,7 @@ setView();
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
   db.doc("cfap/servico").onSnapshot(s=>{ const v = copia((s.exists && s.data()) || {}); S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : [], listaAdj: Array.isArray(v.listaAdj) ? v.listaAdj : [], rodizio: v.rodizio || {}, quadroOf: v.quadroOf || {}, geraOf: v.geraOf || {}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/missoes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.mis = {ref: v.ref || {data:"2026-12-10", gu:"BRAVO"}, dias: copia(v.dias || {})}; renderSeguro(); qmAuto(); }, ()=>{});
+  db.doc("cfap/historicoOf").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.histOf = copia(Array.isArray(v.lista) ? v.lista : []); renderSeguro(); }, ()=>{});
   db.doc("cfap/xerifes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.xer = {dias: v.dias||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
   db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
