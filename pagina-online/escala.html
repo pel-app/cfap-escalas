@@ -2257,10 +2257,10 @@ function qoCfg(){
   const ordem = (Array.isArray(g.ordem) && g.ordem.length) ? g.ordem.slice() : QO_ORDEM_PAD.slice();   // antiguidade passada pelo Chefe do Corpo de Alunos (dez/2026)
   const grades = {}; ordem.forEach(n=>{ const v = (g.grades||{})[n], s = qoSobrenome(n);
     grades[n] = (v==="ALFA" || v==="BRAVO" || v==="-") ? v : QO_BRAVO_PAD.includes(s) ? "BRAVO" : QO_ALFA_PAD.includes(s) ? "ALFA" : "-"; });
-  return {ordem, grades, afast: Array.isArray(g.afast) ? g.afast : QO_AFAST_PAD.slice(), ref: g.ref || QO_REF_OPS, estados: g.estados || {}, fixos: {...(g.fixos || {})}, fixosOps: {...(g.fixosOps || {})}};
+  return {ordem, grades, afast: Array.isArray(g.afast) ? g.afast : QO_AFAST_PAD.slice(), ref: g.ref || QO_REF_OPS, estados: g.estados || {}, fixos: {...(g.fixos || {})}, fixosOps: {...(g.fixosOps || {})}, opsModo: ["grade","fila","nao"].includes(g.opsModo) ? g.opsModo : "grade"};
 }
 function qoGuardarCfg(c){ const fx = {}, fo = {}, lim = addDias(hoje(), -150); Object.keys(c.fixos||{}).forEach(d=>{ if (d >= lim) fx[d] = c.fixos[d]; }); Object.keys(c.fixosOps||{}).forEach(d=>{ if (d >= lim) fo[d] = c.fixosOps[d]; });
-  S.serv.geraOf = {...(S.serv.geraOf||{}), ordem: c.ordem, grades: c.grades, afast: c.afast, ref: c.ref, estados: c.estados, fixos: fx, fixosOps: fo}; }
+  S.serv.geraOf = {...(S.serv.geraOf||{}), ordem: c.ordem, grades: c.grades, afast: c.afast, ref: c.ref, estados: c.estados, fixos: fx, fixosOps: fo, opsModo: c.opsModo || "grade"}; }
 function qoIdx(c, nome){ const k = qoChave(nome), s = qoSobrenome(nome); let i = c.ordem.findIndex(n=>qoChave(n)===k); if (i<0) i = c.ordem.findIndex(n=>qoSobrenome(n)===s); return i; }
 // a grade tem a ordem dela (a da escala assinada: ALFA VALDEIR, PRISCILLA… / BRAVO JAMILLE, ANNY, KARLLEN, ROMULO…); quem não está nela vai no fim, por antiguidade
 function qoGrade(c, G){ const P = G==="ALFA" ? QO_ALFA_PAD : QO_BRAVO_PAD, pos = n => { const i = P.indexOf(qoSobrenome(n)); return i<0 ? 100 + c.ordem.indexOf(n) : i; };
@@ -2328,12 +2328,14 @@ function qoGerar(c, ini, fim, st0){
     const dias = parse(d).getDay()===6 && addDias(d,1) <= fim ? [d, addDias(d,1)] : [d];
     st.f.dev = []; Object.values(st.o).forEach(o=>{ o.dev = []; });   // no fim de semana, quem é pulado só troca de dia dentro do mesmo fim de semana
     dias.forEach(x=>{ montar(x); const of = pegar(st.f, -1, x); if (of) out[x][of] = "OF DE DIA"; });
-    const G = qoGradeDoFds(c, d), GL = qoGrade(c, G), fds = parse(d).getDay()===6 ? [d, addDias(d,1)] : [addDias(d,-1), d];
-    st.o[G] = st.o[G] || {p: GL[GL.length-1] || "", dev: []};
+    /* rodízio do Oficial de Operações (c.opsModo): "grade" = grade do fim de semana (ALFA/BRAVO se revezam); "fila" = todos numa fila só,
+       do mais antigo para o mais moderno; "nao" = ninguém sai sozinho (só a escolha feita à mão) */
+    const modoOps = c.opsModo || "grade", G = modoOps==="fila" ? "FILA" : qoGradeDoFds(c, d), GL = modoOps==="fila" ? L : modoOps==="nao" ? [] : qoGrade(c, G), fds = parse(d).getDay()===6 ? [d, addDias(d,1)] : [addDias(d,-1), d];
+    st.o[G] = st.o[G] || (modoOps==="fila" ? {p: L[0] || "", dev: []} : {p: GL[GL.length-1] || "", dev: []});
     // Oficial de Operações: automático pela grade do fim de semana; a troca feita à mão (fixosOps) vale, se a pessoa estiver livre
     const podeOps = (nm, x) => livre(nm, x) && !fds.some(y=>ofDe(y)===nm) && !fds.some(y=>y!==x && /OPERA/.test(((out[y]||{})[nm])||""));
-    dias.forEach(x=>{ const auto = qoPegar(GL, st.o[G], -1, nm=>podeOps(nm, x)), fx = (c.fixosOps||{})[x], k = fx ? (L[qoIdx(c, fx)] || "") : "";
-      const op = fx==="-" ? "" : (k && podeOps(k, x)) ? k : auto; if (op) out[x][op] = `${G} – OF DE OPERAÇÕES`; });
+    dias.forEach(x=>{ const auto = GL.length ? qoPegar(GL, st.o[G], modoOps==="fila" ? 1 : -1, nm=>podeOps(nm, x)) : "", fx = (c.fixosOps||{})[x], k = fx ? (L[qoIdx(c, fx)] || "") : "";
+      const op = fx==="-" ? "" : (k && podeOps(k, x)) ? k : auto; if (op) out[x][op] = modoOps==="grade" ? `${G} – OF DE OPERAÇÕES` : "OF DE OPERAÇÕES"; });
     st.f.dev = []; Object.values(st.o).forEach(o=>{ o.dev = []; });
     dias.forEach(x=>{ estados[x] = JSON.parse(JSON.stringify(st)); });
   }
@@ -2460,16 +2462,17 @@ function vOpsFds(c){
     if (!at) falta++;
     const livres = qoOpsLivres(c, d), daGrade = qoGrade(c, G).filter(n=>livres.includes(n)), outros = livres.filter(n=>!daGrade.includes(n));
     const op = l => l.map(n=>`<option${n===at?" selected":""}>${esc(n)}</option>`).join("");
-    return `<div class="field qo-op${at?"":" qo-falta"}"><label>${DIAS_C[parse(d).getDay()]} ${fmt(d)} <span class="pill info">${G}</span></label>
-      <select data-qo-ops="${d}"${podeEscrever?"":" disabled"}><option value="">— ninguém —</option>${daGrade.length ? `<optgroup label="Grade ${G}">${op(daGrade)}</optgroup>` : ""}${outros.length ? `<optgroup label="Outros livres">${op(outros)}</optgroup>` : ""}</select></div>`; }).join("");
+    const gr = c.opsModo==="grade";
+    return `<div class="field qo-op${at?"":" qo-falta"}"><label>${DIAS_C[parse(d).getDay()]} ${fmt(d)}${gr ? ` <span class="pill info">${G}</span>` : ""}</label>
+      <select data-qo-ops="${d}"${podeEscrever?"":" disabled"}><option value="">— ninguém —</option>${gr && daGrade.length ? `<optgroup label="Grade ${G}">${op(daGrade)}</optgroup>` : ""}${gr ? (outros.length ? `<optgroup label="Outros livres">${op(outros)}</optgroup>` : "") : op(livres)}</select></div>`; }).join("");
   return `<section class="panel"><h2>Oficial de Operações</h2>
-    <p class="hint" style="margin:0">${falta ? `<b>${falta} dia${falta>1?"s":""} sem Oficial de Operações</b> — toque em “Gerar de novo” ou escolha abaixo. ` : ""}Sai sozinho pela grade do fim de semana. Para trocar, escolha outro.</p>
+    <p class="hint" style="margin:0">${falta ? `<b>${falta} dia${falta>1?"s":""} sem Oficial de Operações</b> — toque em “Gerar de novo” ou escolha abaixo. ` : ""}${c.opsModo==="nao" ? "Escolha o oficial de cada dia." : c.opsModo==="fila" ? "Sai sozinho pela fila de todos os oficiais. Para trocar, escolha outro." : "Sai sozinho pela grade do fim de semana. Para trocar, escolha outro."}</p>
     <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${linhas}</div></section>`;
 }
 function qoOps(d, nome){
   const c = qoCfg(), Q = (S.serv.quadroOf||{}).dias||{}, x = {...(Q[d]||{})}, G = qoGradeDoFds(c, d);
   Object.keys(x).forEach(k=>{ if (/OPERA/.test(x[k]||"")) x[k] = qoFds(d) ? "A CARGO DA SEÇÃO" : "EXPED."; });
-  if (nome){ const k = Object.keys(x).find(k=>qoIdx(c,k)===qoIdx(c,nome)) || nome; x[k] = `${G} – OF DE OPERAÇÕES`; }
+  if (nome){ const k = Object.keys(x).find(k=>qoIdx(c,k)===qoIdx(c,nome)) || nome; x[k] = c.opsModo==="grade" ? `${G} – OF DE OPERAÇÕES` : "OF DE OPERAÇÕES"; }
   qoFoto(); qoAplicar({[d]: x}); c.fixosOps[d] = nome || "-"; qoGuardarCfg(c);   // a troca fica guardada: gerar de novo não desfaz
 }
 function vQuadroMes(c){
@@ -2517,6 +2520,15 @@ function vOfMes(x){
   </section>`;
 }
 // aba Oficiais, último quadro: ajustes (cada um abre ao tocar)
+function vRodOps(c){
+  const dis = podeEscrever ? "" : " disabled", m = c.opsModo;
+  const op = (v, t, d) => `<label class="rod-op${m===v ? " on" : ""}"><input type="radio" name="rod-ops-modo" value="${v}" data-qo-opsmodo${m===v ? " checked" : ""}${dis}><span><b>${t}</b><small>${d}</small></span></label>`;
+  return `<div class="rod-ops" role="radiogroup" aria-label="Como escalar o Oficial de Operações">
+    ${op("grade", "Por grade, com o rodízio da grade ALFA e o rodízio da grade BRAVO", "Sábado e domingo, um por dia. Cada fim de semana é de uma grade (ALFA e BRAVO se revezam); dentro da grade, do mais antigo para o mais moderno. Pula quem está afastado ou de Oficial de Dia no fim de semana. É como a escala é gerada hoje.")}
+    ${op("fila", "Todos os oficiais num rodízio só", "Sábado e domingo, um por dia, do mais antigo para o mais moderno, sem separar por grade. Pula quem está afastado ou de Oficial de Dia no fim de semana.")}
+    ${op("nao", "Não usar", "O Oficial de Operações é escolhido à mão em cada fim de semana.")}</div>
+  <p class="hint" style="margin:0">Ao mudar, a escala já feita é refeita de hoje em diante. As grades ficam em <a href="#servico">Servidores › Oficiais › Antiguidade e grades</a>.</p>`;
+}
 // regras da escala dos oficiais (as mesmas de qoGerar, confirmadas com a escala assinada de dez/2026) e os próximos dias da escala gerada
 function vRegrasOf(){
   const d0 = hoje(), nome = s => String(s).replace(/\s*\(.*$/,"");
@@ -2528,7 +2540,7 @@ function vRegrasOf(){
       <li><b>Sábado e domingo:</b> outra fila, do mais moderno para o mais antigo, continuando de onde parou.</li>
       <li><b>Folga:</b> no dia seguinte ao serviço, o oficial fica de folga.</li>
       <li><b>Quem é pulado:</b> férias, licença, folga ou Oficial de Operações. De segunda a sexta, entra assim que ficar livre; no fim de semana, só pega o outro dia do mesmo fim de semana.</li>
-      <li><b>Oficial de Operações</b> (sábado e domingo, um por dia): pela grade do fim de semana (ALFA e BRAVO se revezam), do mais antigo para o mais moderno; pula quem está afastado ou de Oficial de Dia no fim de semana.</li>
+      <li><b>Oficial de Operações</b> (sábado e domingo, um por dia): ${({grade:"pela grade do fim de semana (ALFA e BRAVO se revezam), do mais antigo para o mais moderno; pula quem está afastado ou de Oficial de Dia no fim de semana", fila:"todos numa fila só, do mais antigo para o mais moderno; pula quem está afastado ou de Oficial de Dia no fim de semana", nao:"escolhido à mão"})[qoCfg().opsModo]}. Veja “Rodízio do Oficial de Operações”.</li>
       <li>A ordem vem de <b>Antiguidade e grades</b> e os afastamentos de <b>Afastamentos</b>, em <a href="#servico">Servidores › Oficiais</a>.</li></ol>
     <p class="muted" style="margin:4px 0 0;font-size:.85rem">Próximos dias da escala:</p>
     <div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Dia</th><th>Oficial de Dia</th><th>Operações</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
@@ -2685,6 +2697,8 @@ document.addEventListener("change", async ev=>{
   if (t.matches("[data-qo-ini]")){ ui.qoIni = {...(ui.qoIni||{}), [t.dataset.qoIni]: t.value}; render(); return; }
   const c = qoCfg();
   if (t.matches("[data-qo-grade]")){ c.grades[t.dataset.qoGrade] = t.value; qoGuardarCfg(c); await qoSalvar("Grade mudada."); render(); return; }
+  if (t.matches("[data-qo-opsmodo]")){ if (c.opsModo===t.value) return; qoFoto(); c.opsModo = t.value; ui.servAj = "rodops"; qoGuardarCfg(c); const r = qoAposAfast(hoje());
+    await qoSalvar(`Rodízio do Oficial de Operações mudado.${r ? ` Escala refeita de ${fmt(r.ini).slice(0,5)} em diante.` : ""}`); render(); return; }
   if (t.matches("[data-qo-afobs]")){ const a = c.afast[+t.dataset.qoAfobs]; if (!a) return; const v = t.value.replace(/\s+/g," ").trim();
     if ((a.obs||"")===v) return; qoFoto(); if (v) a.obs = v; else delete a.obs; qoGuardarCfg(c); await qoSalvar(v ? "Observação guardada." : "Observação tirada."); render(); return; }
   if (t.matches("[data-qo-af]")){ const [i, k] = t.dataset.qoAf.split("."), a = c.afast[+i]; if (!a || !t.value) return;
@@ -2805,6 +2819,7 @@ function vServico(){
   if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [["listaof", "Lista de oficiais", `${(S.serv.listaOf||[]).length} na lista do rodízio simples`, `<div class="sv-sub">${lista("listaOf")}</div>`]], "dados") : ""}<p class="hint" style="margin:0">A escala dos oficiais (gerar, ver, PDF e configurar) fica em <a href="#escala-of">Escala › Escala de Oficial de Dia</a>.</p></div>`;
   h += `<div class="sv-col">${vOfMes(x)}${vOpsFds(x.c)}`;
   if (podeEscrever) h += vOfAjustes(x, [
+    ["rodops", "Rodízio do Oficial de Operações", ({grade:"uma grade por fim de semana (ALFA e BRAVO se revezam) · do mais antigo ao mais moderno", fila:"todos numa fila só · do mais antigo ao mais moderno", nao:"não usar: escolhido à mão"})[x.c.opsModo], vRodOps(x.c)],
     ["rod", "Rodízio do Oficial de Dia", rodCfg("of").modo==="regra" ? "seg a sex: do mais antigo ao mais moderno · sáb e dom: do mais moderno ao mais antigo · folga no dia seguinte" : rodCfg("of").modo==="nao" ? "não usar: escolhido à mão na escala" : "um por dia, na ordem da lista", rod("of")]], "config");
   return h + `</div>`;
 }
