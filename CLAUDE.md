@@ -119,6 +119,9 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - **Quadro de Missões** (monitores; aba **Missões** da página, `cfap/missoes`): um quadro por dia, GU troca todo dia
   (ref 10/12/2026 = BRAVO, 11/12 = ALFA). Dia novo copia o último quadro da mesma GU (extras "só neste dia" não passam);
   Oficial de Dia vem de `servDia`. Gera hoje e amanhã sozinho (`qmAuto`); ajuste tocando na linha do documento; PDF em `montarQM`.
+- **Aba Servidores do serviço interno** (pedido do usuário, "Amostra 1"): abas **Oficiais | Adjuntos | Monitores** (`ui.servAba`, `data-sv-aba`).
+  Oficiais = quadro do mês (`vOfMes`: mês, pronta, hoje/amanhã, Ver e mudar, Baixar PDF, Gerar de novo) → Oficial de Operações (`vOpsFds`)
+  → Ajustes (`vOfAjustes`, cada item abre ao tocar e fica aberto: férias, antiguidade, quem começa, enviar escala pronta, rodízio simples `listaOf`).
 - **Escala mensal dos oficiais (gerada)** — página, Servidores do serviço interno › "Gerar a escala dos oficiais" (`qoGerar`,
   `S.serv.geraOf` = ordem de antiguidade, grades, férias/licenças, estado das filas por dia). Regras confirmadas pelo usuário
   (escala assinada de dez/2026): seg–sex uma fila (mais antigo→mais moderno), sáb/dom OUTRA fila (mais moderno→mais antigo),
