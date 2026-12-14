@@ -2447,11 +2447,69 @@ function vGerarOf(){
         <div class="field"><label>Oficial de Dia, sáb e dom</label><select data-qo-ini="f">${opt(L, ini.f)}</select></div></div>
       <p class="muted" style="margin:0;font-size:.85rem">Grade de Operações no fim de semana de ${fmt(parse(de).getDay()===0 ? addDias(de,-1) : addDias(de, (6-parse(de).getDay()+7)%7))}: ${qoGradeDoFds(c, parse(de).getDay()===0 ? addDias(de,-1) : addDias(de, (6-parse(de).getDay()+7)%7))}.</p></details>
     <div class="toolbar"><button class="btn grande" data-qo-act="gerar" data-de="${de}" data-fim="${p.fim}" data-mes="${mes}"${temDepois ? " data-armar" : ""}>${temDepois ? "Gerar de novo" : "Gerar"} a escala de ${nomeMes}</button>
+      ${Object.keys(Q).some(d=>d>=p.ini && d<=p.fim) ? `<button class="btn" data-qo-act="pdf" data-mes="${mes}">⬇ Baixar PDF da escala de ${nomeMes}</button>` : ""}
       ${(ui.qoHist||[]).length ? `<button class="btn ghost" data-qo-act="desfazer">↩ Desfazer</button>` : ""}</div>
     ${temDepois ? `<p class="hint" style="margin:0">Já tem escala de ${fmt(de)} em diante: gerar de novo troca esses dias.${Object.keys(c.fixos).some(d=>d>=de && d<=p.fim) ? " As trocas de Oficial de Dia feitas à mão continuam." : ""}</p>` : ""}
   </div>`;
 }
-document.addEventListener("click", ev=>{ const b = ev.target.closest("[data-qo-act]"); if (!b || !podeEscrever) return;
+/* PDF da escala dos oficiais, no modelo do documento assinado (dez/2026): A4 em pé, título sublinhado, uma tabela por semana
+   (duas por página), cores medidas no original; no fim, as férias/licenças do período e as grades de Operações */
+function montarQO(mes){
+  const c = qoCfg(), Q = (S.serv.quadroOf||{}).dias||{}, p = qoPeriodo(mes), { jsPDF } = window.jspdf, doc = new jsPDF({unit:"pt", format:"a4"});
+  const X = [73.9, 156.9, 205.3, 256.1, 306.0, 356.9, 407.7, 467.2, 527.2], H = doc.internal.pageSize.getHeight();
+  const dias = []; for (let d = p.ini; d <= p.fim; d = addDias(d,1)) dias.push(d);
+  const nomes = [...c.ordem]; dias.forEach(d=>Object.keys(Q[d]||{}).forEach(n=>{ if (qoIdx(c, n)<0 && !nomes.includes(n)) nomes.push(n); }));
+  const cel = (d, nm) => { const x = Q[d]||{}, k = Object.keys(x).find(k=>k===nm) || Object.keys(x).find(k=>c.ordem.includes(nm) && qoIdx(c,k)===c.ordem.indexOf(nm)); return k ? x[k]||"" : ""; };
+  const cor = t => { const s = sitOf(t); return s==="of" ? [128,128,128] : s==="ops" ? [14,92,142] : (s==="folga" || s==="ferias" || s==="afast") ? [50,205,50] : null; };
+  const caixa = (x0, x1, y, h, f) => { if (f){ doc.setFillColor(...f); doc.rect(x0, y, x1-x0, h, "FD"); } else doc.rect(x0, y, x1-x0, h); };
+  doc.setDrawColor(0); doc.setLineWidth(0.75); doc.setTextColor(0);
+  const titulo = `ESCALA DE OFICIAL DE DIA – ${QO_MESES[+mes.slice(5,7)-1].toUpperCase()} ${mes.slice(0,4)}`;
+  doc.setFont("helvetica","bold"); doc.setFontSize(12); const tw = doc.getTextWidth(titulo), tx = (X[0] + X[8]) / 2 - tw/2;
+  doc.text(titulo, tx, 108); doc.setLineWidth(0.6); doc.line(tx, 110, tx + tw, 110); doc.setLineWidth(0.75);
+  let y = 137;
+  for (let s = 0; s < dias.length; s += 7){ const sem = dias.slice(s, s+7); if (!sem.some(d=>Q[d])) continue;
+    doc.setFont("helvetica","bold"); doc.setFontSize(7);
+    const linhas = nomes.map(nm=>{ const t = [doc.splitTextToSize(nm, X[1]-X[0]-9)], v = sem.map(d=>doc.splitTextToSize(cel(d, nm), 54)); return {nm, t: t[0], v}; });
+    const alt = linhas.map(l=>Math.max(15, Math.max(l.t.length, ...l.v.map(v=>v.length)) * 8.9 + 0.7));
+    const total = 30 + alt.reduce((a,b)=>a+b, 0);
+    if (y + total > H - 40){ doc.addPage(); y = 60; }
+    // cabeçalho: DATA / OFICIAIS e as datas (sábado e domingo em vermelho)
+    doc.setFontSize(11.5);
+    caixa(X[0], X[1], y, 15, null); doc.text("DATA", (X[0]+X[1])/2, y+11.3, {align:"center"});
+    caixa(X[0], X[1], y+15, 15, null); doc.text("OFICIAIS", (X[0]+X[1])/2, y+26.3, {align:"center"});
+    sem.forEach((d, i)=>{ const f = qoFds(d) ? [255,0,0] : [126,126,126];
+      caixa(X[i+1], X[i+2], y, 15, f); doc.text(fmt(d).slice(0,5), (X[i+1]+X[i+2])/2 + 4, y+11.3, {align:"center"});
+      caixa(X[i+1], X[i+2], y+15, 15, f); doc.text(DIAS_C[parse(d).getDay()].toUpperCase(), X[i+1]+6.6, y+26.3); });
+    y += 30; doc.setFontSize(7);
+    linhas.forEach((l, r)=>{ const h = alt[r];
+      caixa(X[0], X[1], y, h, null); l.t.forEach((t, j)=>doc.text(t, X[0]+6.5, y+7.3+j*8.9));
+      l.v.forEach((v, i)=>{ const f = cor(cel(sem[i], l.nm)); caixa(X[i+1], X[i+2], y, h, f);
+        v.forEach((t, j)=>{ if (f) doc.text(t, (X[i+1]+X[i+2])/2, y+7.3+j*8.9, {align:"center"}); else doc.text(t, X[i+1]+5.5, y+7.3+j*8.9); }); });
+      y += h; });
+    y += 21.5;
+  }
+  // observações: férias e licenças do período e as grades de Operações
+  const tit = t => String(t||"").toLowerCase().replace(/(^|\s)\S/g, m=>m.toUpperCase());
+  const af = c.afast.filter(a=>a.ini <= p.fim && a.fim >= p.ini);
+  const txt = [["b","OBS:"], ...af.map(a=>["n", `${a.nome} – ${tit(a.tipo)} de ${fmt(a.ini).slice(0,5)} a ${fmt(a.fim).slice(0,5)};`]), ["n",""],
+    ["b","OFICIAL DE OPERAÇÕES"], ["n","OBS: Uma grade por final de semana, do mais antigo para o mais moderno da grade, caso o"],
+    ["n","Oficial esteja com algum afastamento ou de OF de DIA no FDS, é puxado o próximo da grade);"]];
+  ["ALFA","BRAVO"].forEach((G, i)=>{ const L = qoGrade(c, G); if (!L.length) return; if (i) txt.push(["n",""]); txt.push(["b", "GRADE " + G]); L.forEach(n=>txt.push(["n", n])); });
+  y -= 4; doc.setFontSize(11);
+  txt.forEach(([b, t])=>{ if (y + 12.8 > H - 30){ doc.addPage(); y = 60; } doc.setFont("helvetica", b==="b" ? "bold" : "normal"); if (t) doc.text(t, 63.9, y + 9.5); y += 12.8; });
+  return doc.output("blob");
+}
+async function qoBaixar(mes){
+  const nome = `escala-oficiais-${QO_MESES[+mes.slice(5,7)-1]}-${mes.slice(0,4)}.pdf`; let blob;
+  try { await garantirGeradorPDF(); blob = montarQO(mes); if (!blob || !blob.size) throw new Error("o arquivo saiu vazio"); }
+  catch(err){ console.error(err); flash(`Não foi possível gerar o PDF: ${err && err.message || "erro"}.`, "crit"); render(); return; }
+  if (downloads){
+    try { await downloads.save({filename:nome, data:blob}); flash(`PDF salvo: ${nome}.`); render(); return; }
+    catch(err){ if (err && err.code==="declined"){ flash("Download cancelado.", "warn"); render(); return; } }
+  }
+  baixarDireto(URL.createObjectURL(blob), nome); flash(`PDF gerado: ${nome}.`); render();
+}
+document.addEventListener("click", ev=>{ const b = ev.target.closest("[data-qo-act]"); if (b && b.dataset.qoAct==="pdf"){ qoBaixar(b.dataset.mes); return; } if (!b || !podeEscrever) return;
   qoClique(b).catch(err=>{ console.error(err); flash("Não foi possível fazer isso agora. Tente de novo.", "crit"); render(); }); });
 async function qoClique(b){
   const act = b.dataset.qoAct, c = qoCfg();
