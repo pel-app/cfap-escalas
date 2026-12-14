@@ -64,6 +64,16 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   Efeitos `ef`: fora | foraEsc | serv | reg (só fora e serv tiram da escala; fora e foraEsc tiram do efetivo). **Dia a mais só DM e LTSP** (`dm:1`; no Python ainda vale para todos).
   SV (Serviço) NÃO é usado. Do SICFAP/API entram só os tipos da regra; SV e desconhecidos são ignorados. No /escala/ (Impedimento) só entram DM, LTSP, F.CFAP e DE (`TIPO_COMPLETO`). Nomes antigos (Férias, Missão, Licença…) são lidos como F.CFAP/LTSP.
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
+- **Rodízio das funções por pelotão** (pedido do usuário, 14/12/2026; página `FUNC_PEL`, `gerarFuncPel`, `refazerFuncPel`; ainda NÃO no Python):
+  **Balizadores** = 8 alunos (4 duplas) de UM pelotão por escala, o pelotão avança a cada escala (`gerarBaliz`); pelotão impedido
+  (tiro, estande… `S.cfg.pelFora` {dia:{pel:motivo}}, marcado na tela do pelotão) ou sem 8 livres é pulado e fica PENDENTE
+  (`rod.baliz.pul`), entrando na frente na próxima escala em que puder (`pend:1`). **Hasteamento/Arriamento** = promove a dupla
+  que fez a **Dobra** na escala anterior (dispensada da folga só desse serviço); senão 2 seguidos do mesmo pelotão.
+  **Dobra** = 2 seguidos do pelotão seguinte ao do hasteamento. **Mestre de Cerimônia** = 1 aluno + 1 aluna do MESMO pelotão,
+  pelotão alterna; filas separadas por sexo (aluna gira mais cedo). Sexo: aluna marcada `s:"F"` (4º item em cfap/alunos),
+  botão "aluno/aluna" na lista "Ver alunos" do pelotão; sem nenhuma aluna marcada, sai 2 seguidos (`semSexo`).
+  Cada fila continua de onde parou (último que cumpriu no pelotão); estado gravado na escala (`e.rod`). Uma função por dia; folga do dia seguinte vale.
+  Marcar/tirar impedimento refaz essas 4 funções nas escalas em rascunho daquele dia em diante (sem vaga manual).
 - Tudo do documento pode ser mudado à mão antes de baixar; sem mudanças, "Gerar e baixar PDF" sai direto.
 - Grade A/B é **só dos monitores**, nunca dos alunos.
 - **O formato do documento vale daqui para frente** (seções extras, destaque, turma, textos): cada escala nova copia o

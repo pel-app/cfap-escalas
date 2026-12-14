@@ -464,6 +464,7 @@ a.db-cia{color:inherit;text-decoration:none;cursor:pointer}a.db-cia:hover{border
 .db-pel.adia{border-color:var(--ok)}.db-pel.aberto{grid-column:1/-1}
 .db-pel-alts{margin:2px 0;padding-left:16px;font-size:.82rem;display:flex;flex-direction:column;gap:3px}
 .db-pel-bt{align-self:flex-start;margin-top:4px}
+.sx{font:inherit;font-size:.72rem;padding:0 7px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;min-height:22px}.sx.f{border-color:#c2185b;color:#c2185b;font-weight:600}
 a.db-pel.db-pel-cab{text-decoration:none;color:inherit;cursor:pointer}a.db-pel.db-pel-cab:hover{border-color:var(--accent)}.db-pel-seta{font-size:1.3rem;line-height:1}.db-pel-pag .ph{display:flex;gap:8px;align-items:center}.db-pel-pag .val{font-family:var(--font-d);font-size:1.6rem}.db-pel-pag.adia{border-color:var(--ok)}.db-pel-cab:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}.db-pel-cab .ph{align-items:center;justify-content:flex-start;gap:8px}.db-pel-seta{margin-left:auto;color:var(--muted)}
 .db-pel-lista{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:16px;font-size:.88rem}
 .db-pel-lista li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -1003,6 +1004,124 @@ function escolherBloco(f, data, usados, qtd){
   }
   return aptos.slice(0,qtd);
 }
+/* ===== Balizadores, Hasteamento/Dobra e Mestre de Cerimônia (regras do usuário, 14/12/2026) =====
+   O estado das filas fica gravado em cada escala (e.rod) e no histórico: a próxima geração continua de onde parou.
+   - Balizadores: 8 alunos de UM pelotão (4 duplas), um pelotão por escala. Pelotão impedido (tiro/estande… ou sem 8 livres)
+     é pulado e fica PENDENTE: entra na frente na 1ª escala em que puder (não mexe no rodízio normal).
+   - Dobra: dupla do pelotão seguinte ao do hasteamento, na sequência da fila do pelotão.
+   - Hasteamento/Arriamento: a dupla da Dobra da escala anterior sobe para o Hasteamento (se puder); senão, dupla do mesmo pelotão na sequência.
+   - Mestre de Cerimônia / Cerimonialista: 1 aluno e 1 aluna do MESMO pelotão, pelotão alternando; filas separadas por sexo
+     em cada pelotão (a das alunas gira mais rápido).
+   - Uma função por dia; quem tirou serviço ontem descansa (exceto a dupla da Dobra que sobe para o Hasteamento). */
+const FUNC_PEL = ["baliz","hast","dobra","mestre"];
+const pelImpedido = (p, data) => ((S.cfg.pelFora||{})[data]||{})[p] != null;
+const ehAluna = n => (aluno(n)||{}).s==="F";
+function escalasAntes(data){ return datasAntes(data).map(d=>S.escalas[d]).filter(Boolean); }
+// pelotão da última escala (fora as de pendência) — o rodízio normal segue a partir dele
+function rodPelotao(f, data){
+  const es = escalasAntes(data);
+  for (let i=es.length-1;i>=0;i--){ const e = es[i], r = e.rod && e.rod[f];
+    if (r){ if (!r.pend && r.p!=null) return r.p; continue; }
+    const v = (e.vagas||[]).find(x=>x.f===f && x.t==="tit" && x.n && !x.manual); if (v) return pelDe(v.n); }
+  return null;
+}
+// pelotões pulados (pendentes) que ainda não cumpriram, na ordem em que foram pulados
+function pendentes(f, data){
+  const es = escalasAntes(data).filter(e=>e.data>=addDias(data,-60)), pend = [];
+  es.forEach(e=>{ const r = e.rod && e.rod[f]; if (!r) return;
+    if (r.p!=null){ const k = pend.indexOf(r.p); if (k>=0) pend.splice(k,1); }
+    (r.pul||[]).forEach(p=>{ if (!pend.includes(p)) pend.push(p); }); });
+  return pend;
+}
+// último aluno do pelotão que cumpriu a função (filtro: só alunos / só alunas)
+function ultimoDaFila(f, p, data, filtro){
+  const es = escalasAntes(data);
+  for (let i=es.length-1;i>=0;i--){ const vs = (es[i].vagas||[]).filter(v=>v.f===f && v.t==="tit" && v.n && pelDe(v.n)===p && (!filtro || filtro(v.n))).sort((a,b)=>a.v-b.v);
+    if (vs.length) return vs[vs.length-1].n; }
+  return null;
+}
+// os próximos `qtd` da fila do pelotão (ordem dos números, continuando de onde parou, dando a volta)
+function seqPelotao(f, p, data, usados, qtd, filtro, pode){
+  const fila = S.ativos.filter(a=>pelDe(a.n)===p && (!filtro || filtro(a.n))).map(a=>a.n);
+  if (!fila.length) return [];
+  const ult = ultimoDaFila(f, p, data, filtro); let i = ult==null ? 0 : fila.findIndex(n=>n>ult); if (i<0) i = 0;
+  const ok = pode || ((n, u)=>elegivel(n, data, u, "tit")), out = [], u = new Set(usados);
+  for (let k=0; k<fila.length && out.length<qtd; k++){ const n = fila[(i+k)%fila.length]; if (ok(n, u)){ out.push(n); u.add(n); } }
+  return out;
+}
+function proxPelotoes(f, data){ const ps = pelotoesDe(null), ref = rodPelotao(f, data); let i = ref==null ? 0 : ps.findIndex(p=>p>ref); if (i<0) i = 0; return girar(ps, i); }
+function gerarBaliz(data, usados, qtd){
+  const ps = pelotoesDe(null); if (!ps.length) return {nums:[], rod:null};
+  const tenta = p => pelImpedido(p, data) ? [] : seqPelotao("baliz", p, data, usados, qtd);
+  const pend = pendentes("baliz", data);
+  for (const p of pend){ const s = tenta(p); if (s.length===qtd) return {nums:s, rod:{p, pend:1}}; }
+  const pul = []; let melhor = null;
+  for (const p of proxPelotoes("baliz", data)){ if (pend.includes(p)) continue;
+    const s = tenta(p); if (s.length===qtd) return {nums:s, rod:{p, pul}};
+    pul.push(p); if (!melhor || s.length>melhor.s.length) melhor = {p, s}; }
+  return melhor ? {nums:melhor.s, rod:{p:melhor.p, pul:pul.filter(x=>x!==melhor.p)}} : {nums:[], rod:{pul}};
+}
+function gerarHastDobra(data, usados, comHast, comDobra){
+  const ps = pelotoesDe(null), out = {hast:[], dobra:[], rod:{}}; if (!ps.length) return out;
+  const u = new Set(usados), ok = (n, x)=>elegivel(n, data, x, "tit");
+  if (comHast){
+    // a dupla da Dobra da escala anterior sobe para o Hasteamento (o descanso de ontem não vale para ela)
+    const ant = escalasAntes(data).reverse().find(e=>(e.vagas||[]).some(v=>v.f==="dobra" && v.n));
+    const dup = ant ? ant.vagas.filter(v=>v.f==="dobra" && v.t==="tit" && v.n).sort((a,b)=>a.v-b.v).map(v=>v.n) : [];
+    const ontem = addDias(data,-1), sobe = n => { const a = aluno(n); if (!a || a.a===0 || u.has(n) || impedimento(n, data) || pelImpedido(pelDe(n), data)) return false;
+      return !servicosDe(ontem).some(v=>v.n===n && v.t==="tit" && v.f!=="dobra"); };
+    let h = dup.filter(sobe).slice(0,2);
+    let P = h.length ? pelDe(h[0]) : dup.length && !pelImpedido(pelDe(dup[0]), data) ? pelDe(dup[0]) : null;
+    if (h.length<2){
+      const cands = P!=null ? [P, ...girar(ps, Math.max(0, ps.indexOf(P)+1)).filter(x=>x!==P)] : proxPelotoes("hast", data);
+      for (const p of cands){ if (pelImpedido(p, data) || (h.length && p!==P)) continue;
+        const s = seqPelotao("hast", p, data, new Set([...u, ...h]), 2-h.length); if (h.length + s.length===2){ h = h.concat(s); P = p; break; } }
+    }
+    h.forEach(n=>u.add(n)); out.hast = h; out.rod.hast = {p: h.length ? pelDe(h[0]) : null, sobe: h.filter(n=>dup.includes(n)).length};
+  }
+  if (comDobra){
+    // pelotão seguinte ao do hasteamento
+    const H = out.hast.length ? pelDe(out.hast[0]) : rodPelotao("dobra", data);
+    const cands = H==null ? proxPelotoes("dobra", data) : girar(ps, Math.max(0, ps.findIndex(p=>p>H))).filter((p,i,a)=>a.length===1 || p!==H);
+    for (const p of cands){ if (pelImpedido(p, data)) continue; const s = seqPelotao("dobra", p, data, u, 2); if (s.length===2){ out.dobra = s; out.rod.dobra = {p}; break; } }
+    out.dobra.forEach(n=>u.add(n));
+  }
+  return out;
+}
+function gerarMestre(data, usados){
+  const temAlunas = S.ativos.some(a=>a.s==="F");
+  for (const p of proxPelotoes("mestre", data)){ if (pelImpedido(p, data)) continue;
+    if (!temAlunas){ const s = seqPelotao("mestre", p, data, usados, 2); if (s.length===2) return {nums:s, rod:{p, semSexo:1}}; continue; }
+    const m = seqPelotao("mestre", p, data, usados, 1, n=>!ehAluna(n)), f = seqPelotao("mestre", p, data, usados, 1, ehAluna);
+    if (m.length && f.length) return {nums:[m[0], f[0]], rod:{p}}; }
+  return {nums:[], rod:null};
+}
+// gera as 4 funções e devolve as vagas + o estado das filas
+function gerarFuncPel(data, funcoes, usados){
+  const vagas = [], rod = {}, poe = (f, nums)=>{ for (let i=0;i<FUNCOES[f].vagas;i++){ const n = nums[i]||null; if (n) usados.add(n); vagas.push({f, cia:null, v:i+1, t:"tit", n}); } };
+  if (funcoes.includes("baliz")){ const b = gerarBaliz(data, usados, FUNCOES.baliz.vagas); poe("baliz", b.nums); if (b.rod) rod.baliz = b.rod; }
+  if (funcoes.includes("hast") || funcoes.includes("dobra")){
+    const x = gerarHastDobra(data, usados, funcoes.includes("hast"), funcoes.includes("dobra"));
+    if (funcoes.includes("hast")){ poe("hast", x.hast); if (x.rod.hast) rod.hast = x.rod.hast; }
+    if (funcoes.includes("dobra")){ poe("dobra", x.dobra); if (x.rod.dobra) rod.dobra = x.rod.dobra; } }
+  if (funcoes.includes("mestre")){ const m = gerarMestre(data, usados); poe("mestre", m.nums); if (m.rod) rod.mestre = m.rod; }
+  return {vagas, rod};
+}
+// pelotão marcado como impedido depois de a escala já estar gerada: refaz só essas 4 funções (dias de hoje em diante,
+// escalas em rascunho e sem escolha manual nelas)
+async function refazerFuncPel(desde){
+  let n = 0;
+  for (const d of Object.keys(S.escalas).filter(x=>x>=desde && x>=hoje()).sort()){
+    const e = S.escalas[d], M = MODELOS[e.modelo] || {}; if (!M.funcoes || e.situacao==="publicada") continue;
+    const fs = FUNC_PEL.filter(f=>M.funcoes.includes(f)); if (!fs.length) continue;
+    if ((e.vagas||[]).some(v=>fs.includes(v.f) && v.manual)) continue;
+    const resto = e.vagas.filter(v=>!fs.includes(v.f)), usados = new Set(resto.filter(v=>v.n).map(v=>v.n));
+    const g = gerarFuncPel(d, fs, usados);
+    const ord = M.funcoes; e.vagas = [...resto, ...g.vagas].sort((a,b)=>ord.indexOf(a.f)-ord.indexOf(b.f)); e.rod = g.rod;
+    await salvarEscala(e); n++;
+  }
+  return n;
+}
 function gerarManutencao(data){
   const pels = [...new Set(S.ativos.map(a=>pelDe(a.n)))].sort((a,b)=>a-b);
   if (!pels.length) return [];
@@ -1021,6 +1140,7 @@ function gerarEscala(data, modelo){
   const ordem = M.funcoes.slice().sort((a,b)=>(FUNCOES[b].ciclo?1:0)-(FUNCOES[a].ciclo?1:0)); // sem repetição primeiro
   for (const f of ordem){
     const F = FUNCOES[f];
+    if (FUNC_PEL.includes(f)) continue;   // balizadores, hasteamento, dobra e mestre: regras próprias (gerarFuncPel)
     const grupos = F.porCia ? S.cias : [null];
     for (const cia of grupos){
       const ciaNome = cia ? cia.nome : null;
@@ -1056,8 +1176,10 @@ function gerarEscala(data, modelo){
       }
     }
   }
+  const fp = gerarFuncPel(data, M.funcoes, usados);
+  vagas.push(...fp.vagas); vagas.sort((a,b)=>M.funcoes.indexOf(a.f)-M.funcoes.indexOf(b.f));
   const anterior = S.escalas[data] || {};
-  return {data, modelo, vagas, manut: M.manut ? gerarManutencao(data) : [],
+  return {data, modelo, vagas, rod: fp.rod, manut: M.manut ? gerarManutencao(data) : [],
           oficial: anterior.oficial||"", adjunto: anterior.adjunto||"", situacao:"rascunho",
           doc: anterior.modelo===modelo && anterior.doc ? copia(anterior.doc) : docHerdado(data, modelo),
           disp: modelo==="util" ? dispositivoDo(data) : null, geradaEm:new Date().toISOString()};
@@ -1110,7 +1232,7 @@ async function salvarEscala(e){
 }
 async function salvarAlunos(){
   reindex();
-  if (db) await db.doc("cfap/alunos").set({lista: S.alunos.map(a=>[a.n,a.g,a.a===0?0:1])});
+  if (db) await db.doc("cfap/alunos").set({lista: S.alunos.map(a=>a.s==="F" ? [a.n,a.g,a.a===0?0:1,"F"] : [a.n,a.g,a.a===0?0:1])});
 }
 async function salvarImp(){ reindex(); if (db) await db.doc("cfap/impedimentos").set({lista:S.imp}); }
 async function salvarServ(){ if (db) await db.doc("cfap/servico").set(S.serv); }
@@ -2221,6 +2343,7 @@ function vCompanhia(){
       <p class="dash-sub">${esc(c.nome)} · ${fmtLongo(d)}</p></div>
       <div class="toolbar">${pels.map(x=>`<a class="btn ${x===p?"":"ghost"} sm" href="#pelotao" data-act="pel" data-p="${x}">${x}º</a>`).join("")}</div></div>`;
     // painel azul igual ao da companhia (pedido do usuário)
+    const nF = P.al.filter(a=>a.s==="F").length;
     const noP = P.al.length-P.alt.length, pcP = P.al.length ? Math.round(noP/P.al.length*100) : 0, hojeP = P.altsP.filter(i=>i.ini<=d).length, proxP = P.altsP.length-hojeP;
     g += `<section class="db-hero"><div class="db-kpis">
       <a class="db-kpi anel" href="#alunos"><span class="db-anelbox">${anelSvg(pcP)}<b>${pcP}%</b></span><span class="lbl">Efetivo hoje</span><span class="val">${noP}<small> / ${P.al.length}</small></span><span class="sub">alunos no CFAP hoje</span></a>
@@ -2229,13 +2352,23 @@ function vCompanhia(){
         : `<span class="db-kpi"><span class="lbl">Xerife hoje</span><span class="val" style="font-size:1.3rem">${P.xn || "—"}</span><span class="sub">${P.xn ? esc(nomeAl(P.xn)) : "não informado"}</span></span>`}
     </div></section>`;
     g += `<section class="panel db-pel-pag${P.eAd ? " adia" : ""}">
-      <div class="toolbar"><button type="button" class="btn ${ver==="al"?"":"ghost"}" data-act="pel-ver" data-v="al" aria-expanded="${ver==="al"}">${ver==="al" ? "Esconder alunos" : `Ver alunos (${P.al.length})`}</button></div>
+      <div class="toolbar"><button type="button" class="btn ${ver==="al"?"":"ghost"}" data-act="pel-ver" data-v="al" aria-expanded="${ver==="al"}">${ver==="al" ? "Esconder alunos" : `Ver alunos (${P.al.length})`}</button>
+        <span class="muted" style="font-size:.85rem">${nF ? `${nF} aluna${nF===1?"":"s"}` : `<span class="pill warn">nenhuma aluna marcada</span>${ver==="al" ? "" : " — abra a lista e toque em “aluno” para marcar"}`}</span></div>
       ${ver==="alt" ? tabAlt(P.altsP) : ""}
       ${ver==="al" ? `<ul class="db-pel-lista">
-        ${P.al.map(a=>`<li${r.fora.has(a.n) ? ' class="fora"' : P.altsP.some(x=>x.n===a.n && x.ini<=d) ? ' class="sem"' : ""}><span class="nm"><b>${a.n}</b> ${esc(a.g)}${P.xn==a.n ? ' <span class="pill">xerife</span>' : ""}${P.eAd && r.ad.n===a.n ? ' <span class="pill ok">Aluno de Dia</span>' : ""}</span><span class="sit">${P.st(a)}</span></li>`).join("")}
+        ${P.al.map(a=>`<li${r.fora.has(a.n) ? ' class="fora"' : P.altsP.some(x=>x.n===a.n && x.ini<=d) ? ' class="sem"' : ""}><span class="nm"><b>${a.n}</b> ${esc(a.g)}${podeEscrever ? ` <button type="button" class="sx${a.s==="F"?" f":""}" data-act="sexo" data-n="${a.n}" aria-label="${a.s==="F"?"Aluna — tocar para marcar como aluno":"Aluno — tocar para marcar como aluna"}">${a.s==="F"?"aluna":"aluno"}</button>` : a.s==="F" ? ' <span class="pill">aluna</span>' : ""}${P.xn==a.n ? ' <span class="pill">xerife</span>' : ""}${P.eAd && r.ad.n===a.n ? ' <span class="pill ok">Aluno de Dia</span>' : ""}</span><span class="sit">${P.st(a)}</span></li>`).join("")}
       </ul>` : ""}
       <label class="db-xer"><span>Xerife hoje</span>${podeEscrever ? `<input inputmode="numeric" data-xerife="${p}" value="${P.xn||""}" placeholder="nº do aluno" aria-label="Xerife do ${p}º pelotão hoje">` : `<b>${P.xn || "—"}</b>`}</label>
       ${P.xn ? `<small>${esc(nomeAl(P.xn))}</small>` : ""}</section>`;
+    // dias em que o pelotão não pode (tiro, estande…): fica fora de Balizadores, Hasteamento, Dobra e Cerimonialista (pedido do usuário)
+    const pf = Object.entries(S.cfg.pelFora||{}).filter(([x,o])=>x>=d && o && o[p]!=null).sort();
+    g += `<section class="panel"><div class="ph"><h2>Pelotão impedido (tiro, estande…)</h2></div>
+      <p class="muted" style="margin:0;font-size:.85rem">Nesses dias não entra em Balizadores, Hasteamento, Dobra e Cerimonialista. Nos Balizadores, entra na frente na escala seguinte.</p>
+      ${podeEscrever ? `<div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end">
+        <div class="field"><label for="pf-d">Dia</label><input type="date" id="pf-d" value="${addDias(d,1)}"></div>
+        <div class="field"><label for="pf-m">Motivo</label><input id="pf-m" placeholder="ex.: tiro no estande" maxlength="60"></div>
+        <button class="btn" data-act="pf-add" data-p="${p}">Marcar</button></div>` : ""}
+      ${pf.length ? `<ul class="db-pel-alts">${pf.map(([x,o])=>`<li><b>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</b> · ${esc(o[p]||"impedido")}${podeEscrever ? ` <button class="btn ghost sm danger" data-act="pf-rm" data-p="${p}" data-d="${x}" data-confirm aria-label="Tirar o impedimento de ${fmt(x)}">✕ Tirar</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">Nenhum dia marcado.</p>`}</section>`;
     return g;
   }
   h += `<section class="panel"><div class="ph"><h2>Pelotões</h2><span class="muted" style="font-size:.82rem">toque no pelotão</span></div><div class="db-pels">
@@ -3645,6 +3778,16 @@ document.addEventListener("click", async ev=>{
     else if (act==="db-ver"){ ui.dbVer = ui.dbVer===b.dataset.k ? "" : b.dataset.k; }
     else if (act==="cia-alt"){ ui.ciaAltAberta = ui.ciaAltAberta===b.dataset.c ? null : b.dataset.c; }
     else if (act==="pel"){ ui.pelAberto = +b.dataset.p; ui.pelVer = null; try { localStorage.setItem("cfap-pel", b.dataset.p); } catch(_){} window.scrollTo(0,0); }
+    else if (act==="sexo"){ const a = aluno(+b.dataset.n); if (a){ if (a.s==="F") delete a.s; else a.s = "F"; await salvarAlunos(); } }
+    else if (act==="pf-add" || act==="pf-rm"){
+      const p = +b.dataset.p, x = act==="pf-add" ? ($("#pf-d")||{}).value : b.dataset.d; if (!x) return;
+      const pf = S.cfg.pelFora = {...(S.cfg.pelFora||{})};
+      Object.keys(pf).forEach(k=>{ if (k < addDias(hoje(),-60)) delete pf[k]; });   // limpa os antigos
+      if (act==="pf-add"){ pf[x] = {...(pf[x]||{}), [p]: (($("#pf-m")||{}).value||"").trim() || "impedido"}; }
+      else { const o = {...(pf[x]||{})}; delete o[p]; if (Object.keys(o).length) pf[x] = o; else delete pf[x]; }
+      await salvarCfg();
+      const n = await refazerFuncPel(x);
+      flash(`${p}º pelotão ${act==="pf-add" ? "impedido" : "liberado"} em ${fmt(x)}.${n ? ` Balizadores, Hasteamento, Dobra e Cerimonialista refeitos em ${n} escala(s) já gerada(s).` : ""}`); }
     else if (act==="pel-ver"){ ui.pelVer = ui.pelVer===b.dataset.v ? null : b.dataset.v; }
     else if (act==="cia"){ ui.pelAberto = null; ui.ciaAberta = b.dataset.c; try { localStorage.setItem("cfap-cia", b.dataset.c); } catch(_){} window.scrollTo(0,0); }
     else if (act==="ocorr"){ const d = hoje(), oc = S.serv.ocorr = S.serv.ocorr || {}, o = oc[d] = oc[d] || {}, nome = b.dataset.nome;
@@ -5177,7 +5320,7 @@ setView();
   if (u){ const pw = await u.can("data.write"); if (pw === false) podeEscrever = false; }
   if (!db){ entrarModoPublico(); return; }
   const timer = setTimeout(()=>{ if (!S.pronto.alunos){ flash("Os dados ainda não responderam. Confira a conexão; a página atualiza sozinha quando chegarem.", "warn"); S.pronto.alunos = S.pronto.escalas = true; render(); } }, 10000);
-  db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
+  db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a,s])=>s==="F" ? {n,g,a,s} : {n,g,a}); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
   db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); reindex(); renderSeguro(); }, ()=>{});
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
   db.doc("cfap/servico").onSnapshot(s=>{ const v = copia((s.exists && s.data()) || {}); S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : [], listaAdj: Array.isArray(v.listaAdj) ? v.listaAdj : [], rodizio: v.rodizio || {}, quadroOf: v.quadroOf || {}, geraOf: v.geraOf || {}}; renderSeguro(); }, ()=>{});
