@@ -645,7 +645,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .sv-aj[open]>summary::after{transform:rotate(90deg)}.sv-aj>summary small{display:block;color:var(--muted);font-size:.82rem;font-weight:400}
 .sv-ajc{display:grid;gap:10px;padding:0 0 14px;min-width:0}.sv-sub>.panel{border:0;padding:0;background:none}
 .sv-afnovo{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;background:var(--surface2);border-radius:8px;padding:10px}.sv-afnovo>b{grid-column:1/-1}.sv-afnovo label{display:grid;gap:2px;font-size:.85rem;color:var(--muted)}.sv-afnovo select,.sv-afnovo input{min-width:0;width:100%}
-.sv-regras{margin:0;padding-left:1.2em;display:grid;gap:6px;line-height:1.45}.sv-hist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.sv-hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}.sv-hist li>div{min-width:0}.sv-hist small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}.sv-hist .btn{flex:none}.sv-hist li.sv-hm{display:block;padding:0;overflow:hidden}.sv-hmes{all:unset;box-sizing:border-box;display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer;min-height:44px}.sv-hmes:focus-visible{outline:2px solid var(--accent,#1c3faa)}.sv-hseta{color:var(--muted)}.sv-hvers{list-style:none;margin:0;padding:0 10px 10px;display:grid;gap:6px}.sv-hvers li{background:var(--surface2)}.sv-afnovo .sv-afobs{grid-column:1/-1}
+.rod-ops{display:grid;gap:8px;margin-bottom:10px}.rod-op{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--surface)}.rod-op.on{border-color:var(--accent,#1c3faa);box-shadow:0 0 0 1px var(--accent,#1c3faa)}.rod-op input{margin-top:3px;flex:none;width:18px;height:18px}.rod-op small{display:block;color:var(--muted);font-size:.85rem;line-height:1.4;margin-top:2px}.sv-regras{margin:0;padding-left:1.2em;display:grid;gap:6px;line-height:1.45}.sv-hist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.sv-hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}.sv-hist li>div{min-width:0}.sv-hist small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}.sv-hist .btn{flex:none}.sv-hist li.sv-hm{display:block;padding:0;overflow:hidden}.sv-hmes{all:unset;box-sizing:border-box;display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer;min-height:44px}.sv-hmes:focus-visible{outline:2px solid var(--accent,#1c3faa)}.sv-hseta{color:var(--muted)}.sv-hvers{list-style:none;margin:0;padding:0 10px 10px;display:grid;gap:6px}.sv-hvers li{background:var(--surface2)}.sv-afnovo .sv-afobs{grid-column:1/-1}
 .qo-af td.qo-afo{min-width:180px}.qo-af td.qo-afo input{max-width:none;width:100%;min-width:0}
 @media(max-width:640px){.qo-af td.qo-afo{flex:1 1 100%;order:9;min-width:0}}
 </style>
@@ -2779,7 +2779,17 @@ function vServico(){
       return `<tr><th class="num">${DIAS_C[parse(d).getDay()]} ${fmt(d)}</th><td>${esc(t)}</td></tr>`; }).join("");
     const aviso = !L.length ? `<p class="muted" style="margin:0">Envie a lista para ver o rodízio.</p>`
       : (!of && c.modo==="grade" && !temGrade) ? `<p class="hint" style="margin:0">Ninguém da lista tem grade A ou B. Mande a lista com a grade de cada um (ex.: “GRADE A”).</p>` : "";
-    if (q==="of" && c.modo==="regra") return `<div class="rod"><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${campos}</div>${vRegrasOf()}</div>`;
+    if (q==="of" && soOf){   // escolha em cartões, cada um explicando o que faz
+      const op = (v, t, d) => `<label class="rod-op${c.modo===v ? " on" : ""}"><input type="radio" name="rod-of-modo" value="${v}" data-rod="of.modo"${c.modo===v ? " checked" : ""}${dis}><span><b>${t}</b><small>${d}</small></span></label>`;
+      const ops = `<div class="rod-ops" role="radiogroup" aria-label="Como escalar o Oficial de Dia">
+        ${op("regra", "Por antiguidade, com fila de dias úteis e de fim de semana", "Seg a sex: do mais antigo para o mais moderno. Sáb e dom: outra fila, do mais moderno para o mais antigo. Folga no dia seguinte; pula quem está de férias, licença ou de Operações. É como a escala é gerada hoje.")}
+        ${op("ordem", "Um por dia, na ordem da lista", "Todo dia entra o próximo da Lista de oficiais, sem folga e sem fila separada de fim de semana.")}
+        ${op("nao", "Não usar", "O Oficial de Dia é escolhido à mão em cada escala.")}</div>`;
+      if (c.modo==="regra") return `<div class="rod">${ops}${vRegrasOf()}</div>`;
+      if (c.modo==="nao") return `<div class="rod">${ops}</div>`;
+      return `<div class="rod">${ops}<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${ini + quem + dias}</div>${aviso}
+        ${L.length ? `<p class="muted" style="margin:8px 0 4px;font-size:.85rem">Próximos dias:</p><div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}</div>`;
+    }
     const corpoRod = `<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${campos}</div>${aviso}
       ${L.length && c.modo!=="nao" ? `<p class="muted" style="margin:8px 0 4px;font-size:.85rem">Próximos dias (entra sozinho na escala; o que você mudar na escala vale mais):</p>
       <div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}`;
@@ -2795,7 +2805,7 @@ function vServico(){
   if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [["listaof", "Lista de oficiais", `${(S.serv.listaOf||[]).length} na lista do rodízio simples`, `<div class="sv-sub">${lista("listaOf")}</div>`]], "dados") : ""}<p class="hint" style="margin:0">A escala dos oficiais (gerar, ver, PDF e configurar) fica em <a href="#escala-of">Escala › Escala de Oficial de Dia</a>.</p></div>`;
   h += `<div class="sv-col">${vOfMes(x)}${vOpsFds(x.c)}`;
   if (podeEscrever) h += vOfAjustes(x, [
-    ["rod", "Rodízio do Oficial de Dia", rodCfg("of").modo==="regra" ? "pela regra da escala do mês (como é gerada hoje)" : rodCfg("of").modo==="nao" ? "não usar" : "um por dia, na ordem da lista", rod("of")]], "config");
+    ["rod", "Rodízio do Oficial de Dia", rodCfg("of").modo==="regra" ? "seg a sex: do mais antigo ao mais moderno · sáb e dom: do mais moderno ao mais antigo · folga no dia seguinte" : rodCfg("of").modo==="nao" ? "não usar: escolhido à mão na escala" : "um por dia, na ordem da lista", rod("of")]], "config");
   return h + `</div>`;
 }
 document.addEventListener("change", async ev=>{
