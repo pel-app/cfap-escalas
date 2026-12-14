@@ -645,7 +645,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .sv-aj[open]>summary::after{transform:rotate(90deg)}.sv-aj>summary small{display:block;color:var(--muted);font-size:.82rem;font-weight:400}
 .sv-ajc{display:grid;gap:10px;padding:0 0 14px;min-width:0}.sv-sub>.panel{border:0;padding:0;background:none}
 .sv-afnovo{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;background:var(--surface2);border-radius:8px;padding:10px}.sv-afnovo>b{grid-column:1/-1}.sv-afnovo label{display:grid;gap:2px;font-size:.85rem;color:var(--muted)}.sv-afnovo select,.sv-afnovo input{min-width:0;width:100%}
-.sv-hist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.sv-hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}.sv-hist li>div{min-width:0}.sv-hist small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}.sv-hist .btn{flex:none}.sv-hist li.sv-hm{display:block;padding:0;overflow:hidden}.sv-hmes{all:unset;box-sizing:border-box;display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer;min-height:44px}.sv-hmes:focus-visible{outline:2px solid var(--accent,#1c3faa)}.sv-hseta{color:var(--muted)}.sv-hvers{list-style:none;margin:0;padding:0 10px 10px;display:grid;gap:6px}.sv-hvers li{background:var(--surface2)}.sv-afnovo .sv-afobs{grid-column:1/-1}
+.sv-regras{margin:0;padding-left:1.2em;display:grid;gap:6px;line-height:1.45}.sv-hist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.sv-hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}.sv-hist li>div{min-width:0}.sv-hist small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}.sv-hist .btn{flex:none}.sv-hist li.sv-hm{display:block;padding:0;overflow:hidden}.sv-hmes{all:unset;box-sizing:border-box;display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer;min-height:44px}.sv-hmes:focus-visible{outline:2px solid var(--accent,#1c3faa)}.sv-hseta{color:var(--muted)}.sv-hvers{list-style:none;margin:0;padding:0 10px 10px;display:grid;gap:6px}.sv-hvers li{background:var(--surface2)}.sv-afnovo .sv-afobs{grid-column:1/-1}
 .qo-af td.qo-afo{min-width:180px}.qo-af td.qo-afo input{max-width:none;width:100%;min-width:0}
 @media(max-width:640px){.qo-af td.qo-afo{flex:1 1 100%;order:9;min-width:0}}
 </style>
@@ -2514,6 +2514,22 @@ function vOfMes(x){
   </section>`;
 }
 // aba Oficiais, último quadro: ajustes (cada um abre ao tocar)
+// regras da escala dos oficiais (as mesmas de qoGerar, confirmadas com a escala assinada de dez/2026) e os próximos dias da escala gerada
+function vRegrasOf(){
+  const d0 = hoje(), nome = s => String(s).replace(/\s*\(.*$/,"");
+  const dias = []; for (let i = 0; i < 10; i++) dias.push(addDias(d0, i));
+  const linhas = dias.map(d=>{ const o = oficiaisNoDia(d), fds = qoFds(d);
+    return `<tr><th class="num">${DIAS_C[parse(d).getDay()]} ${fmt(d).slice(0,5)}</th><td data-rot="Oficial de Dia"><b>${o ? esc(o.of.map(nome).join(", ")||"—") : '<span class="muted">mês não gerado</span>'}</b></td><td data-rot="Operações">${o && fds ? `<span class="muted">Operações:</span> ${esc(o.ops.map(nome).join(", ")||"—")}` : ""}</td></tr>`; }).join("");
+  return `<ol class="sv-regras">
+      <li><b>Segunda a sexta:</b> um Oficial de Dia por dia, do mais antigo para o mais moderno, continuando de onde parou.</li>
+      <li><b>Sábado e domingo:</b> outra fila, do mais moderno para o mais antigo, continuando de onde parou.</li>
+      <li><b>Folga:</b> no dia seguinte ao serviço, o oficial fica de folga.</li>
+      <li><b>Quem é pulado:</b> férias, licença, folga ou Oficial de Operações. De segunda a sexta, entra assim que ficar livre; no fim de semana, só pega o outro dia do mesmo fim de semana.</li>
+      <li><b>Oficial de Operações</b> (sábado e domingo, um por dia): pela grade do fim de semana (ALFA e BRAVO se revezam), do mais antigo para o mais moderno; pula quem está afastado ou de Oficial de Dia no fim de semana.</li>
+      <li>A ordem vem de <b>Antiguidade e grades</b> e os afastamentos de <b>Afastamentos</b>, em <a href="#servico">Servidores › Oficiais</a>.</li></ol>
+    <p class="muted" style="margin:4px 0 0;font-size:.85rem">Próximos dias da escala:</p>
+    <div class="tblwrap"><table class="tbl compacta"><thead><tr><th>Dia</th><th>Oficial de Dia</th><th>Operações</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+}
 function vOfAjustes(x, extra, parte){   // parte "dados" (Servidores › Oficiais) ou "config" (Escala › Oficial de Dia)
   const {c, ini} = x, L = c.ordem, opt = (lista, v) => lista.map(n=>`<option${n===v?" selected":""}>${esc(n)}</option>`).join("");
   const aberto = k => ui.servAj===k ? " open" : "";
@@ -2775,7 +2791,7 @@ function vServico(){
   if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [["listaof", "Lista de oficiais", `${(S.serv.listaOf||[]).length} na lista do rodízio simples`, `<div class="sv-sub">${lista("listaOf")}</div>`]], "dados") : ""}<p class="hint" style="margin:0">A escala dos oficiais (gerar, ver, PDF e configurar) fica em <a href="#escala-of">Escala › Escala de Oficial de Dia</a>.</p></div>`;
   h += `<div class="sv-col">${vOfMes(x)}${vOpsFds(x.c)}`;
   if (podeEscrever) h += vOfAjustes(x, [
-    ["rod", "Rodízio simples do Oficial de Dia", "só vale nos dias sem escala do mês", `${rod("of")}<p class="hint" style="margin:0">A lista de oficiais fica em <a href="#servico">Servidores › Oficiais</a>.</p>`]], "config");
+    ["rod", "Como a escala é gerada", "as regras de hoje e os próximos dias", vRegrasOf()]], "config");
   return h + `</div>`;
 }
 document.addEventListener("change", async ev=>{
