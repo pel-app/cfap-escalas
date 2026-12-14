@@ -80,8 +80,10 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   (`rod.baliz.pul`), entrando na frente na próxima escala em que puder (`pend:1`). **Hasteamento/Arriamento** = promove a dupla
   que fez a **Dobra** na escala anterior (dispensada da folga só desse serviço); senão 2 seguidos do mesmo pelotão.
   **Dobra** = 2 seguidos do pelotão ANTERIOR ao do hasteamento (assinada 14/12/2026: hasteamento 14º 1428/1429, dobra 13º 1327/1328),
-  então o Hasteamento desce 14º → 13º → 12º… (sem dupla para promover, também desce: `proxPelotoes(f, data, true)`). **Mestre de Cerimônia** = 1 aluno + 1 aluna do MESMO pelotão,
-  pelotão alterna; filas separadas por sexo (aluna gira mais cedo). Sexo: aluna marcada `s:"F"` (4º item em cfap/alunos),
+  então o Hasteamento desce 14º → 13º → 12º… (sem dupla para promover, também desce: `proxPelotoes(f, data, true)`). **Mestre de Cerimônia** = 1 aluno + 1 aluna do pelotão do MATERIAL DO PALANQUE do dia (pedido do usuário 14/12/2026;
+  assinada 14/12: palanque 28º, mestre 2806/2808), por SORTEIO no pelotão (quem fez menos primeiro; semente = data, `sorteio`/`mestreNoPelotao`);
+  Configurações da escala › "Mestre de Cerimônia": `S.cfg.mestreModo` palanque|rodizio e `mestreEscolha` sorteio|ordem (mudar refaz os rascunhos);
+  pelotão do palanque impedido → rodízio; filas separadas por sexo (aluna gira mais cedo). Sexo: aluna marcada `s:"F"` (4º item em cfap/alunos),
   botão "aluno/aluna" na lista "Ver alunos" do pelotão; sem nenhuma aluna marcada, sai 2 seguidos (`semSexo`).
   Cada fila continua de onde parou (último que cumpriu no pelotão); estado gravado na escala (`e.rod`). Uma função por dia; folga do dia seguinte vale.
   Marcar/tirar impedimento refaz essas 4 funções nas escalas em rascunho daquele dia em diante (sem vaga manual).
@@ -110,7 +112,9 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 
 ## Pendências conhecidas
 
-- Os dados salvos na página hoje são **1.000 alunos fictícios de teste** ("(TESTE)"); falta subir a lista real.
+- Lista REAL de alunos na página desde 14/12/2026 (1.045, "Relação de nome de Guerra", 6º–30º pel; cópia dos dados de teste em
+  `pagina-online/copias-dados/antes-lista-real-2026-12-14/`). Escala de 14/12 = a ASSINADA (gravada à mão, `importadaDe`). As 5 alterações de teste
+  foram apagadas (usuário autorizou). Alunas ainda NÃO marcadas. O usuário vai mandar as escalas assinadas anteriores para registrar (rodízio continuar do nº certo).
 - O link público (atualizado ao tocar "Marcar como publicada"; não há mais botão próprio) ainda não foi feito com dados reais.
 - Sistema Python ainda sem servidor (PostgreSQL, HTTPS, backup — ver README).
 

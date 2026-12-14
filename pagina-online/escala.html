@@ -1155,23 +1155,39 @@ function gerarHastDobra(data, usados, comHast, comDobra){
   }
   return out;
 }
-function gerarMestre(data, usados){
-  const temAlunas = S.ativos.some(a=>a.s==="F");
+// Mestre de Cerimônia (pedido do usuário, 14/12/2026): 1 aluno + 1 aluna do pelotão do MATERIAL DO PALANQUE do dia
+// (assinada 14/12: palanque 28º, mestre 2806/2808), escolhidos por sorteio dentro do pelotão (quem fez menos vezes primeiro).
+// Configurações da escala: S.cfg.mestreModo "palanque" (padrão) | "rodizio" (pelotão em rodízio próprio);
+// S.cfg.mestreEscolha "sorteio" (padrão) | "ordem" (ordem dos números, continuando de onde parou).
+function sorteio(lista, semente){ let x = 0; for (const c of semente) x = (x*31 + c.charCodeAt(0)) | 0; return lista[Math.abs(x) % lista.length]; }
+function mestreNoPelotao(p, data, usados){
+  const temAlunas = S.ativos.some(a=>a.s==="F"), ordem = S.cfg.mestreEscolha==="ordem", u = new Set(usados), cont = contagem("mestre", data);
+  const um = (filtro, tag) => {
+    if (ordem) return seqPelotao("mestre", p, data, u, 1, filtro)[0];
+    const c = S.ativos.filter(a=>pelDe(a.n)===p && (!filtro || filtro(a.n)) && elegivel(a.n, data, u, "tit")).map(a=>a.n);
+    if (!c.length) return null; const min = Math.min(...c.map(n=>cont.get(n)||0));
+    return sorteio(c.filter(n=>(cont.get(n)||0)===min), data+tag+p); };
+  if (!temAlunas){ const a = um(null, "a"); if (a==null) return null; u.add(a); const b = um(null, "b"); return b==null ? null : {nums:[a,b].sort((x,y)=>x-y), rod:{p, semSexo:1}}; }
+  const m = um(n=>!ehAluna(n), "m"); if (m==null) return null; u.add(m);
+  const f = um(ehAluna, "f"); return f==null ? null : {nums:[m, f], rod:{p}};
+}
+function gerarMestre(data, usados, palanque){
+  if ((S.cfg.mestreModo||"palanque")==="palanque" && palanque!=null && !pelImpedido(palanque, data)){
+    const r = mestreNoPelotao(palanque, data, usados); if (r){ r.rod.palanque = 1; return r; } }
   for (const p of proxPelotoes("mestre", data)){ if (pelImpedido(p, data)) continue;
-    if (!temAlunas){ const s = seqPelotao("mestre", p, data, usados, 2); if (s.length===2) return {nums:s, rod:{p, semSexo:1}}; continue; }
-    const m = seqPelotao("mestre", p, data, usados, 1, n=>!ehAluna(n)), f = seqPelotao("mestre", p, data, usados, 1, ehAluna);
-    if (m.length && f.length) return {nums:[m[0], f[0]], rod:{p}}; }
+    const r = mestreNoPelotao(p, data, usados); if (r) return r; }
   return {nums:[], rod:null};
 }
+const palanqueDe = manut => { const x = (manut||[]).find(m=>/PALANQUE/i.test(m.local||"")); return x ? x.p : null; };
 // gera as 4 funções e devolve as vagas + o estado das filas
-function gerarFuncPel(data, funcoes, usados){
+function gerarFuncPel(data, funcoes, usados, manut){
   const vagas = [], rod = {}, poe = (f, nums)=>{ for (let i=0;i<FUNCOES[f].vagas;i++){ const n = nums[i]||null; if (n) usados.add(n); vagas.push({f, cia:null, v:i+1, t:"tit", n}); } };
   if (funcoes.includes("baliz")){ const b = gerarBaliz(data, usados, FUNCOES.baliz.vagas); poe("baliz", b.nums); if (b.rod) rod.baliz = b.rod; }
   if (funcoes.includes("hast") || funcoes.includes("dobra")){
     const x = gerarHastDobra(data, usados, funcoes.includes("hast"), funcoes.includes("dobra"));
     if (funcoes.includes("hast")){ poe("hast", x.hast); if (x.rod.hast) rod.hast = x.rod.hast; }
     if (funcoes.includes("dobra")){ poe("dobra", x.dobra); if (x.rod.dobra) rod.dobra = x.rod.dobra; } }
-  if (funcoes.includes("mestre")){ const m = gerarMestre(data, usados); poe("mestre", m.nums); if (m.rod) rod.mestre = m.rod; }
+  if (funcoes.includes("mestre")){ const m = gerarMestre(data, usados, palanqueDe(manut)); poe("mestre", m.nums); if (m.rod) rod.mestre = m.rod; }
   return {vagas, rod};
 }
 // pelotão marcado como impedido depois de a escala já estar gerada: refaz só essas 4 funções (dias de hoje em diante,
@@ -1183,7 +1199,7 @@ async function refazerFuncPel(desde){
     const fs = FUNC_PEL.filter(f=>M.funcoes.includes(f)); if (!fs.length) continue;
     if ((e.vagas||[]).some(v=>fs.includes(v.f) && v.manual)) continue;
     const resto = e.vagas.filter(v=>!fs.includes(v.f)), usados = new Set(resto.filter(v=>v.n).map(v=>v.n));
-    const g = gerarFuncPel(d, fs, usados);
+    const g = gerarFuncPel(d, fs, usados, e.manut);
     const ord = M.funcoes; e.vagas = [...resto, ...g.vagas].sort((a,b)=>ord.indexOf(a.f)-ord.indexOf(b.f)); e.rod = g.rod;
     await salvarEscala(e); n++;
   }
@@ -1247,10 +1263,11 @@ function gerarEscala0(data, modelo){
       }
     }
   }
-  const fp = gerarFuncPel(data, M.funcoes, usados);
+  const manut = M.manut ? gerarManutencao(data) : [];
+  const fp = gerarFuncPel(data, M.funcoes, usados, manut);
   vagas.push(...fp.vagas); vagas.sort((a,b)=>M.funcoes.indexOf(a.f)-M.funcoes.indexOf(b.f));
   const anterior = S.escalas[data] || {};
-  return {data, modelo, vagas, rod: fp.rod, manut: M.manut ? gerarManutencao(data) : [],
+  return {data, modelo, vagas, rod: fp.rod, manut,
           oficial: anterior.oficial||"", adjunto: anterior.adjunto||"", situacao:"rascunho",
           doc: anterior.modelo===modelo && anterior.doc ? copia(anterior.doc) : docHerdado(data, modelo),
           disp: modelo==="util" ? dispositivoDo(data) : null, geradaEm:new Date().toISOString()};
@@ -3739,6 +3756,12 @@ function vAjustes(){
     <p class="hint">Próximos dias úteis: ${(()=>{ const out = []; let d = hoje(); while (out.length < 8){ const w = parse(d).getDay(); if (w!==0 && w!==6) out.push(`${DIAS_C[w]} ${fmt(d)}: ${dispositivoDo(d) ? "Disp. "+dispositivoDo(d) : "—"}`); d = addDias(d,1); } return out.join(" · "); })()}.
       Vale para as escalas geradas a partir de agora; uma escala já gerada muda ao clicar em <b>Refazer</b> ou é corrigida direto no <b>Documento</b>.</p>
   </section>
+  <section class="panel"><h2>Mestre de Cerimônia</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))">
+    <div class="field"><label for="c-mmodo">Pelotão</label><select id="c-mmodo" data-cfg="mestreModo" data-refaz="1"${dis}>
+      ${[["palanque","O mesmo do Material do Palanque (padrão)"],["rodizio","Rodízio próprio entre os pelotões"]].map(([v,t])=>`<option value="${v}"${(c.mestreModo||"palanque")===v?" selected":""}>${t}</option>`).join("")}</select></div>
+    <div class="field"><label for="c-mesc">Quem do pelotão</label><select id="c-mesc" data-cfg="mestreEscolha" data-refaz="1"${dis}>
+      ${[["sorteio","Sorteio (quem fez menos vezes primeiro)"],["ordem","Ordem dos números, de onde parou"]].map(([v,t])=>`<option value="${v}"${(c.mestreEscolha||"sorteio")===v?" selected":""}>${t}</option>`).join("")}</select></div>
+    </div>${S.ativos.some(a=>a.s==="F") ? "" : '<p class="flash warn" style="margin:0">Nenhuma aluna marcada: sai 1 dupla sem separar aluno e aluna. Marque as alunas em Início › Companhia › Pelotão › Ver alunos.</p>'}</section>
   <section class="panel"><h2>Geração automática</h2><div class="form">
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
     <div class="field"><label for="c-dias">Dias de antecedência</label><input id="c-dias" type="number" min="0" max="14" value="${+c.diasAntecedencia||3}" data-cfg="diasAntecedencia"${dis}></div></div>
@@ -4020,6 +4043,7 @@ document.addEventListener("input", ev=>{
 });
 document.addEventListener("change", async ev=>{
   const el = ev.target, k = el.dataset.chg;
+  if (el.dataset.cfg && el.dataset.refaz){ S.cfg[el.dataset.cfg] = el.value; await salvarCfg().catch(()=>{}); const n = await refazerFuncPel(hoje()).catch(()=>0); flash(`Salvo.${n ? ` Refeito em ${n} escala(s) em rascunho.` : ""}`); render(); return; }
   if (el.dataset.cfg && el.type==="checkbox"){ S.cfg[el.dataset.cfg] = el.checked; await salvarCfg().catch(()=>{}); return; }
   if (el.dataset.cfg && /^disp/.test(el.dataset.cfg)){ S.cfg[el.dataset.cfg] = /^disp(RefN|Fixo)/.test(el.dataset.cfg) ? +el.value : el.value; await salvarCfg().catch(()=>{}); render(); return; }
   if (k==="data" && el.value){ ui.data = el.value; render(); }
