@@ -2474,7 +2474,7 @@ function vOfAjustes(x, extra){
   const af = c.afast.map((a,i)=>`<tr><td><select data-qo-af="${i}.nome" aria-label="Oficial">${opt(L.includes(a.nome) ? L : [a.nome, ...L], a.nome)}</select></td>
       <td><select data-qo-af="${i}.tipo" aria-label="Tipo">${opt(QO_TIPOS.includes(a.tipo) ? QO_TIPOS : [a.tipo, ...QO_TIPOS], a.tipo)}</select></td>
       <td><input type="date" value="${a.ini}" data-qo-af="${i}.ini" aria-label="De"></td><td><input type="date" value="${a.fim}" data-qo-af="${i}.fim" aria-label="Até"></td>
-      <td class="qo-afo"><input type="text" value="${esc(a.obs||"")}" data-qo-afobs="${i}" placeholder="Observação (se quiser)" aria-label="Observação" maxlength="160"></td>
+      <td class="qo-afo"><input type="text" value="${esc(a.obs||"")}" data-qo-afobs="${i}" placeholder="Observação (opcional)" aria-label="Observação" maxlength="160"></td>
       <td><button class="btn ghost sm danger" data-qo-act="af-rm" data-i="${i}" aria-label="Tirar">✕</button></td></tr>`).join("");
   const ord = L.map((n,i)=>`<tr><td class="num">${i+1}</td><td>${esc(n)}</td><td><select data-qo-grade="${esc(n)}" aria-label="Grade de ${esc(n)}">${[["ALFA","ALFA"],["BRAVO","BRAVO"],["-","—"]].map(([v,t])=>`<option value="${v}"${c.grades[n]===v?" selected":""}>${t}</option>`).join("")}</select></td>
       <td class="qo-mv"><button class="btn ghost sm" data-qo-act="sobe" data-i="${i}" aria-label="Mais antigo"${i?"":" disabled"}>↑</button><button class="btn ghost sm" data-qo-act="desce" data-i="${i}" aria-label="Mais moderno"${i<L.length-1?"":" disabled"}>↓</button><button class="btn ghost sm danger" data-qo-act="of-rm" data-i="${i}" data-confirm aria-label="Tirar ${esc(n)}">✕</button></td></tr>`).join("");
@@ -2486,7 +2486,7 @@ function vOfAjustes(x, extra){
         <select name="nome" aria-label="Oficial" required><option value="">— oficial —</option>${opt(L, "")}</select>
         <select name="tipo" aria-label="Tipo">${opt(QO_TIPOS, "FÉRIAS")}</select>
         <label>De <input type="date" name="ini" required></label><label>Até <input type="date" name="fim" required></label>
-        <label class="sv-afobs">Observação (se quiser) <input type="text" name="obs" maxlength="160" placeholder="Ex.: BG nº 203, de 01/12/2026"></label>
+        <label class="sv-afobs">Observação (opcional) <input type="text" name="obs" maxlength="160" placeholder="Ex.: BG nº 203, de 01/12/2026"></label>
         <button class="btn" type="submit">+ Acrescentar</button><button class="btn ghost" type="button" data-qo-act="af-fechar">Cancelar</button></form>`}`)}
     ${item("antig", "Antiguidade e grades", `${L.length} oficiais · ALFA ${nG("ALFA")} · BRAVO ${nG("BRAVO")}`,
       `<p class="hint" style="margin:0">Do mais antigo (1) para o mais moderno. A grade é a do Oficial de Operações.</p>
