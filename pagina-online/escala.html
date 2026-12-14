@@ -2193,6 +2193,7 @@ function vCompanhia(){
     <a class="db-kpi${r.alt.length+r.semServ.length?" warn":""}" href="#alteracoes"><span class="lbl">Alterações hoje</span><span class="val">${r.alt.length+r.semServ.length}</span><span class="sub">${r.alt.length+r.semServ.length ? `${r.alt.length} fora do CFAP · ${r.semServ.length} no CFAP` : "ninguém com alteração"}</span></a>
     <a class="db-kpi" href="#documento" data-act="ir" data-d="${d}"><span class="lbl">Aluno de Dia hoje</span><span class="val" style="font-size:1.3rem">${r.ad ? r.ad.n : "—"}</span><span class="sub">${r.ad ? esc(nomeAl(r.ad.n)) : S.escalas[d] ? "não escalado" : "escala de hoje não gerada"}</span></a>
     <span class="db-kpi"><span class="lbl">Xerifes informados</span><span class="val">${pels.filter(p=>(xd[d]||{})[p]).length}<small> / ${pels.length}</small></span><span class="sub">pelotões hoje</span></span>
+    <!--CIAALT-->
   </div></section>`;
   // ---- alterações da companhia (hoje e as próximas) e alunos de cada pelotão
   const ativosN = new Set(S.ativos.map(a=>a.n)), naCia = n => { const p = pelDe(n); return p>=c.de && p<=c.ate; };
@@ -2202,12 +2203,10 @@ function vCompanhia(){
   const tabAlt = lista => `<div class="cia-alts">${lista.map(i=>`<div class="cia-alt"><span class="cia-al"><b>${i.n}</b> ${esc((aluno(i.n)||{}).g||"")} <small class="muted">${pelDe(i.n)}º pel</small></span>
     <span><b>${esc(i.tipo)}</b>${i.det ? ` <small class="muted">${esc(i.det)}</small>` : ""} · ${per(i)}</span><span class="cia-sit">${situ(i)}${bloqueia(i) && i.tipo!=="DE" ? ` <small class="muted">escalado a partir de ${fmt(voltaEm(i))}</small>` : ""}</span></div>`).join("")}</div>`;
   const hojeC = altsCia.filter(i=>i.ini<=d).length, foraC = altsCia.filter(i=>i.ini<=d && d<=i.fim && foraCfap(i)).length;
-  // só o número; "Ver alterações" abre todas da companhia (pedido do usuário)
-  const altAb = ui.ciaAltAberta===c.nome;
-  h += `<section class="panel"><div class="ph"><h2>Alterações da ${esc(c.nome)}</h2></div>
-    <div class="cia-alt-num"><b>${altsCia.length}</b><span class="muted">${hojeC} hoje (${foraC} fora do CFAP · ${hojeC-foraC} no CFAP)${altsCia.length-hojeC ? ` · ${altsCia.length-hojeC} próxima${altsCia.length-hojeC===1?"":"s"}` : ""}</span></div>
-    <div class="toolbar">${altsCia.length ? `<button class="btn ${altAb?"ghost":""} sm" data-act="cia-alt" data-c="${esc(c.nome)}" aria-expanded="${altAb}">${altAb ? "Esconder alterações" : `Ver alterações (${altsCia.length})`}</button>` : ""}<a class="btn ghost sm" href="#alteracoes">Lançar alteração</a></div>
-    ${altAb && altsCia.length ? tabAlt(altsCia) : ""}${altsCia.length ? "" : `<p class="muted" style="margin:0">Nenhuma alteração na companhia.</p>`}</section>`;
+  // quadro no painel com o número; tocar abre todas as alterações da companhia (pedido do usuário)
+  const altAb = ui.ciaAltAberta===c.nome, prox = altsCia.length-hojeC;
+  h = h.replace("<!--CIAALT-->", `<button type="button" class="db-kpi db-kpi-b${altAb?" ativo":""}${altsCia.length?" warn":""}" data-act="cia-alt" data-c="${esc(c.nome)}" aria-expanded="${altAb}"><span class="lbl">Alterações da ${esc(c.nome)}</span><span class="val">${altsCia.length}</span><span class="sub">${altsCia.length ? `${hojeC} hoje${prox ? ` · ${prox} próxima${prox===1?"":"s"}` : ""} · <u>${altAb ? "esconder" : "ver alterações"}</u>` : "nenhuma alteração"}</span></button>`);
+  if (altAb && altsCia.length) h += `<section class="panel"><div class="ph"><h2>Alterações da ${esc(c.nome)}</h2><div class="toolbar"><a class="btn ghost sm" href="#alteracoes">Lançar alteração</a><button class="btn ghost sm" data-act="cia-alt" data-c="${esc(c.nome)}">✕ Fechar</button></div></div>${tabAlt(altsCia)}</section>`;
   h += `<section class="panel"><div class="ph"><h2>Pelotões</h2><span class="muted" style="font-size:.82rem">toque em “Ver alunos”</span></div><div class="db-pels">
     ${pels.map(p=>{ const al = r.al.filter(a=>pelDe(a.n)===p), alt = al.filter(a=>r.fora.has(a.n)), xn = (xd[d]||{})[p], eAd = r.ad && pelDe(r.ad.n)===p;
       const altsP = altsCia.filter(i=>pelDe(i.n)===p), aberto = ui.pelAberto===p, semP = new Set(altsP.filter(i=>i.ini<=d && !r.fora.has(i.n)).map(i=>i.n)).size;
