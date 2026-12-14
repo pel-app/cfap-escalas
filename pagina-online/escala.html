@@ -636,7 +636,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .sv-tit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.sv-tit h2{margin:0}
 .sv-mesin{display:flex;align-items:center;gap:6px;font-size:.85rem}.sv-mesin input{max-width:170px}
 .sv-hoje{background:var(--surface2);border-radius:8px;padding:10px 12px;line-height:1.5}
-.sv-mes .btn{white-space:normal;height:auto}.sv-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sv-dois>.btn{width:100%}
+.sv-mes .btn{white-space:normal;height:auto}.sv-bts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.sv-bts>.btn{width:100%;min-height:44px}.sv-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sv-dois>.btn{width:100%}
 .sv-quadro{display:grid;gap:10px;min-width:0;border-top:1px solid var(--line);padding-top:10px}
 .sv-ajs{display:grid}.sv-aj{border-top:1px solid var(--line)}.sv-aj:first-child{border-top:0}
 .sv-aj>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px}
@@ -2485,15 +2485,15 @@ function qoCtx(){
 }
 // aba Oficiais, 1º quadro: a escala do mês (ver, baixar, gerar)
 function vOfMes(x){
-  const {c, mes, p, nomeMes, de, temDepois, feito} = x, hj = oficiaisNoDia(hoje()), am = oficiaisNoDia(addDias(hoje(), 1));
-  const gerar = podeEscrever ? `<button class="btn${feito ? " ghost" : " grande"}" data-qo-act="gerar" data-de="${de}" data-fim="${p.fim}" data-mes="${mes}"${temDepois ? " data-armar" : ""}>${temDepois ? "↻ Gerar de novo" : `Gerar a escala de ${nomeMes}`}</button>` : "";
+  const {c, mes, p, nomeMes, de, temDepois, feito} = x;
+  const gerar = podeEscrever ? `<button class="btn${feito ? " ghost" : ""}" data-qo-act="gerar" data-de="${de}" data-fim="${p.fim}" data-mes="${mes}"${temDepois ? " data-armar" : ""}>${temDepois ? "↻ Gerar de novo" : `Gerar a escala de ${nomeMes}`}</button>` : "";
   return `<section class="panel sv-mes"><div class="sv-tit"><h2>Escala de ${nomeMes}</h2>
       <label class="sv-mesin" title="Escolher outro mês"><span class="muted">Mês</span><input type="month" value="${mes}" data-qo-mes aria-label="Escolher o mês"></label></div>
     ${feito ? `<div><span class="pill ok">✓ Pronta · ${fmt(p.ini).slice(0,5)} a ${fmt(p.fim).slice(0,5)}</span></div>` : `<div><span class="pill warn">Não gerada</span></div>`}
-    ${hj || am ? `<div class="sv-hoje">${hj ? `Hoje: Oficial de Dia <b>${esc(hj.of.join(", ")||"—")}</b>` : ""}${hj && am ? "<br>" : ""}${am ? `Amanhã: <b>${esc(am.of.join(", ")||"—")}</b>` : ""}</div>` : ""}
-    ${feito ? `<button class="btn grande" data-qo-act="ver">${ui.qoVer || ui.qoSel ? "Fechar a escala do mês" : "Ver e mudar a escala"}</button>
-      <div class="sv-dois"><button class="btn ghost" data-qo-act="pdf" data-mes="${mes}">⬇ Baixar PDF</button>${gerar}</div>` : gerar}
-    <div class="sv-dois">${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost sm" data-qo-act="desfazer">↩ Desfazer</button>` : ""}<button class="btn ghost sm" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar a lista de escalas" : `Ver todas as escalas${(S.histOf||[]).length ? ` (${S.histOf.length})` : ""}`}</button></div>
+    <div class="sv-bts">${feito ? `<button class="btn" data-qo-act="ver">${ui.qoVer || ui.qoSel ? "Fechar a escala do mês" : "Ver e mudar a escala"}</button>
+      <button class="btn ghost" data-qo-act="pdf" data-mes="${mes}">⬇ Baixar PDF</button>` : ""}${gerar}
+      <button class="btn ghost" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar a lista de escalas" : `Ver todas as escalas${(S.histOf||[]).length ? ` (${S.histOf.length})` : ""}`}</button>
+      ${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost" data-qo-act="desfazer">↩ Desfazer</button>` : ""}</div>
     ${ui.qoHistVer ? vHistOf() : ""}
     ${feito && (ui.qoVer || ui.qoSel) ? `<div class="sv-quadro">${vQuadroMes(c)}</div>` : ""}
   </section>`;
