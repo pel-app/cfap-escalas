@@ -2716,13 +2716,9 @@ function vServico(){
   h += `<div class="sv-abas" role="tablist">${[["of","Oficiais"],["adj","Adjuntos"],["mon","Monitores"]].map(([k,t])=>`<button type="button" role="tab" aria-selected="${aba===k}" class="${aba===k?"on":""}" data-sv-aba="${k}">${t}</button>`).join("")}</div>`;
   if (aba==="adj") return h + `<div class="sv-col">${lista("listaAdj")}${rod("adj")}</div>`;
   if (aba==="mon") return h + `<div class="sv-col">${lista("lista")}${rod("mon")}</div>`;
-  const x = qoCtx(), QO = S.serv.quadroOf || {}, qd = Object.keys(QO.dias||{}).sort();
+  const x = qoCtx();
   h += `<div class="sv-col">${vOfMes(x)}${vOpsFds(x.c)}`;
   if (podeEscrever) h += vOfAjustes(x, [
-    ["enviar", "Enviar escala pronta", "se a escala vier de fora (PDF, Word ou planilha)",
-      `<label class="drop-alt"><span class="btn">Enviar escala dos oficiais</span><input type="file" data-quadro-arq accept=".pdf,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden><span class="muted" style="font-size:.85rem">PDF, Word ou planilha</span></label>
-      ${QO.nome ? `<p class="muted" style="margin:0;font-size:.85rem">Último documento: ${esc(QO.nome)} · ${fmt(String(QO.em).slice(0,10))}</p>` : ""}
-      ${qd.length ? `<div><button class="btn ghost sm danger" data-act="quadro-apagar" data-confirm>Apagar a escala dos oficiais</button></div>` : ""}`],
     ["rod", "Rodízio simples do Oficial de Dia", "só vale nos dias sem escala do mês", `<div class="sv-sub">${lista("listaOf")}</div>${rod("of")}`]]);
   return h + `</div>`;
 }
