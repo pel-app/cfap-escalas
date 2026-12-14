@@ -42,7 +42,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   **domingo/feriado** (só Auxiliar e Aluno de Dia, com "CIA CFP").
 - **Aluno de Dia: um pelotão por dia em cada companhia** (5ª CIA: 21º, 22º, 23º, 24º, 25º e volta ao 21º);
   dentro do pelotão, do **menor número para o maior** (2101, depois 2102…), continuando de onde parou.
-- **Auxiliar ao Oficial de Dia: um pelotão por dia, passando por todos os pelotões das 5 companhias**, pegando o
+- **Auxiliar ao Oficial de Dia: um pelotão por dia, DESCENDO (26º → 25º → 24º…, assinada 14/12/2026; usuário confirmou; `FUNCOES.aux.pelDesce`), passando por todos os pelotões das 5 companhias**, pegando o
   **mais moderno** (maior número) de cada pelotão; na volta seguinte, o número abaixo.
 - Nas duas: impedido é pulado e **entra no 1º dia livre, na frente, para cumprir o que perdeu** (vaga marcada `dev`/`perdeu_vez`,
   não mexe no rodízio do pelotão; o sobreaviso de ontem fica de sobreaviso de novo e assume no dia seguinte).

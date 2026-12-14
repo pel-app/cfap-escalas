@@ -730,7 +730,7 @@ const DIAS_C = ["dom","seg","ter","qua","qui","sex","sáb"];
 // funções da escala. ciclo = não repete até todos do grupo cumprirem; bloco = alunos seguidos do mesmo pelotão
 const FUNCOES = {
   // pelotao: um pelotão por dia (6º, 7º, 8º…); dentro do pelotão, continua de onde parou
-  aux:    {nome:"AUXILIAR AO OFICIAL DE DIA", vagas:1, sob:true, ciclo:true, inicio:0.1, pelotao:"decrescente"},  // todos os pelotões; do mais moderno (maior nº)
+  aux:    {nome:"AUXILIAR AO OFICIAL DE DIA", vagas:1, sob:true, ciclo:true, inicio:0.1, pelotao:"decrescente", pelDesce:true},  // o pelotão DESCE a cada dia: 26º → 25º… (assinada 14/12/2026; usuário confirmou)  // todos os pelotões; do mais moderno (maior nº)
   adia:   {nome:"ALUNO DE DIA", vagas:1, sob:true, ciclo:true, porCia:true, pelotao:"crescente"},            // pelotões da CIA; do menor nº para o maior
   baliz:  {nome:"BALIZADOR", vagas:8, bloco:true, inicio:0.3},
   hast:   {nome:"HASTEAMENTO/ ARRIAMENTO DO PAVILHÃO NACIONAL", vagas:2, bloco:true, inicio:0.5},
@@ -950,10 +950,10 @@ function filaDoPelotao(f, p, data, cont){
   return S.ativos.filter(a=>pelDe(a.n)===p).map(a=>a.n).sort((a,b)=>((cont.get(a)||0)-(cont.get(b)||0)) || (desc ? b-a : a-b));
 }
 function escolherPorPelotao(f, cia, data, usados, tipo, qtd, depoisDe){
-  const F = FUNCOES[f], ps = pelotoesDe(cia); if (!ps.length) return [];
+  const F = FUNCOES[f], ps = F.pelDesce ? pelotoesDe(cia).reverse() : pelotoesDe(cia); if (!ps.length) return [];
   const cont = contagem(f, data), out = [], usa = new Set(usados);
   const ref = depoisDe!=null ? depoisDe : ultimoPelotao(f, cia, data);
-  let i = ref==null ? (cia ? 0 : Math.floor((F.inicio||0)*ps.length) % ps.length) : ps.findIndex(p=>p>ref);
+  let i = ref==null ? (cia ? 0 : Math.floor((F.inicio||0)*ps.length) % ps.length) : ps.findIndex(p=>F.pelDesce ? p<ref : p>ref);
   if (i<0) i = 0;
   // menor nº de vezes que alguém do grupo, apto hoje, já cumpriu (regra de não repetir)
   const aptosGrupo = ps.flatMap(p=>S.ativos.filter(a=>pelDe(a.n)===p).map(a=>a.n)).filter(n=>elegivel(n, data, usa, tipo));
@@ -985,9 +985,9 @@ function devedores(f, cia, data, usados){
 }
 // ordem em que os alunos vão entrar nos próximos dias (para a lista do “Trocar”)
 function filaPorPelotao(f, cia, data, depoisDe){
-  const ps = pelotoesDe(cia); if (!ps.length) return [];
+  const desce = FUNCOES[f].pelDesce, ps = desce ? pelotoesDe(cia).reverse() : pelotoesDe(cia); if (!ps.length) return [];
   const ref = depoisDe!=null ? depoisDe : ultimoPelotao(f, cia, data);
-  let i = ref==null ? 0 : ps.findIndex(p=>p>ref); if (i<0) i = 0;
+  let i = ref==null ? 0 : ps.findIndex(p=>desce ? p<ref : p>ref); if (i<0) i = 0;
   const cont = contagem(f, data), filas = girar(ps, i).map(p=>filaDoPelotao(f, p, data, cont)), out = [];
   for (let r=0; out.length<200 && filas.some(fl=>fl.length>r); r++) filas.forEach(fl=>{ if (fl[r]!=null) out.push(fl[r]); });
   return out;
