@@ -2376,7 +2376,7 @@ function vHistOf(){
   if (!L.length) return `<p class="hint" style="margin:0">Ainda não há escalas guardadas. A cada vez que a escala for gerada ou mudada, a versão fica guardada aqui (as 12 últimas).</p>`;
   return `<ol class="sv-hist">${L.map((v,i)=>{ const at = !visto[v.mes]; visto[v.mes] = 1; const em = new Date(v.em), hm = isNaN(em) ? "" : `${String(em.getDate()).padStart(2,"0")}/${String(em.getMonth()+1).padStart(2,"0")} às ${String(em.getHours()).padStart(2,"0")}h${String(em.getMinutes()).padStart(2,"0")}`;
     const tipo = v.tipo==="gerada" ? "Gerada" : v.tipo==="anterior" ? "Versão anterior" : "Atualizada";
-    return `<li><div><b>${QO_MESES[+v.mes.slice(5,7)-1].replace(/^./, m=>m.toUpperCase())} de ${v.mes.slice(0,4)}</b> · ${tipo}${hm ? ` em ${hm}` : ""}${at ? ` <span class="pill ok">atual</span>` : ""}<small>${esc(v.motivo||"")}</small></div>
+    return `<li><div><b>${QO_MESES[+v.mes.slice(5,7)-1].replace(/^./, m=>m.toUpperCase())} de ${v.mes.slice(0,4)}</b> · ${tipo}${hm ? ` em ${hm}` : ""}${at ? ` <span class="pill ok">atual</span>` : ""}</div>
       <button class="btn ghost sm" data-qo-act="hist-pdf" data-i="${i}">⬇ PDF</button></li>`; }).join("")}</ol>`; }
 const QO_COR = t => { const s = sitOf(t); return s==="of" ? "qo-of" : s==="ops" ? "qo-ops" : (s==="folga" || s==="ferias" || s==="afast") ? "qo-fora" : ""; };
 // opções ao tocar num quadradinho da escala do mês
