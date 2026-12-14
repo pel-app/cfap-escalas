@@ -464,6 +464,7 @@ a.db-cia{color:inherit;text-decoration:none;cursor:pointer}a.db-cia:hover{border
 .db-pel.adia{border-color:var(--ok)}.db-pel.aberto{grid-column:1/-1}
 .db-pel-alts{margin:2px 0;padding-left:16px;font-size:.82rem;display:flex;flex-direction:column;gap:3px}
 .db-pel-bt{align-self:flex-start;margin-top:4px}
+.db-pel-cab{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;cursor:pointer;width:100%}.db-pel-cab:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}.db-pel-cab .ph{align-items:center;justify-content:flex-start;gap:8px}.db-pel-seta{margin-left:auto;color:var(--muted)}
 .db-pel-lista{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:16px;font-size:.88rem}
 .db-pel-lista li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .db-pel-lista li.fora{background:color-mix(in srgb,var(--crit) 8%,transparent)}.db-pel-lista li.sem{background:color-mix(in srgb,var(--warn) 9%,transparent)}.db-pel-lista .sit{font-size:.8rem;text-align:right}
@@ -2206,20 +2207,23 @@ function vCompanhia(){
   const altAb = ui.ciaAltAberta===c.nome, prox = altsCia.length-hojeC;
   h = h.replace("<!--CIAALT-->", `<button type="button" class="db-kpi db-kpi-b${altAb?" ativo":""}${altsCia.length?" warn":""}" data-act="cia-alt" data-c="${esc(c.nome)}" aria-expanded="${altAb}"><span class="lbl">Alterações da ${esc(c.nome)}</span><span class="val">${altsCia.length}</span><span class="sub">${altsCia.length ? `${hojeC} hoje${prox ? ` · ${prox} próxima${prox===1?"":"s"}` : ""} · <u>${altAb ? "esconder" : "ver alterações"}</u>` : "nenhuma alteração"}</span></button>`);
   if (altAb && altsCia.length) h += `<section class="panel"><div class="ph"><h2>Alterações da ${esc(c.nome)}</h2><div class="toolbar"><a class="btn ghost sm" href="#alteracoes">Lançar alteração</a><button class="btn ghost sm" data-act="cia-alt" data-c="${esc(c.nome)}">✕ Fechar</button></div></div>${tabAlt(altsCia)}</section>`;
-  h += `<section class="panel"><div class="ph"><h2>Pelotões</h2><span class="muted" style="font-size:.82rem">toque em “Ver alunos”</span></div><div class="db-pels">
+  h += `<section class="panel"><div class="ph"><h2>Pelotões</h2><span class="muted" style="font-size:.82rem">toque no pelotão</span></div><div class="db-pels">
     ${pels.map(p=>{ const al = r.al.filter(a=>pelDe(a.n)===p), alt = al.filter(a=>r.fora.has(a.n)), xn = (xd[d]||{})[p], eAd = r.ad && pelDe(r.ad.n)===p;
       const altsP = altsCia.filter(i=>pelDe(i.n)===p), aberto = ui.pelAberto===p, semP = new Set(altsP.filter(i=>i.ini<=d && !r.fora.has(i.n)).map(i=>i.n)).size;
       const st = a => { const i = altsP.find(x=>x.n===a.n && x.ini<=d); const px = altsP.find(x=>x.n===a.n && x.ini>d);
         return i ? `${situ(i)} <small>${esc(i.tipo)} · ${per(i)}</small>` : `<span class="pill ok">no CFAP</span>${px ? ` <small class="muted">${esc(px.tipo)} a partir de ${fmt(px.ini)}</small>` : ""}`; };
-      return `<div class="db-pel${eAd ? " adia" : ""}${aberto ? " aberto" : ""}"><div class="ph"><b>${p}º Pelotão</b>${eAd ? '<span class="pill ok">Aluno de Dia</span>' : ""}</div>
-        <span><b class="val">${al.length-alt.length}</b><small class="muted"> / ${al.length} no CFAP${alt.length ? ` · ${alt.length} fora` : ""}${semP ? ` · ${semP} com alteração` : ""}</small></span>
-        ${altsP.length ? `<ul class="db-pel-alts">${altsP.map(i=>`<li><b>${i.n}</b> ${esc((aluno(i.n)||{}).g||"")} — ${esc(i.tipo)}, ${per(i)} ${situ(i)}</li>`).join("")}</ul>` : `<small class="muted">Sem alteração</small>`}
-        <label class="db-xer"><span>Xerife hoje</span>${podeEscrever ? `<input inputmode="numeric" data-xerife="${p}" value="${xn||""}" placeholder="nº do aluno" aria-label="Xerife do ${p}º pelotão hoje">` : `<b>${xn || "—"}</b>`}</label>
-        ${xn ? `<small>${esc(nomeAl(xn))}</small>` : ""}
-        <button type="button" class="btn ghost sm db-pel-bt" data-act="pel" data-p="${p}" aria-expanded="${aberto}">${aberto ? "Fechar alunos ▴" : `Ver alunos (${al.length}) ▾`}</button>
-        ${aberto ? `<ul class="db-pel-lista">
+      // fechado: só o cabeçalho; tocar abre "Ver alterações" (se tiver), "Ver alunos" e o xerife (pedido do usuário)
+      const ver = aberto ? ui.pelVer : null;
+      return `<div class="db-pel${eAd ? " adia" : ""}${aberto ? " aberto" : ""}"><button type="button" class="db-pel-cab" data-act="pel" data-p="${p}" aria-expanded="${aberto}">
+        <span class="ph"><b>${p}º Pelotão</b>${eAd ? '<span class="pill ok">Aluno de Dia</span>' : ""}<span class="db-pel-seta">${aberto ? "▴" : "▾"}</span></span>
+        <span><b class="val">${al.length-alt.length}</b><small class="muted"> / ${al.length} no CFAP${alt.length ? ` · ${alt.length} fora` : ""}${altsP.length ? ` · ${altsP.length} alteraç${altsP.length===1?"ão":"ões"}` : ""}${xn ? ` · xerife ${xn}` : ""}</small></span></button>
+        ${aberto ? `<div class="toolbar">${altsP.length ? `<button type="button" class="btn ${ver==="alt"?"":"ghost"} sm" data-act="pel-ver" data-v="alt">Ver alterações (${altsP.length})</button>` : ""}<button type="button" class="btn ${ver==="al"?"":"ghost"} sm" data-act="pel-ver" data-v="al">Ver alunos (${al.length})</button></div>
+        ${ver==="alt" ? `<ul class="db-pel-alts">${altsP.map(i=>`<li><b>${i.n}</b> ${esc((aluno(i.n)||{}).g||"")} — ${esc(i.tipo)}, ${per(i)} ${situ(i)}</li>`).join("")}</ul>` : ""}
+        ${ver==="al" ? `<ul class="db-pel-lista">
           ${al.map(a=>`<li${r.fora.has(a.n) ? ' class="fora"' : altsP.some(x=>x.n===a.n && x.ini<=d) ? ' class="sem"' : ""}><span class="nm"><b>${a.n}</b> ${esc(a.g)}${xn==a.n ? ' <span class="pill">xerife</span>' : ""}${eAd && r.ad.n===a.n ? ' <span class="pill ok">Aluno de Dia</span>' : ""}</span><span class="sit">${st(a)}</span></li>`).join("")}
-        </ul>` : ""}</div>`; }).join("")}
+        </ul>` : ""}
+        <label class="db-xer"><span>Xerife hoje</span>${podeEscrever ? `<input inputmode="numeric" data-xerife="${p}" value="${xn||""}" placeholder="nº do aluno" aria-label="Xerife do ${p}º pelotão hoje">` : `<b>${xn || "—"}</b>`}</label>
+        ${xn ? `<small>${esc(nomeAl(xn))}</small>` : ""}` : ""}</div>`; }).join("")}
   </div></section>`;
   h += `<section class="panel"><div class="ph"><h2>Registro de xerifes</h2></div>
     ${diasX.length ? `<div class="db-reg"><table><thead><tr><th>Dia</th>${pels.map(p=>`<th>${p}º</th>`).join("")}</tr></thead><tbody>
@@ -3623,7 +3627,8 @@ document.addEventListener("click", async ev=>{
       flash(`Recebido do sistema do CFAP (${fmt(p.d)}): ${p.alts.length} alteração(ões), ${Object.keys(p.xer).length} xerife(s), oficiais e monitores.`); }
     else if (act==="db-ver"){ ui.dbVer = ui.dbVer===b.dataset.k ? "" : b.dataset.k; }
     else if (act==="cia-alt"){ ui.ciaAltAberta = ui.ciaAltAberta===b.dataset.c ? null : b.dataset.c; }
-    else if (act==="pel"){ ui.pelAberto = ui.pelAberto===+b.dataset.p ? null : +b.dataset.p; }
+    else if (act==="pel"){ ui.pelAberto = ui.pelAberto===+b.dataset.p ? null : +b.dataset.p; ui.pelVer = null; }
+    else if (act==="pel-ver"){ ui.pelVer = ui.pelVer===b.dataset.v ? null : b.dataset.v; }
     else if (act==="cia"){ ui.pelAberto = null; ui.ciaAberta = b.dataset.c; try { localStorage.setItem("cfap-cia", b.dataset.c); } catch(_){} window.scrollTo(0,0); }
     else if (act==="ocorr"){ const d = hoje(), oc = S.serv.ocorr = S.serv.ocorr || {}, o = oc[d] = oc[d] || {}, nome = b.dataset.nome;
       if (b.dataset.s==="presente") delete o[nome]; else o[nome] = {...(o[nome]||{}), s: b.dataset.s};
