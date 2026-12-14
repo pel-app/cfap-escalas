@@ -1037,9 +1037,11 @@ async function salvarXer(){ if (db) await db.doc("cfap/xerifes").set(S.xer); }
 // Oficial de Dia / Adjunto / monitores do dia vindos dos documentos enviados em “Monitores e oficiais”
 // Rodízio dos oficiais e monitores (configurado em Monitores e oficiais › Rodízio). O que foi lançado à mão para o dia vale mais.
 const ROD_KEY = {of:"listaOf", adj:"listaAdj", mon:"lista"};
-const ROD_PADRAO = {of: {modo:"ordem", inicio:"", primeiro:0, dias:"todos"}, adj: {modo:"ordem", inicio:"", primeiro:0, dias:"todos"}, mon: {modo:"ordem", inicio:"", primeiro:0, dias:"todos", porDia:1, gradeInicio:"A"}};
+const ROD_PADRAO = {of: {modo:"regra", inicio:"", primeiro:0, dias:"todos"}, adj: {modo:"ordem", inicio:"", primeiro:0, dias:"todos"}, mon: {modo:"ordem", inicio:"", primeiro:0, dias:"todos", porDia:1, gradeInicio:"A"}};
 function rodCfg(q){ const r = ((S.serv.rodizio||{})[q]) || {}, doc = ((S.serv.docs||{})[ROD_KEY[q]]) || {};
-  return {...ROD_PADRAO[q], ...r, inicio: r.inicio || String(doc.em||"").slice(0,10) || "2026-12-07"}; }   // sem data escolhida: o dia em que a lista foi enviada (não muda sozinho)
+  const c = {...ROD_PADRAO[q], ...r, inicio: r.inicio || String(doc.em||"").slice(0,10) || "2026-12-07"};
+  if (q==="of" && !r.v2) c.modo = "regra";   // padrão: a regra da escala do mês (pedido do usuário); só muda se escolherem outra
+  return c; }   // sem data escolhida: o dia em que a lista foi enviada (não muda sozinho)
 function rodConta(dia, filtro){ const w = parse(dia).getDay(); return filtro==="uteis" ? (w!==0 && w!==6) : filtro==="fds" ? (w===0 || w===6) : true; }
 function rodPasso(a, b, filtro){   // quantos dias que contam de a até b (a conta como 0)
   if (filtro==="todos") return Math.round((parse(b) - parse(a)) / 864e5);
@@ -1051,6 +1053,7 @@ function rodPasso(a, b, filtro){   // quantos dias que contam de a até b (a con
 const rodMod = (i, n) => ((i % n) + n) % n;
 function rodUm(q, d){   // um por dia, na ordem da lista (Oficial de Dia e Adjunto)
   const c = rodCfg(q), L = S.serv[ROD_KEY[q]] || [];
+  if (q==="of" && c.modo==="regra"){ const o = oficiaisNoDia(d); return o && o.of[0] ? o.of[0] : ""; }   // vem da escala do mês gerada
   if (c.modo==="nao" || !L.length || !rodConta(d, c.dias)) return "";
   return L[rodMod((+c.primeiro||0) + rodPasso(c.inicio, d, c.dias), L.length)].nome;
 }
@@ -2766,8 +2769,8 @@ function vServico(){
     const ini = `<div class="field"><label>A partir de</label><input type="date" value="${c.inicio}" data-rod="${q}.inicio"${dis}></div>`;
     const temGrade = L.some(m=>m.grade);
     const campos = of
-      ? sel("modo", [["ordem","Um por dia, na ordem da lista"],["nao","Não usar (preencho na escala)"]], q==="of" ? "Como escalar o Oficial de Dia" : "Como escalar o Adjunto")
-        + (c.modo==="nao" ? "" : ini + quem + dias)
+      ? sel("modo", [...(q==="of" ? [["regra","Pela regra da escala do mês (como é gerada hoje)"]] : []), ["ordem","Um por dia, na ordem da lista"],["nao","Não usar (preencho na escala)"]], q==="of" ? "Como escalar o Oficial de Dia" : "Como escalar o Adjunto")
+        + (c.modo==="nao" || c.modo==="regra" ? "" : ini + quem + dias)
       : sel("modo", [["ordem","Na ordem da lista"],["grade","Por grade (A num dia, B no outro)"],["nao","Não usar"]], "Como escalar os monitores")
         + (c.modo==="nao" ? "" : ini + (c.modo==="grade" ? sel("gradeInicio", [["A","Grade A"],["B","Grade B"]], `Grade no dia ${fmt(c.inicio)}`)
           : quem + `<div class="field"><label>Quantos por dia</label><input type="number" min="1" max="20" value="${+c.porDia||1}" data-rod="mon.porDia"${dis}></div>`) + dias);
@@ -2776,6 +2779,7 @@ function vServico(){
       return `<tr><th class="num">${DIAS_C[parse(d).getDay()]} ${fmt(d)}</th><td>${esc(t)}</td></tr>`; }).join("");
     const aviso = !L.length ? `<p class="muted" style="margin:0">Envie a lista para ver o rodízio.</p>`
       : (!of && c.modo==="grade" && !temGrade) ? `<p class="hint" style="margin:0">Ninguém da lista tem grade A ou B. Mande a lista com a grade de cada um (ex.: “GRADE A”).</p>` : "";
+    if (q==="of" && c.modo==="regra") return `<div class="rod"><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${campos}</div>${vRegrasOf()}</div>`;
     const corpoRod = `<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${campos}</div>${aviso}
       ${L.length && c.modo!=="nao" ? `<p class="muted" style="margin:8px 0 4px;font-size:.85rem">Próximos dias (entra sozinho na escala; o que você mudar na escala vale mais):</p>
       <div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}`;
@@ -2791,7 +2795,7 @@ function vServico(){
   if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [["listaof", "Lista de oficiais", `${(S.serv.listaOf||[]).length} na lista do rodízio simples`, `<div class="sv-sub">${lista("listaOf")}</div>`]], "dados") : ""}<p class="hint" style="margin:0">A escala dos oficiais (gerar, ver, PDF e configurar) fica em <a href="#escala-of">Escala › Escala de Oficial de Dia</a>.</p></div>`;
   h += `<div class="sv-col">${vOfMes(x)}${vOpsFds(x.c)}`;
   if (podeEscrever) h += vOfAjustes(x, [
-    ["rod", "Como a escala é gerada", "as regras de hoje e os próximos dias", vRegrasOf()]], "config");
+    ["rod", "Rodízio do Oficial de Dia", rodCfg("of").modo==="regra" ? "pela regra da escala do mês (como é gerada hoje)" : rodCfg("of").modo==="nao" ? "não usar" : "um por dia, na ordem da lista", rod("of")]], "config");
   return h + `</div>`;
 }
 document.addEventListener("change", async ev=>{
@@ -2810,7 +2814,7 @@ document.addEventListener("change", async ev=>{
   }
   if (el.dataset && el.dataset.rod){
     const [q, campo] = el.dataset.rod.split("."); S.serv.rodizio = S.serv.rodizio || {};
-    const r = S.serv.rodizio[q] = {...rodCfg(q), ...(S.serv.rodizio[q]||{})};
+    const r = S.serv.rodizio[q] = {...(S.serv.rodizio[q]||{}), ...rodCfg(q)}; if (q==="of") r.v2 = true;
     r[campo] = (campo==="primeiro" || campo==="porDia") ? Math.max(campo==="porDia" ? 1 : 0, +el.value||0) : el.value;
     if (campo==="inicio" && !el.value) r.inicio = hoje();
     ui.rodAberto = q;
