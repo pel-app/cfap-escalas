@@ -411,7 +411,7 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .db-anel circle{fill:none}.db-anel .tr{stroke:rgba(255,255,255,.18)}.db-anel .vl{stroke:var(--cfap-ouro,#f2c921);stroke-linecap:round}
 .db-cia .db-anel .tr{stroke:var(--surface2)}.db-cia .db-anel .vl{stroke:var(--accent)}.db-cia.alerta .db-anel .vl{stroke:var(--crit)}
 .db-aux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.db-hero.db-aux-h{padding:12px 16px 14px;gap:8px}.db-aux-h h2{color:#fff;margin:0;font-size:1rem}.db-hero .db-aux .db-aux-k{padding:7px 10px;gap:1px}.db-hero .db-aux .db-aux-k .lbl{font-size:.66rem}.db-hero .db-aux .db-aux-k .val{font-size:1.02rem;line-height:1.15;overflow-wrap:anywhere}.db-hero .db-aux .db-aux-k .sub{font-size:.76rem}.db-hero .db-aux-k .sub b{color:#fff}
+.db-aux-h{display:flex;flex-direction:column;gap:6px}.db-aux-tit{font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#c9d1f5}.db-hero .db-aux .db-aux-k{padding:7px 10px;gap:1px}.db-hero .db-aux .db-aux-k .lbl{font-size:.66rem}.db-hero .db-aux .db-aux-k .val{font-size:1.02rem;line-height:1.15;overflow-wrap:anywhere}.db-hero .db-aux .db-aux-k .sub{font-size:.76rem}.db-hero .db-aux-k .sub b{color:#fff}
 @media (max-width:640px){.db-aux{grid-template-columns:minmax(0,1fr)}}
 .db-cia-num{display:flex;gap:10px;align-items:center}.db-cia-num>span:last-child{display:flex;flex-direction:column}
 .db-anelbox.pq{width:46px;height:46px;flex:none}.db-anelbox.pq b{font-size:.68rem}
@@ -2042,7 +2042,7 @@ function vInicio(){
     ${kpiB("of", "Oficiais", ofTot ? `${ofTot-ofFora}<small> / ${ofTot}</small>` : rO.val, [ofH ? `<span class="db-kpi-nm">OF de Dia: <b>${esc(ofH)}</b></span>` : "", ...(ofqK ? ofqK.ops : []).map(x=>`<span class="db-kpi-nm">Operações: <b>${esc(x.replace(/\s*\(.*\)\s*$/,""))}</b></span>`)].join(""), rO.f || !ofs.length ? "warn" : "")}
     ${kpiB("mon", "Monitores", `<small>GU</small> ${esc(qmH.gu || qmGu(d))}${monTot ? ` <small class="db-kpi-q">${monTot-monFer-rM.f}/${monTot}</small>` : ""}`, "", rM.f || !mons.length ? "warn" : "")}
     ${kpiB("adj", "Adjunto", rA.val, rA.sub, rA.f || !adjs.length ? "warn" : "")}
-  </div></section>`;
+  </div><!--AUX--></section>`;
   // ---- escalados hoje (oficiais, adjunto e monitores)
   const ofq = oficiaisNoDia(d), svAm = servDia(am), eAm = S.escalas[am], ofAm = (eAm && eAm.oficial) || svAm.oficial;
   const pessoa = nome => { const o = oc[nome] || {}, st = o.s==="faltou" ? ` <span class="pill crit">faltou</span>` : o.s==="subst" ? ` <span class="pill warn">substituído${o.por ? " por " + esc(o.por) : ""}</span>` : "";
@@ -2087,8 +2087,7 @@ function vInicio(){
     return `<a class="db-kpi db-aux-k${im ? " warn" : ""}" href="#documento" data-act="ir" data-d="${x}"><span class="lbl">${tit} · ${DIAS_C[parse(x).getDay()]} ${fmt(x)}</span>
       ${a.ok ? `<span class="val">${auxNm(a.t)}</span><span class="sub">${a.t ? auxCia(a.t) : ""}${im ? ` · <b>${esc(im.tipo)}</b>` : ""}</span>
         <span class="sub">Sobreaviso: <b>${auxNm(a.s)}</b>${a.s ? ` · ${auxCia(a.s)}` : ""}</span>` : `<span class="val">—</span><span class="sub">escala não gerada</span>`}</a>`; };
-  h += `<section class="db-hero db-aux-h"><div class="db-hero-top"><h2>Auxiliar ao Oficial de Dia</h2></div>
-    <div class="db-aux">${auxBloco("Hoje", d)}${auxBloco("Amanhã", am)}</div></section>`;
+  h = h.replace("<!--AUX-->", `<div class="db-aux-h"><span class="db-aux-tit">Auxiliar ao Oficial de Dia</span><div class="db-aux">${auxBloco("Hoje", d)}${auxBloco("Amanhã", am)}</div></div>`);   // dentro do painel (pedido do usuário)
   // ---- companhias (toque abre a tela da companhia)
   h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted so-cel-txt" style="font-size:.82rem">arraste para o lado</span></div><div class="db-cias">
     ${S.cias.map(c=>{ const r = resumoCia(c, d), pctA = r.al.length ? r.alt.length/r.al.length : 0;
