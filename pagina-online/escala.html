@@ -644,7 +644,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .sv-aj[open]>summary::after{transform:rotate(90deg)}.sv-aj>summary small{display:block;color:var(--muted);font-size:.82rem;font-weight:400}
 .sv-ajc{display:grid;gap:10px;padding:0 0 14px;min-width:0}.sv-sub>.panel{border:0;padding:0;background:none}
 .sv-afnovo{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;background:var(--surface2);border-radius:8px;padding:10px}.sv-afnovo>b{grid-column:1/-1}.sv-afnovo label{display:grid;gap:2px;font-size:.85rem;color:var(--muted)}.sv-afnovo select,.sv-afnovo input{min-width:0;width:100%}
-.sv-hist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.sv-hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}.sv-hist li>div{min-width:0}.sv-hist small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}.sv-hist .btn{flex:none}.sv-afnovo .sv-afobs{grid-column:1/-1}
+.sv-hist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.sv-hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}.sv-hist li>div{min-width:0}.sv-hist small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}.sv-hist .btn{flex:none}.sv-hist li.sv-hm{display:block;padding:0;overflow:hidden}.sv-hmes{all:unset;box-sizing:border-box;display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer;min-height:44px}.sv-hmes:focus-visible{outline:2px solid var(--accent,#1c3faa)}.sv-hseta{color:var(--muted)}.sv-hvers{list-style:none;margin:0;padding:0 10px 10px;display:grid;gap:6px}.sv-hvers li{background:var(--surface2)}.sv-afnovo .sv-afobs{grid-column:1/-1}
 .qo-af td.qo-afo{min-width:180px}.qo-af td.qo-afo input{max-width:none;width:100%;min-width:0}
 @media(max-width:640px){.qo-af td.qo-afo{flex:1 1 100%;order:9;min-width:0}}
 </style>
@@ -2357,28 +2357,43 @@ function histCod(Q, mes){ const p = qoPeriodo(mes), n = [], d = {};
   for (let x = p.ini; x <= p.fim; x = addDias(x,1)) if (Q[x]) d[x] = n.map(k=>Q[x][k]||"");
   return Object.keys(d).length ? {n, d} : null; }
 function histDec(v){ const Q = {}; Object.entries(v.d||{}).forEach(([x, l])=>{ Q[x] = {}; (v.n||[]).forEach((k,i)=>{ if (l[i]) Q[x][k] = l[i]; }); }); return Q; }
+/* Cada mês fica no seu documento cfap/histOf-AAAA-MM {lista:[versões, a mais nova primeiro, até 12]};
+   cfap/historicoOf guarda o índice {meses:[AAAA-MM, até 12]} (e a lista antiga, de antes da separação por mês). */
+const HIST_MESES = 12;
+function histMesesLista(){ const s = new Set([...(S.histIdx||[]), ...(S.histOf||[]).map(v=>v.mes)]); return [...s].sort().reverse().slice(0, HIST_MESES); }
+function histVersoes(mes){ const v = (S.histMes||{})[mes] || [], antigos = (S.histOf||[]).filter(x=>x.mes===mes);
+  return [...v, ...antigos.filter(a=>!v.some(x=>x.em===a.em && x.tipo===a.tipo))].sort((a,b)=>String(b.em).localeCompare(String(a.em))).slice(0, HIST_MAX); }
+function histOuvir(mes){ if (!db) return Promise.resolve(false); const subs = ui.histSubs = ui.histSubs || {}; if (subs[mes]) return subs[mes];
+  let ok; subs[mes] = new Promise(r=>ok = r); const t = setTimeout(()=>ok(false), 8000);
+  db.doc("cfap/histOf-" + mes).onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; (S.histMes = S.histMes || {})[mes] = copia(Array.isArray(v.lista) ? v.lista : []); clearTimeout(t); ok(true); setTimeout(renderSeguro, 0); }, ()=>{ clearTimeout(t); ok(false); });
+  return subs[mes]; }
 async function histRegistrar(msg){
-  if (!podeEscrever || !db) return;
+  const gerada = !!ui.qoGerada; ui.qoGerada = false;
+  if (!gerada || !podeEscrever || !db) return;   // só guarda quando tocar em "Gerar" / "Gerar de novo" (pedido do usuário)
   const mes = ui.qoMes || qoMesPadrao(), p = qoPeriodo(mes), agora = new Date().toISOString(), c = qoCfg();
   const cod = histCod((S.serv.quadroOf||{}).dias||{}, mes); if (!cod || !Object.keys(cod.d).some(x=>x>=p.d1 && x<=p.ult)) return;
-  const af = c.afast.filter(a=>a.ini <= p.fim && a.fim >= p.ini), L = (S.histOf||[]).slice(), igual = (a, b) => JSON.stringify(a)===JSON.stringify(b);
-  const ult = L.find(v=>v.mes===mes), gerada = !!ui.qoGerada; ui.qoGerada = false;
-  if (!gerada) return;   // só guarda quando tocar em "Gerar" / "Gerar de novo" (pedido do usuário)
-  if (ult && igual(ult.q, cod) && igual(ult.af||[], af)) return;
-  if (!ult){ const a = (ui.qoHist||[])[ui.qoHist.length-1], ant = a && histCod((JSON.parse(a).quadroOf||{}).dias||{}, mes);
-    if (ant && !igual(ant, cod)) L.unshift({mes, tipo:"anterior", em: (JSON.parse(a).quadroOf||{}).em || agora, motivo:"como estava antes da mudança", q: ant, af}); }
-  const topo = L[0];
-  if (!gerada && topo && topo.mes===mes && topo.tipo==="atualizada" && Date.now() - Date.parse(topo.em) < 10*60*1000){
-    L[0] = {...topo, em: agora, q: cod, af, motivo: [msg, ...String(topo.motivo||"").split(" · ")].filter(Boolean).slice(0,3).join(" · ")};
-  } else L.unshift({mes, tipo: gerada ? "gerada" : "atualizada", em: agora, motivo: msg, q: cod, af});
-  S.histOf = L.slice(0, HIST_MAX); await db.doc("cfap/historicoOf").set({lista: S.histOf}); }
+  const af = c.afast.filter(a=>a.ini <= p.fim && a.fim >= p.ini), igual = (a, b) => JSON.stringify(a)===JSON.stringify(b);
+  if (!await histOuvir(mes) || !(S.histMes||{})[mes]) return;   // sem ler as versões já guardadas, não grava (para não perder nenhuma)
+  const L = histVersoes(mes);
+  if (L[0] && igual(L[0].q, cod) && igual(L[0].af||[], af)) return;
+  if (!L.length){ const a = (ui.qoHist||[])[ui.qoHist.length-1], ant = a && histCod((JSON.parse(a).quadroOf||{}).dias||{}, mes);
+    if (ant && !igual(ant, cod)) L.unshift({mes, tipo:"anterior", em: (JSON.parse(a).quadroOf||{}).em || agora, q: ant, af}); }
+  L.unshift({mes, tipo:"gerada", em: agora, q: cod, af});
+  const nova = L.slice(0, HIST_MAX); (S.histMes = S.histMes || {})[mes] = nova;
+  await db.doc("cfap/histOf-" + mes).set({lista: nova});
+  S.histIdx = [mes, ...(S.histIdx||[]).filter(m=>m!==mes)].sort().reverse().slice(0, HIST_MESES); S.histOf = (S.histOf||[]).filter(v=>v.mes!==mes);
+  await db.doc("cfap/historicoOf").set({meses: S.histIdx, lista: S.histOf}); }
+function histQuando(em){ const d = new Date(em); return isNaN(d) ? "" : `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")} às ${String(d.getHours()).padStart(2,"0")}h${String(d.getMinutes()).padStart(2,"0")}`; }
 function vHistOf(){
-  const L = S.histOf || [], visto = {}, Q = (S.serv.quadroOf||{}).dias||{};
-  if (!L.length) return `<p class="hint" style="margin:0">Ainda não há escalas guardadas. Cada vez que tocar em “Gerar”, a escala fica guardada aqui (as 12 últimas).</p>`;
-  return `<ol class="sv-hist">${L.map((v,i)=>{ const at = !visto[v.mes] && JSON.stringify(histCod(Q, v.mes))===JSON.stringify(v.q); visto[v.mes] = 1; const em = new Date(v.em), hm = isNaN(em) ? "" : `${String(em.getDate()).padStart(2,"0")}/${String(em.getMonth()+1).padStart(2,"0")} às ${String(em.getHours()).padStart(2,"0")}h${String(em.getMinutes()).padStart(2,"0")}`;
-    const tipo = v.tipo==="gerada" ? "Gerada" : v.tipo==="anterior" ? "Versão anterior" : "Atualizada";
-    return `<li><div><b>${QO_MESES[+v.mes.slice(5,7)-1].replace(/^./, m=>m.toUpperCase())} de ${v.mes.slice(0,4)}</b> · ${tipo}${hm ? ` em ${hm}` : ""}${at ? ` <span class="pill ok">atual</span>` : ""}</div>
-      <button class="btn ghost sm" data-qo-act="hist-pdf" data-i="${i}">⬇ PDF</button></li>`; }).join("")}</ol>`; }
+  const M = histMesesLista(), Q = (S.serv.quadroOf||{}).dias||{}, nomeM = m => `${QO_MESES[+m.slice(5,7)-1].replace(/^./, x=>x.toUpperCase())} de ${m.slice(0,4)}`;
+  if (!M.length) return `<p class="hint" style="margin:0">Ainda não há escalas guardadas. Cada vez que tocar em “Gerar”, a escala fica guardada aqui (os 12 últimos meses).</p>`;
+  M.forEach(histOuvir);
+  return `<ol class="sv-hist">${M.map(m=>{ const V = histVersoes(m), ab = ui.histAberto===m, ult = V[0];
+    const cab = `<button type="button" class="sv-hmes" data-qo-act="hist-mes" data-mes="${m}" aria-expanded="${ab}"><span><b>${nomeM(m)}</b><small>${V.length ? `${V.length} vers${V.length>1?"ões":"ão"}${ult ? ` · última em ${histQuando(ult.em)}` : ""}` : "carregando…"}</small></span><span class="sv-hseta">${ab ? "▾" : "▸"}</span></button>`;
+    const lista = !ab ? "" : `<ol class="sv-hvers">${V.map((v,i)=>{ const at = !i && JSON.stringify(histCod(Q, m))===JSON.stringify(v.q);
+      const tipo = v.tipo==="anterior" ? "Versão anterior" : v.tipo==="atualizada" ? "Atualizada" : i===V.length-1 || V.slice(i+1).every(x=>x.tipo==="anterior") ? "Gerada" : "Gerada de novo";
+      return `<li><div>${tipo} em ${histQuando(v.em)}${at ? ` <span class="pill ok">atual</span>` : ""}</div><button class="btn ghost sm" data-qo-act="hist-pdf" data-mes="${m}" data-i="${i}">⬇ PDF</button></li>`; }).join("")}</ol>`;
+    return `<li class="sv-hm">${cab}${lista}</li>`; }).join("")}</ol>`; }
 const QO_COR = t => { const s = sitOf(t); return s==="of" ? "qo-of" : s==="ops" ? "qo-ops" : (s==="folga" || s==="ferias" || s==="afast") ? "qo-fora" : ""; };
 // opções ao tocar num quadradinho da escala do mês
 function qoOpcoes(d){ const fds = qoFds(d); return [fds ? "A CARGO DA SEÇÃO" : "EXPED.", "OF DE DIA", "FOLGA", "FÉRIAS", "LICENÇA RECOMPENSA", "ALFA – OF DE OPERAÇÕES", "BRAVO – OF DE OPERAÇÕES"]; }
@@ -2492,7 +2507,7 @@ function vOfMes(x){
     ${feito ? `<div><span class="pill ok">✓ Pronta · ${fmt(p.ini).slice(0,5)} a ${fmt(p.fim).slice(0,5)}</span></div>` : `<div><span class="pill warn">Não gerada</span></div>`}
     <div class="sv-bts">${feito ? `<button class="btn" data-qo-act="ver">${ui.qoVer || ui.qoSel ? "Fechar a escala do mês" : "Ver e mudar a escala"}</button>
       <button class="btn ghost" data-qo-act="pdf" data-mes="${mes}">⬇ Baixar PDF</button>` : ""}${gerar}
-      <button class="btn ghost" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar a lista de escalas" : `Ver todas as escalas${(S.histOf||[]).length ? ` (${S.histOf.length})` : ""}`}</button>
+      <button class="btn ghost" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar a lista de escalas" : `Ver todas as escalas${histMesesLista().length ? ` (${histMesesLista().length})` : ""}`}</button>
       ${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost" data-qo-act="desfazer">↩ Desfazer</button>` : ""}</div>
     ${ui.qoHistVer ? vHistOf() : ""}
     ${feito && (ui.qoVer || ui.qoSel) ? `<div class="sv-quadro">${vQuadroMes(c)}</div>` : ""}
@@ -2597,7 +2612,8 @@ async function qoBaixar(mes, ver){
 }
 document.addEventListener("click", ev=>{ const b = ev.target.closest("[data-qo-act]"); if (b && b.dataset.qoAct==="pdf"){ qoBaixar(b.dataset.mes); return; }
   if (b && b.dataset.qoAct==="hist"){ ui.qoHistVer = !ui.qoHistVer; render(); return; }
-  if (b && b.dataset.qoAct==="hist-pdf"){ const v = (S.histOf||[])[+b.dataset.i]; if (v) qoBaixar(v.mes, v); return; }
+  if (b && b.dataset.qoAct==="hist-mes"){ ui.histAberto = ui.histAberto===b.dataset.mes ? null : b.dataset.mes; render(); return; }
+  if (b && b.dataset.qoAct==="hist-pdf"){ const v = histVersoes(b.dataset.mes)[+b.dataset.i]; if (v) qoBaixar(v.mes || b.dataset.mes, v); return; }
   if (b && b.dataset.qoAct==="ver"){ ui.qoVer = !(ui.qoVer || ui.qoSel); ui.qoSel = null; ui.qoDepois = null; render(); return; } if (!b || !podeEscrever) return;
   qoClique(b).catch(err=>{ console.error(err); flash("Não foi possível fazer isso agora. Tente de novo.", "crit"); render(); }); });
 async function qoClique(b){
@@ -4785,7 +4801,7 @@ setView();
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
   db.doc("cfap/servico").onSnapshot(s=>{ const v = copia((s.exists && s.data()) || {}); S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : [], listaAdj: Array.isArray(v.listaAdj) ? v.listaAdj : [], rodizio: v.rodizio || {}, quadroOf: v.quadroOf || {}, geraOf: v.geraOf || {}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/missoes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.mis = {ref: v.ref || {data:"2026-12-10", gu:"BRAVO"}, dias: copia(v.dias || {})}; renderSeguro(); qmAuto(); }, ()=>{});
-  db.doc("cfap/historicoOf").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.histOf = copia(Array.isArray(v.lista) ? v.lista : []); renderSeguro(); }, ()=>{});
+  db.doc("cfap/historicoOf").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.histOf = copia(Array.isArray(v.lista) ? v.lista : []); S.histIdx = copia(Array.isArray(v.meses) ? v.meses : []); renderSeguro(); }, ()=>{});
   db.doc("cfap/xerifes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.xer = {dias: v.dias||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
   db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
