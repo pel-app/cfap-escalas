@@ -2363,6 +2363,7 @@ async function histRegistrar(msg){
   const cod = histCod((S.serv.quadroOf||{}).dias||{}, mes); if (!cod || !Object.keys(cod.d).some(x=>x>=p.d1 && x<=p.ult)) return;
   const af = c.afast.filter(a=>a.ini <= p.fim && a.fim >= p.ini), L = (S.histOf||[]).slice(), igual = (a, b) => JSON.stringify(a)===JSON.stringify(b);
   const ult = L.find(v=>v.mes===mes), gerada = !!ui.qoGerada; ui.qoGerada = false;
+  if (!gerada) return;   // só guarda quando tocar em "Gerar" / "Gerar de novo" (pedido do usuário)
   if (ult && igual(ult.q, cod) && igual(ult.af||[], af)) return;
   if (!ult){ const a = (ui.qoHist||[])[ui.qoHist.length-1], ant = a && histCod((JSON.parse(a).quadroOf||{}).dias||{}, mes);
     if (ant && !igual(ant, cod)) L.unshift({mes, tipo:"anterior", em: (JSON.parse(a).quadroOf||{}).em || agora, motivo:"como estava antes da mudança", q: ant, af}); }
@@ -2372,9 +2373,9 @@ async function histRegistrar(msg){
   } else L.unshift({mes, tipo: gerada ? "gerada" : "atualizada", em: agora, motivo: msg, q: cod, af});
   S.histOf = L.slice(0, HIST_MAX); await db.doc("cfap/historicoOf").set({lista: S.histOf}); }
 function vHistOf(){
-  const L = S.histOf || [], visto = {};
-  if (!L.length) return `<p class="hint" style="margin:0">Ainda não há escalas guardadas. A cada vez que a escala for gerada ou mudada, a versão fica guardada aqui (as 12 últimas).</p>`;
-  return `<ol class="sv-hist">${L.map((v,i)=>{ const at = !visto[v.mes]; visto[v.mes] = 1; const em = new Date(v.em), hm = isNaN(em) ? "" : `${String(em.getDate()).padStart(2,"0")}/${String(em.getMonth()+1).padStart(2,"0")} às ${String(em.getHours()).padStart(2,"0")}h${String(em.getMinutes()).padStart(2,"0")}`;
+  const L = S.histOf || [], visto = {}, Q = (S.serv.quadroOf||{}).dias||{};
+  if (!L.length) return `<p class="hint" style="margin:0">Ainda não há escalas guardadas. Cada vez que tocar em “Gerar”, a escala fica guardada aqui (as 12 últimas).</p>`;
+  return `<ol class="sv-hist">${L.map((v,i)=>{ const at = !visto[v.mes] && JSON.stringify(histCod(Q, v.mes))===JSON.stringify(v.q); visto[v.mes] = 1; const em = new Date(v.em), hm = isNaN(em) ? "" : `${String(em.getDate()).padStart(2,"0")}/${String(em.getMonth()+1).padStart(2,"0")} às ${String(em.getHours()).padStart(2,"0")}h${String(em.getMinutes()).padStart(2,"0")}`;
     const tipo = v.tipo==="gerada" ? "Gerada" : v.tipo==="anterior" ? "Versão anterior" : "Atualizada";
     return `<li><div><b>${QO_MESES[+v.mes.slice(5,7)-1].replace(/^./, m=>m.toUpperCase())} de ${v.mes.slice(0,4)}</b> · ${tipo}${hm ? ` em ${hm}` : ""}${at ? ` <span class="pill ok">atual</span>` : ""}</div>
       <button class="btn ghost sm" data-qo-act="hist-pdf" data-i="${i}">⬇ PDF</button></li>`; }).join("")}</ol>`; }
@@ -2612,7 +2613,7 @@ async function qoClique(b){
   if (act==="dep-so"){ ui.qoDepois = null; flash("Só esse dia foi trocado."); render(); return; }
   if (act==="dep-seguir" && ui.qoDepois){ const D = ui.qoDepois; qoFoto(); c.fixos[D.d] = {nome: D.novo, modo:"troca"}; qoGuardarCfg(c); const r = qoRefazer(D.d); ui.qoDepois = null;
     await qoSalvar(`Sequência continuada: ${qoCurto(D.novo)} conta como já tirado. Refeito de ${fmt(addDias(D.d,1))} a ${fmt(r.fim)}.`); render(); return; }
-  if (act==="desfazer"){ const a = (ui.qoHist||[]).pop(); if (a){ Object.assign(S.serv, JSON.parse(a)); try { await salvarServ(); flash("Desfeito."); try { await histRegistrar("Mudança desfeita"); } catch(_){} } catch(_){ flash("Não foi possível desfazer. Tente de novo.", "crit"); } } render(); return; }
+  if (act==="desfazer"){ const a = (ui.qoHist||[]).pop(); if (a){ Object.assign(S.serv, JSON.parse(a)); try { await salvarServ(); flash("Desfeito."); } catch(_){ flash("Não foi possível desfazer. Tente de novo.", "crit"); } } render(); return; }
   if (act==="gerar"){
     if (b.hasAttribute("data-armar") && !b.hasAttribute("data-armed")){ const t = b.textContent; b.setAttribute("data-armed",""); b.textContent = "Toque de novo para trocar os dias que já existem";
       setTimeout(()=>{ if (b.isConnected){ b.removeAttribute("data-armed"); b.textContent = t; } }, 4000); return; }
