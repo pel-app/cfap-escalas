@@ -2334,8 +2334,7 @@ function qoGerar(c, ini, fim, st0){
     st.o[G] = st.o[G] || (modoOps==="fila" ? {p: L[0] || "", dev: []} : {p: GL[GL.length-1] || "", dev: []});
     // Oficial de Operações: automático pela grade do fim de semana; a troca feita à mão (fixosOps) vale, se a pessoa estiver livre
     const podeOps = (nm, x) => livre(nm, x) && !fds.some(y=>ofDe(y)===nm) && !fds.some(y=>y!==x && /OPERA/.test(((out[y]||{})[nm])||""));
-    const jaTinha = x => { const nm = Object.keys(Q[x]||{}).find(k=>/OPERA/.test(Q[x][k]||"")), k = nm ? (L[qoIdx(c, nm)] || "") : ""; return k && podeOps(k, x) ? k : ""; };
-    dias.forEach(x=>{ const auto = GL.length ? qoPegar(GL, st.o[G], modoOps==="fila" ? 1 : -1, nm=>podeOps(nm, x)) : jaTinha(x), fx = (c.fixosOps||{})[x], k = fx ? (L[qoIdx(c, fx)] || "") : "";
+    dias.forEach(x=>{ const auto = GL.length ? qoPegar(GL, st.o[G], modoOps==="fila" ? 1 : -1, nm=>podeOps(nm, x)) : "", fx = (c.fixosOps||{})[x], k = fx ? (L[qoIdx(c, fx)] || "") : "";
       const op = fx==="-" ? "" : (k && podeOps(k, x)) ? k : auto; if (op) out[x][op] = modoOps==="grade" ? `${G} – OF DE OPERAÇÕES` : "OF DE OPERAÇÕES"; });
     st.f.dev = []; Object.values(st.o).forEach(o=>{ o.dev = []; });
     dias.forEach(x=>{ estados[x] = JSON.parse(JSON.stringify(st)); });
@@ -2527,7 +2526,7 @@ function vRodOps(c){
   return `<div class="rod-ops" role="radiogroup" aria-label="Como escalar o Oficial de Operações">
     ${op("grade", "Por grade, com o rodízio da grade ALFA e o rodízio da grade BRAVO", "Sábado e domingo, um por dia. Cada fim de semana é de uma grade (ALFA e BRAVO se revezam); dentro da grade, do mais antigo para o mais moderno. Pula quem está afastado ou de Oficial de Dia no fim de semana. É como a escala é gerada hoje.")}
     ${op("fila", "Todos os oficiais num rodízio só", "Sábado e domingo, um por dia, do mais antigo para o mais moderno, sem separar por grade. Pula quem está afastado ou de Oficial de Dia no fim de semana.")}
-    ${op("nao", "Não usar (escolher à mão)", "Nada sai sozinho: quem já está escalado continua, e os dias vazios você escolhe na caixinha de cada dia, em “Oficial de Operações”, logo acima.")}</div>
+    ${op("nao", "Não usar (escolher à mão)", "Nada sai sozinho: de hoje em diante todos os fins de semana ficam com “---”, e você escolhe o oficial na caixinha de cada dia, em “Oficial de Operações”, logo acima.")}</div>
   <p class="hint" style="margin:0">Ao mudar, a escala já feita é refeita de hoje em diante; os fins de semana que já passaram ficam como estão. A escolha feita à mão num dia sempre continua. As grades ficam em <a href="#servico">Servidores › Oficiais › Antiguidade e grades</a>.</p>`;
 }
 // regras da escala dos oficiais (as mesmas de qoGerar, confirmadas com a escala assinada de dez/2026) e os próximos dias da escala gerada
@@ -2698,7 +2697,9 @@ document.addEventListener("change", async ev=>{
   if (t.matches("[data-qo-ini]")){ ui.qoIni = {...(ui.qoIni||{}), [t.dataset.qoIni]: t.value}; render(); return; }
   const c = qoCfg();
   if (t.matches("[data-qo-grade]")){ c.grades[t.dataset.qoGrade] = t.value; qoGuardarCfg(c); await qoSalvar("Grade mudada."); render(); return; }
-  if (t.matches("[data-qo-opsmodo]")){ if (c.opsModo===t.value) return; qoFoto(); c.opsModo = t.value; ui.servAj = "rodops"; qoGuardarCfg(c); const r = qoAposAfast(hoje());
+  if (t.matches("[data-qo-opsmodo]")){ if (c.opsModo===t.value) return; qoFoto(); c.opsModo = t.value;
+    if (t.value==="nao") Object.keys(c.fixosOps).forEach(d=>{ if (d >= hoje()) delete c.fixosOps[d]; });   /* à mão: tudo começa em "---" para escolher */
+    ui.servAj = "rodops"; qoGuardarCfg(c); const r = qoAposAfast(hoje());
     await qoSalvar(`Rodízio do Oficial de Operações mudado.${r ? ` Escala refeita de ${fmt(r.ini).slice(0,5)} em diante.` : ""}`); render(); return; }
   if (t.matches("[data-qo-afobs]")){ const a = c.afast[+t.dataset.qoAfobs]; if (!a) return; const v = t.value.replace(/\s+/g," ").trim();
     if ((a.obs||"")===v) return; qoFoto(); if (v) a.obs = v; else delete a.obs; qoGuardarCfg(c); await qoSalvar(v ? "Observação guardada." : "Observação tirada."); render(); return; }
