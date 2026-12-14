@@ -2252,6 +2252,7 @@ const QO_MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho",
 const qoChave = n => String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[º°]/g,"").replace(/\s+/g," ").trim();
 const qoSobrenome = n => qoChave(n).replace(/^(\d\s*)?(TEN(ENTE)?|CAP|MAJ|CEL|ASP)\S*\s*(QOPM\s*)?/,"").trim();
 const qoCurto = n => String(n||"").replace(/^\s*\d*\s*[º°]?\s*(TEN(ENTE)?|CAP|MAJ|CEL|ASP)\S*\s*(QOPM\s*)?/i,"").trim() || String(n||"");   // "2º TEN NÓVOA" → "NÓVOA", para mostrar
+const qoTxt = t => String(t||"").replace(/^\s*(ALFA|BRAVO)\s*[–-]\s*(?=OF)/i, "");   // Operações aparece só como "OF DE OPERAÇÕES" (sem a grade)
 const qoFds = d => { const w = parse(d).getDay(); return w===0 || w===6; };
 function qoCfg(){
   const g = S.serv.geraOf || {};
@@ -2318,11 +2319,13 @@ function qoGerar(c, ini, fim, st0){
   const base = (nm, d) => { const a = qoAfast(c, nm, d); if (a) return a.tipo; if (ofDe(addDias(d,-1))===nm) return "FOLGA"; return qoFds(d) ? "A CARGO DA SEÇÃO" : "EXPED."; };
   const livre = (nm, d) => { const t = (out[d]||{})[nm]; return t==="EXPED." || t==="A CARGO DA SEÇÃO"; };
   const montar = d => { const x = {}; L.forEach(nm=>{ x[nm] = base(nm, d); }); out[d] = x; };
+  const fnc = (dia, nm) => { const x = out[dia] || Q[dia] || {}, k = Object.keys(x).find(k=>k===nm) || Object.keys(x).find(k=>qoIdx(c,k)===qoIdx(c,nm)); return k ? x[k]||"" : ""; };
+  const opsOntem = (nm, d) => /OPERA/.test(fnc(addDias(d,-1), nm));   // de Operações num dia não pode ser Oficial de Dia no dia seguinte
   /* troca feita à mão (c.fixos[dia] = {nome, modo}): "so" = só aquele dia, a fila anda como antes; "troca" = quem entrou conta como já
      tirado (é pulado na vez dele) e quem saiu perde a vez; "extra" = dia escolhido para quem perdeu a vez, a fila não anda */
   const pegar = (q, dir, d) => { const fx = (c.fixos||{})[d], y = fx ? (L[qoIdx(c, fx.nome)] || fx.nome) : "";
     if (fx && fx.modo==="extra"){ q.dev = q.dev.filter(n=>n!==y); return y; }
-    const of = qoPegar(L, q, dir, nm=>livre(nm, d)); if (!fx || !y || y===of) return of;
+    const of = qoPegar(L, q, dir, nm=>livre(nm, d) && !opsOntem(nm, d)); if (!fx || !y || y===of) return of;
     if (fx.modo==="troca"){ if (q.dev.includes(y)) q.dev = q.dev.filter(n=>n!==y); else (q.ja = q.ja || []).push(y); }
     return y; };
   /* rodízio do Oficial de Operações (c.opsModo), só nos dias marcados (c.opsDias; padrão sábado e domingo): "grade" = grade da semana
@@ -2331,10 +2334,11 @@ function qoGerar(c, ini, fim, st0){
   const escalarOps = (d, dias, fds) => {
     const modoOps = c.opsModo || "grade", G = modoOps==="fila" ? "FILA" : qoGradeDoFds(c, d), GL = modoOps==="fila" ? L : modoOps==="nao" ? [] : qoGrade(c, G);
     st.o[G] = st.o[G] || (modoOps==="fila" ? {p: L[0] || "", dev: []} : {p: GL[GL.length-1] || "", dev: []});
-    const podeOps = (nm, x) => livre(nm, x) && !fds.some(y=>ofDe(y)===nm) && !fds.some(y=>y!==x && /OPERA/.test(((out[y]||{})[nm])||""));
+    const podeOps = (nm, x) => livre(nm, x) && !fds.some(y=>ofDe(y)===nm) && !fds.some(y=>y!==x && /OPERA/.test(((out[y]||{})[nm])||""))
+      && ofDe(addDias(x,-1))!==nm && !(out[addDias(x,1)] && ofDe(addDias(x,1))===nm);
     dias.forEach(x=>{ const fx = (c.fixosOps||{})[x], k = fx ? (L[qoIdx(c, fx)] || "") : "", usa = qoOpsDia(c, x); if (!usa && !k) return;
       const auto = usa && GL.length ? qoPegar(GL, st.o[G], modoOps==="fila" ? 1 : -1, nm=>podeOps(nm, x)) : "";
-      const op = fx==="-" ? "" : (k && podeOps(k, x)) ? k : auto; if (op) out[x][op] = modoOps==="grade" ? `${G} – OF DE OPERAÇÕES` : "OF DE OPERAÇÕES"; }); };
+      const op = fx==="-" ? "" : (k && podeOps(k, x)) ? k : auto; if (op) out[x][op] = "OF DE OPERAÇÕES"; }); };
   for (let d = ini; d <= fim; d = addDias(d, 1)){
     if (out[d]) continue;
     if (!qoFds(d)){ montar(d); const of = pegar(st.u, 1, d); if (of) out[d][of] = "OF DE DIA"; escalarOps(d, [d], [d]); estados[d] = JSON.parse(JSON.stringify(st)); continue; }
@@ -2407,7 +2411,14 @@ function vHistOf(){
     return `<li class="sv-hm">${cab}${lista}</li>`; }).join("")}</ol>`; }
 const QO_COR = t => { const s = sitOf(t); return s==="of" ? "qo-of" : s==="ops" ? "qo-ops" : (s==="folga" || s==="ferias" || s==="afast") ? "qo-fora" : ""; };
 // opções ao tocar num quadradinho da escala do mês
-function qoOpcoes(d){ const fds = qoFds(d); return [fds ? "A CARGO DA SEÇÃO" : "EXPED.", "OF DE DIA", "FOLGA", "FÉRIAS", "LICENÇA RECOMPENSA", "ALFA – OF DE OPERAÇÕES", "BRAVO – OF DE OPERAÇÕES"]; }
+function qoOpcoes(d){ const fds = qoFds(d); return [fds ? "A CARGO DA SEÇÃO" : "EXPED.", "OF DE DIA", "FOLGA", "FÉRIAS", "LICENÇA RECOMPENSA", "OF DE OPERAÇÕES"]; }
+// não deixa a mesma pessoa ser de Operações num dia e Oficial de Dia no dia antes ou depois
+function qoConflito(d, nome, t){
+  const Q = (S.serv.quadroOf||{}).dias||{}, c = qoCfg(), s = sitOf(t), quer = s==="of" ? "ops" : s==="ops" ? "of" : ""; if (!quer) return "";
+  for (const y of [addDias(d,-1), addDias(d,1)]){ const x = Q[y]||{}, k = Object.keys(x).find(k=>qoIdx(c,k)===qoIdx(c,nome) || k===nome);
+    if (k && sitOf(x[k])===quer) return `${qoCurto(nome)} é ${quer==="ops" ? "Oficial de Operações" : "Oficial de Dia"} em ${fmt(y).slice(0,5)}. Não pode ser ${s==="ops" ? "Oficial de Operações" : "Oficial de Dia"} no dia ${y < d ? "seguinte" : "anterior"}.`; }
+  return "";
+}
 function qoMudar(d, nome, t){
   const Q = (S.serv.quadroOf||{}).dias||{}, x = {...(Q[d]||{})}, c = qoCfg(), amanha = addDias(d, 1), y = Q[amanha] ? {...Q[amanha]} : null, mud = {};
   const normal = dia => qoFds(dia) ? "A CARGO DA SEÇÃO" : "EXPED.";
@@ -2415,6 +2426,8 @@ function qoMudar(d, nome, t){
     Object.keys(x).forEach(k=>{ if (k!==nome && sitOf(x[k])==="of"){ x[k] = normal(d); if (y && sitOf(y[k])==="folga") y[k] = qoAfast(c, k, amanha) ? qoAfast(c, k, amanha).tipo : normal(amanha); } });
     if (y && (y[nome]===normal(amanha) || !y[nome])) y[nome] = "FOLGA";
   } else if (sitOf(x[nome])==="of" && y && sitOf(y[nome])==="folga") y[nome] = normal(amanha);   // deixou de ser Oficial de Dia: sai a folga de amanhã
+  if (sitOf(t)==="ops"){ Object.keys(x).forEach(k=>{ if (k!==nome && sitOf(x[k])==="ops") x[k] = qoAfast(c, k, d) ? qoAfast(c, k, d).tipo : normal(d); }); c.fixosOps[d] = nome; }   // um Oficial de Operações por dia
+  else if (sitOf(x[nome])==="ops") c.fixosOps[d] = "-";
   x[nome] = t; mud[d] = x; if (y) mud[amanha] = y;
   qoFoto(); qoAplicar(mud);
   const fx = c.fixos[d];   // a troca fica guardada: gerar de novo não desfaz
@@ -2457,6 +2470,7 @@ function qoOpsLivres(c, d){
   const nomeEm = (dia, nm) => { const y = Q[dia]||{}; return Object.keys(y).find(k=>qoIdx(c,k)===qoIdx(c,nm)); };
   return c.ordem.filter(nm=>{ const k = nomeEm(d, nm), t = k ? x[k] : ""; if (/OPERA/.test(t||"")) return true;
     if (t!=="A CARGO DA SEÇÃO" && t!=="EXPED.") return false;
+    if ([addDias(d,-1), addDias(d,1)].some(y=>{ const kk = nomeEm(y, nm); return kk && sitOf((Q[y]||{})[kk])==="of"; })) return false;
     return !fds.some(y=>{ const kk = nomeEm(y, nm), tt = kk ? (Q[y]||{})[kk] : ""; return y!==d && /OPERA/.test(tt||"") || sitOf(tt)==="of"; }); });
 }
 function vOpsFds(c){
@@ -2479,7 +2493,7 @@ function vOpsFds(c){
 function qoOps(d, nome){
   const c = qoCfg(), Q = (S.serv.quadroOf||{}).dias||{}, x = {...(Q[d]||{})}, G = qoGradeDoFds(c, d);
   Object.keys(x).forEach(k=>{ if (/OPERA/.test(x[k]||"")) x[k] = qoFds(d) ? "A CARGO DA SEÇÃO" : "EXPED."; });
-  if (nome){ const k = Object.keys(x).find(k=>qoIdx(c,k)===qoIdx(c,nome)) || nome; x[k] = c.opsModo==="grade" ? `${G} – OF DE OPERAÇÕES` : "OF DE OPERAÇÕES"; }
+  if (nome){ const k = Object.keys(x).find(k=>qoIdx(c,k)===qoIdx(c,nome)) || nome; x[k] = "OF DE OPERAÇÕES"; }
   qoFoto(); qoAplicar({[d]: x}); c.fixosOps[d] = nome || "-"; qoGuardarCfg(c);   // a troca fica guardada: gerar de novo não desfaz
 }
 function vQuadroMes(c){
@@ -2492,9 +2506,9 @@ function vQuadroMes(c){
   for (let s=0; s<dias.length; s+=7){ const sem = dias.slice(s, s+7);
     h += `<div class="qo-wrap"><table class="qo-tab"><thead><tr><th>Oficiais</th>${sem.map(d=>`<th class="${qoFds(d)?"qo-fds":""}">${fmt(d)}<br><small>${DIAS_C[parse(d).getDay()].toUpperCase()}</small></th>`).join("")}</tr></thead><tbody>
       ${nomes.map(nm=>`<tr><th>${esc(nm)}</th>${sem.map(d=>{ const [k, t] = cel(d, nm), on = sel.d===d && sel.n===k;
-        return `<td class="${QO_COR(t)}${on?" qo-on":""}"${podeEscrever && Q[d] ? ` data-qo-act="cel" data-d="${d}" data-n="${esc(k)}" tabindex="0" role="button" aria-label="${esc(nm)} em ${fmt(d)}: ${esc(t||"vazio")}. Toque para mudar"` : ""}>${esc(t)}</td>`; }).join("")}</tr>`).join("")}
+        return `<td class="${QO_COR(t)}${on?" qo-on":""}"${podeEscrever && Q[d] ? ` data-qo-act="cel" data-d="${d}" data-n="${esc(k)}" tabindex="0" role="button" aria-label="${esc(nm)} em ${fmt(d)}: ${esc(qoTxt(t)||"vazio")}. Toque para mudar"` : ""}>${esc(qoTxt(t))}</td>`; }).join("")}</tr>`).join("")}
       </tbody></table></div>`;
-    if (sel.d && sem.includes(sel.d)){ const t = (Q[sel.d]||{})[sel.n] || "";
+    if (sel.d && sem.includes(sel.d)){ const t = qoTxt((Q[sel.d]||{})[sel.n] || "");
       h += `<div class="qo-escolha" role="group" aria-label="Mudar ${esc(sel.n)} em ${fmt(sel.d)}"><b>${esc(sel.n)} · ${DIAS_C[parse(sel.d).getDay()]} ${fmt(sel.d)}</b>
         <div class="qo-ops">${qoOpcoes(sel.d).map(o=>`<button type="button" class="btn sm${o===t?"":" ghost"}" data-qo-act="sit" data-t="${esc(o)}">${esc(o)}</button>`).join("")}</div>
         <form class="toolbar" data-qo-outro style="margin:0"><input name="t" placeholder="Outro (ex.: CURSO)" aria-label="Outra situação" style="flex:1;min-width:0"><button class="btn ghost sm" type="submit">Usar</button><button type="button" class="btn ghost sm" data-qo-act="fechar">Fechar</button></form></div>`; }
@@ -2593,7 +2607,7 @@ function montarQO(mes, ver){
   const X = [73.9, 156.9, 205.3, 256.1, 306.0, 356.9, 407.7, 467.2, 527.2], H = doc.internal.pageSize.getHeight();
   const dias = []; for (let d = p.ini; d <= p.fim; d = addDias(d,1)) dias.push(d);
   const nomes = [...c.ordem]; dias.forEach(d=>Object.keys(Q[d]||{}).forEach(n=>{ if (qoIdx(c, n)<0 && !nomes.includes(n)) nomes.push(n); }));
-  const cel = (d, nm) => { const x = Q[d]||{}, k = Object.keys(x).find(k=>k===nm) || Object.keys(x).find(k=>c.ordem.includes(nm) && qoIdx(c,k)===c.ordem.indexOf(nm)); return k ? x[k]||"" : ""; };
+  const cel = (d, nm) => { const x = Q[d]||{}, k = Object.keys(x).find(k=>k===nm) || Object.keys(x).find(k=>c.ordem.includes(nm) && qoIdx(c,k)===c.ordem.indexOf(nm)); return k ? qoTxt(x[k]||"") : ""; };
   const cor = t => { const s = sitOf(t); return s==="of" ? [128,128,128] : s==="ops" ? [14,92,142] : (s==="folga" || s==="ferias" || s==="afast") ? [50,205,50] : null; };
   const caixa = (x0, x1, y, h, f) => { if (f){ doc.setFillColor(...f); doc.rect(x0, y, x1-x0, h, "FD"); } else doc.rect(x0, y, x1-x0, h); };
   doc.setDrawColor(0); doc.setLineWidth(0.75); doc.setTextColor(0);
@@ -2660,7 +2674,8 @@ async function qoClique(b){
   if (act==="cel"){ const s = ui.qoSel || {}; ui.qoSel = (s.d===b.dataset.d && s.n===b.dataset.n) ? null : {d: b.dataset.d, n: b.dataset.n}; render();
     const e = document.querySelector(".qo-escolha"); if (e) e.scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
   if (act==="fechar"){ ui.qoSel = null; render(); return; }
-  if (act==="sit" && ui.qoSel){ const {d, n} = ui.qoSel, x = ((S.serv.quadroOf||{}).dias||{})[d] || {}, velho = Object.keys(x).find(k=>k!==n && sitOf(x[k])==="of");
+  if (act==="sit" && ui.qoSel){ const cf = qoConflito(ui.qoSel.d, ui.qoSel.n, b.dataset.t); if (cf){ flash(cf, "crit"); render(); return; }
+    const {d, n} = ui.qoSel, x = ((S.serv.quadroOf||{}).dias||{})[d] || {}, velho = Object.keys(x).find(k=>k!==n && sitOf(x[k])==="of");
     qoMudar(d, n, b.dataset.t); ui.qoSel = null; ui.qoDepois = sitOf(b.dataset.t)==="of" && velho ? {d, novo: n, velho} : null;
     await qoSalvar(`${n} em ${fmt(d)}: ${b.dataset.t}.`); render();
     const e = document.querySelector(".qo-depois"); if (e) e.scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
@@ -2722,7 +2737,7 @@ document.addEventListener("change", async ev=>{
 });
 document.addEventListener("submit", async ev=>{
   const f = ev.target; if (!f.matches || !podeEscrever) return;
-  if (f.matches("[data-qo-outro]")){ ev.preventDefault(); const t = f.t.value.trim().toUpperCase(); if (!t || !ui.qoSel) return; const {d, n} = ui.qoSel; qoMudar(d, n, t); ui.qoSel = null; await qoSalvar(`${n} em ${fmt(d)}: ${t}.`); render(); return; }
+  if (f.matches("[data-qo-outro]")){ ev.preventDefault(); const t = f.t.value.trim().toUpperCase(); if (!t || !ui.qoSel) return; const {d, n} = ui.qoSel, cf = qoConflito(d, n, t); if (cf){ flash(cf, "crit"); render(); return; } qoMudar(d, n, t); ui.qoSel = null; await qoSalvar(`${n} em ${fmt(d)}: ${t}.`); render(); return; }
   if (f.matches("[data-qo-afnovo]")){ ev.preventDefault(); const nome = f.nome.value, tipo = f.tipo.value, ini = f.ini.value, fim = f.fim.value, obs = f.obs.value.replace(/\s+/g," ").trim();
     if (!nome || !ini || !fim){ flash("Escolha o oficial e as datas.", "warn"); render(); return; }
     const c = qoCfg(); qoFoto(); ui.afNovo = false; c.afast.push({nome, tipo, ini: ini <= fim ? ini : fim, fim: ini <= fim ? fim : ini, ...(obs ? {obs} : {})}); qoGuardarCfg(c); const r = qoAposAfast(ini <= fim ? ini : fim);
