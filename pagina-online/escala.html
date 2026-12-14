@@ -2469,8 +2469,12 @@ function montarQO(mes){
   let y = 137;
   for (let s = 0; s < dias.length; s += 7){ const sem = dias.slice(s, s+7); if (!sem.some(d=>Q[d])) continue;
     doc.setFont("helvetica","bold"); doc.setFontSize(7);
-    const linhas = nomes.map(nm=>{ const t = [doc.splitTextToSize(nm, X[1]-X[0]-9)], v = sem.map(d=>doc.splitTextToSize(cel(d, nm), 54)); return {nm, t: t[0], v}; });
-    const alt = linhas.map(l=>Math.max(15, Math.max(l.t.length, ...l.v.map(v=>v.length)) * 8.9 + 0.7));
+    // cabe na célula: quebra em linhas e, se uma palavra não couber, diminui a letra só daquela célula
+    const caber = (t, w) => { let z = 7; doc.setFontSize(z); while (z > 4.5 && String(t).split(/\s+/).some(p=>doc.getTextWidth(p) > w)){ z -= 0.25; doc.setFontSize(z); }
+      const r = {z, l: doc.splitTextToSize(String(t), w)}; doc.setFontSize(7); return r; };
+    const linhas = nomes.map(nm=>({nm, t: caber(nm, X[1]-X[0]-9), v: sem.map((d, i)=>caber(cel(d, nm), X[i+2]-X[i+1]-5))}));
+    const LH = 8.2, hl = Math.max(15, ...linhas.map(l=>Math.max(l.t.l.length, ...l.v.map(v=>v.l.length)) * LH + 4)), alt = linhas.map(()=>hl);   // todas as linhas da mesma altura
+    const meio = (n, y0, h) => y0 + (h - n*LH)/2 + 6.2;   // texto no meio da altura da célula
     const total = 30 + alt.reduce((a,b)=>a+b, 0);
     if (y + total > H - 40){ doc.addPage(); y = 60; }
     // cabeçalho: DATA / OFICIAIS e as datas (sábado e domingo em vermelho)
@@ -2478,13 +2482,13 @@ function montarQO(mes){
     caixa(X[0], X[1], y, 15, null); doc.text("DATA", (X[0]+X[1])/2, y+11.3, {align:"center"});
     caixa(X[0], X[1], y+15, 15, null); doc.text("OFICIAIS", (X[0]+X[1])/2, y+26.3, {align:"center"});
     sem.forEach((d, i)=>{ const f = qoFds(d) ? [255,0,0] : [126,126,126];
-      caixa(X[i+1], X[i+2], y, 15, f); doc.text(fmt(d).slice(0,5), (X[i+1]+X[i+2])/2 + 4, y+11.3, {align:"center"});
-      caixa(X[i+1], X[i+2], y+15, 15, f); doc.text(DIAS_C[parse(d).getDay()].toUpperCase(), X[i+1]+6.6, y+26.3); });
+      caixa(X[i+1], X[i+2], y, 15, f); doc.text(fmt(d).slice(0,5), (X[i+1]+X[i+2])/2, y+11.3, {align:"center"});
+      caixa(X[i+1], X[i+2], y+15, 15, f); doc.text(DIAS_C[parse(d).getDay()].toUpperCase(), (X[i+1]+X[i+2])/2, y+26.3, {align:"center"}); });
     y += 30; doc.setFontSize(7);
     linhas.forEach((l, r)=>{ const h = alt[r];
-      caixa(X[0], X[1], y, h, null); l.t.forEach((t, j)=>doc.text(t, X[0]+6.5, y+7.3+j*8.9));
+      caixa(X[0], X[1], y, h, null); doc.setFontSize(l.t.z); l.t.l.forEach((t, j)=>doc.text(t, X[0]+5, meio(l.t.l.length, y, h)+j*LH));
       l.v.forEach((v, i)=>{ const f = cor(cel(sem[i], l.nm)); caixa(X[i+1], X[i+2], y, h, f);
-        v.forEach((t, j)=>{ if (f) doc.text(t, (X[i+1]+X[i+2])/2, y+7.3+j*8.9, {align:"center"}); else doc.text(t, X[i+1]+5.5, y+7.3+j*8.9); }); });
+        doc.setFontSize(v.z); v.l.forEach((t, j)=>doc.text(t, (X[i+1]+X[i+2])/2, meio(v.l.length, y, h)+j*LH, {align:"center"})); });
       y += h; });
     y += 21.5;
   }
@@ -2496,7 +2500,7 @@ function montarQO(mes){
     ["n","Oficial esteja com algum afastamento ou de OF de DIA no FDS, é puxado o próximo da grade);"]];
   ["ALFA","BRAVO"].forEach((G, i)=>{ const L = qoGrade(c, G); if (!L.length) return; if (i) txt.push(["n",""]); txt.push(["b", "GRADE " + G]); L.forEach(n=>txt.push(["n", n])); });
   y -= 4; doc.setFontSize(11);
-  txt.forEach(([b, t])=>{ if (y + 12.8 > H - 30){ doc.addPage(); y = 60; } doc.setFont("helvetica", b==="b" ? "bold" : "normal"); if (t) doc.text(t, 63.9, y + 9.5); y += 12.8; });
+  txt.forEach(([b, t])=>{ if (y + 12.8 > H - 30){ doc.addPage(); y = 60; } doc.setFont("helvetica", b==="b" ? "bold" : "normal"); if (t) doc.text(t, X[0], y + 9.5); y += 12.8; });
   return doc.output("blob");
 }
 async function qoBaixar(mes){
