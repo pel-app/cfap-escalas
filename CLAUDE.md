@@ -57,6 +57,12 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   09 é o dia a mais, escalado a partir de 10. O motivo aparece na tela. Escalado com alteração → aviso no Início.
   **Duas situações** (pedido do usuário, 14/12/2026): "Fora do CFAP (e sem serviço)" ou "No CFAP, mas sem serviço" — as duas tiram da escala (RCO, Aluno de Dia, Auxiliar…), só a primeira tira do efetivo presente. Campo `ef` ("fora"|"serv") na alteração, escolhido ao lançar ("O aluno fica"), na conferência e na lista "Todas"; sem `ef` vale o padrão do tipo (`efPadrao`: **DM = no CFAP sem serviço**, os outros = fora). Página: `EFEITOS`, `efAlt`, `foraCfap`, `pillEf`. Ainda NÃO no Python.
   Página: `DIA_A_MAIS`, `voltaEm`, `impedimento`; Python: `alunos.models.DIA_A_MAIS`, `Planejador.impedimento`, `devedores`.
+  **Tipos de alteração = lista do SICFAP** (pedido do usuário, 14/12/2026; página `TIPOS_IMP`/`tipoDoTexto`, Python `pagina/sistema_cfap.TIPOS`/`_tipo`):
+  F Falta (fora do CFAP, SEGUE na escala: foi escalado, o sobreaviso assume) · LTSP Licença p/ trat. saúde própria (fora, dia a mais) ·
+  F.CFAP Fora do CFAP autorizado — missão, serviço fora, concurso, viagem, férias… (fora) · AT Atraso (só registro) · DM (no CFAP sem serviço, dia a mais) ·
+  FF Fora de forma (só registro — suposição, falta confirmar) · FX Faxina (só registro) · DI Destino ignorado (fora, segue na escala) · DE Desligamento (fora — suposição).
+  Efeitos `ef`: fora | foraEsc | serv | reg (só fora e serv tiram da escala; fora e foraEsc tiram do efetivo). **Dia a mais só DM e LTSP** (`dm:1`; no Python ainda vale para todos).
+  SV (Serviço) NÃO é usado. Do SICFAP/API entram só os tipos da regra; SV e desconhecidos são ignorados. No /escala/ (Impedimento) só entram DM, LTSP, F.CFAP e DE (`TIPO_COMPLETO`). Nomes antigos (Férias, Missão, Licença…) são lidos como F.CFAP/LTSP.
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
 - Tudo do documento pode ser mudado à mão antes de baixar; sem mudanças, "Gerar e baixar PDF" sai direto.
 - Grade A/B é **só dos monitores**, nunca dos alunos.

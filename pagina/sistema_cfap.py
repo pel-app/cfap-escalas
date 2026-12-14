@@ -32,29 +32,54 @@ from django.views.decorators.csrf import csrf_exempt
 from .models import DocPagina
 from .views import LIMITE_JSON, _gravar
 
-# tipos da página (TIPOS_IMP em pagina-online/escala.html)
+# Alterações do SICFAP aceitas (TIPOS_IMP/tipoDoTexto em pagina-online/escala.html; regra combinada com o usuário em 14/12/2026).
+# O que não estiver aqui (ex.: SV, Serviço) é IGNORADO.
 TIPOS = [
-    ("DM", r"\b(DM|DISPENSA|ATESTADO|MEDIC)"),
-    ("Fora do CFAP", r"FORA"),
-    ("Licença", r"LICEN"),
-    ("Férias", r"F[ÉE]RIAS"),
-    ("Missão", r"MISS|REPRESENT|CURSO|EVENTO"),
-    ("Baixa hospitalar", r"BAIXA|HOSPITAL|INTERNA"),
-    ("Luto / núpcias", r"LUTO|N[ÚU]PCIAS|NOJO|GALA"),
+    ("F", r"FALT"),
+    ("LTSP", r"TRATAMENTO|LICEN|BAIXA|HOSPITAL|INTERNA"),
+    ("F.CFAP", r"FORA DO CFAP|MISS[ÃA]O|REPRESENT|CURSO|EVENTO|CONCURSO|VIAGEM|F[ÉE]RIAS|LUTO|N[ÚU]PCIAS|NOJO|GALA"),
+    ("AT", r"ATRAS"),
+    ("DM", r"DISPENSA|ATESTADO|M[ÉE]DIC"),
+    ("FF", r"FORA DE FORMA"),
+    ("FX", r"FAXINA"),
+    ("DI", r"DESTINO IGN"),
+    ("DE", r"DESLIG"),
 ]
+CODIGOS = [c for c, _ in TIPOS]
+
+# só as que tiram o aluno da escala viram impedimento no sistema completo (as outras são só registro na página)
+TIPO_COMPLETO = {"DM": "dispensa_medica", "LTSP": "licenca", "F.CFAP": "fora_cfap", "DE": "outro"}
+
+_SEP = r"(?:^|[\s,;:(\-–])"
+_FIM = r"(?=$|[\s,;:)\-–])"
 
 
-# tipos da página → tipos do sistema completo (alunos.models.Impedimento.TIPOS)
-TIPO_COMPLETO = {"DM": "dispensa_medica", "Fora do CFAP": "fora_cfap", "Licença": "licenca", "Férias": "ferias",
-                 "Missão": "missao", "Baixa hospitalar": "baixa", "Luto / núpcias": "luto", "Outro": "outro"}
+def _cod(s):
+    s = re.sub(r"\s", "", s.upper())
+    return "F.CFAP" if s == "FCFAP" else s
 
 
 def _tipo(texto):
+    """Código da alteração ("DM", "F.CFAP"…) ou None quando não é alteração da regra (ignorar)."""
     t = str(texto or "").strip()
+    cod = _cod(t)
+    if cod in CODIGOS:
+        return cod
+    m = re.search(_SEP + r"(LTSP|DM|FF|F\.?\s?CFAP|FX)" + _FIM, t, re.I)
+    if m:
+        return _cod(m[1])
+    if re.search(r"FORA DE FORMA", t, re.I):
+        return "FF"
     for nome, rx in TIPOS:
-        if t.lower() == nome.lower() or re.search(rx, t, re.I):
+        if re.search(rx, t, re.I):
             return nome
-    return "Outro"
+    m = re.search(_SEP + r"(AT|DI|DE|F)" + _FIM, t)
+    if m:
+        return _cod(m[1])
+    return "F.CFAP" if re.search(r"\bFORA\b", t, re.I) else None
+
+
+IGNORAR = "ignorar"
 
 
 def _data(v):
@@ -96,7 +121,10 @@ def _converter(x):
         fim = ini + timedelta(days=max(1, int(_pega(x, "dias", "quantidade_dias") or 1)) - 1)
     if fim < ini:
         raise ValueError(f"alteração {ext}: término antes do início")
-    imp = {"id": ident, "n": int(num), "tipo": _tipo(_pega(x, "tipo", "motivo")),
+    tipo = _tipo(_pega(x, "tipo", "motivo"))
+    if not tipo:
+        return ident, IGNORAR   # fora da regra (ex.: SV): não entra
+    imp = {"id": ident, "n": int(num), "tipo": tipo,
            "det": str(_pega(x, "detalhe", "obs", "observacao", "descricao") or "")[:200],
            "ini": ini.isoformat(), "fim": fim.isoformat(), "origem": "sistema"}
     por = _pega(x, "registrado_por", "xerife", "por")
@@ -169,6 +197,9 @@ def _no_sistema_completo(itens, completo):
             Impedimento.objects.filter(documento=doc).delete()
             continue
         aluno = alunos.get(imp["n"])
+        if imp["tipo"] not in TIPO_COMPLETO:   # não tira da escala: só fica registrada na página
+            Impedimento.objects.filter(documento=doc).delete()
+            continue
         if not aluno:
             Impedimento.objects.filter(documento=doc).delete()
             sem_aluno.append(imp["n"])
@@ -177,7 +208,7 @@ def _no_sistema_completo(itens, completo):
         if imp.get("por"):
             det = f"{det} · {imp['por']}" if det else imp["por"]
         Impedimento.objects.update_or_create(documento=doc, defaults={
-            "aluno": aluno, "tipo": TIPO_COMPLETO.get(imp["tipo"], "outro"), "detalhe": det[:80],
+            "aluno": aluno, "tipo": TIPO_COMPLETO[imp["tipo"]], "detalhe": det[:80],
             "inicio": date.fromisoformat(imp["ini"]), "fim": date.fromisoformat(imp["fim"])})
     if completo:
         vieram = {MARCA + ident for ident, imp in itens if imp is not None}
@@ -214,7 +245,8 @@ def receber_alteracoes(request):
             corpo = {"alteracoes": corpo}
         elif isinstance(corpo, dict) and "alteracoes" not in corpo:
             corpo = {"alteracoes": [corpo]}
-        itens = [_converter(x) for x in corpo["alteracoes"]]
+        todos = [_converter(x) for x in corpo["alteracoes"]]
+        itens = [(i, imp) for i, imp in todos if imp != IGNORAR]
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         return JsonResponse({"erro": f"dados inválidos: {e}"}, status=400)
 

@@ -21,15 +21,15 @@ from alunos.alteracoes import ler_lista
 from core.importacao import extrair_texto
 
 from .models import DocPagina
-from .sistema_cfap import _converter, aplicar
+from .sistema_cfap import CODIGOS, _converter, _tipo, aplicar
 from .views import pode_escrever
 
 PREFIXO = "teste-"
 LIMITE_ARQUIVO = 10 * 1024 * 1024
-# tipos lidos (alunos.alteracoes) → nomes da página
-TIPO_PAGINA = {"dispensa_medica": "DM", "fora_cfap": "Fora do CFAP", "licenca": "Licença", "ferias": "Férias",
-               "missao": "Missão", "baixa": "Baixa hospitalar", "luto": "Luto / núpcias", "outro": "Outro"}
-TIPOS = ["DM", "Fora do CFAP", "Licença", "Férias", "Missão", "Baixa hospitalar", "Luto / núpcias", "Outro"]
+# tipos lidos (alunos.alteracoes) → códigos do SICFAP (quando a linha não traz o código)
+TIPO_PAGINA = {"dispensa_medica": "DM", "fora_cfap": "F.CFAP", "licenca": "LTSP", "ferias": "F.CFAP",
+               "missao": "F.CFAP", "baixa": "LTSP", "luto": "F.CFAP", "outro": "F.CFAP"}
+TIPOS = CODIGOS
 
 
 class _Aluno:
@@ -95,7 +95,7 @@ def ler_documento(arq, data_txt=""):
     for x in ler_lista(texto, base, {n: _Aluno(nm) for n, nm in alunos.items()}):
         if x.get("numero") is None:
             continue  # cabeçalhos, assinaturas e linhas sem número de aluno
-        previa.append({"n": x["numero"], "nome": alunos.get(x["numero"], ""), "tipo": TIPO_PAGINA.get(x["tipo"], "Outro"),
+        previa.append({"n": x["numero"], "nome": alunos.get(x["numero"], ""), "tipo": _tipo(x["linha"]) or TIPO_PAGINA.get(x["tipo"], "F.CFAP"),
                        "det": x.get("detalhe", ""), "ini": x["inicio"].isoformat(), "fim": x["fim"].isoformat(),
                        "ok": not x.get("erro"), "erro": x.get("erro", ""), "linha": x["linha"][:160]})
     if not previa:
@@ -115,7 +115,9 @@ def enviar(arquivo, escolhidos):
             continue
         ini = str(x.get("ini") or "")[:10]
         fim = max(ini, str(x.get("fim") or ini)[:10])
-        tipo = x.get("tipo") if x.get("tipo") in TIPOS else "Outro"
+        tipo = _tipo(x.get("tipo"))
+        if not tipo:
+            continue
         itens.append(_converter({"id": f"{PREFIXO}{carimbo}-{k}", "numero": n, "tipo": tipo, "inicio": ini, "fim": fim,
                                  "detalhe": str(x.get("det") or "")[:200],
                                  "registrado_por": f"Xerifes (teste) · {str(arquivo)[:60]}"}))

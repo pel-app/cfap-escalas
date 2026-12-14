@@ -789,22 +789,37 @@ function turmaPadrao(e){
   return M.turma.filter(r=>D || !r.some(x=>x.includes("{D}")))
     .map(r=>r.map(x=>x.replace("{T}", S.cfg.turma).replace("{D}", D||"").replace("{LD}", S.cfg["dispLocal"+D]||"")));
 }
-// alterações que impedem o aluno de ser escalado (palavras para reconhecer na lista colada)
+// Alterações do SICFAP (pedido do usuário, 14/12/2026). ef = o que faz com o aluno; dm = tem o "dia a mais".
+// SV (Serviço) NÃO entra; o que não estiver nesta lista é ignorado (também quando vier do SICFAP).
 const TIPOS_IMP = [
-  {t:"DM", nome:"DM (Dispensa Médica)", ef:"serv", rx:/\b(DM|DISPENSA|ATESTADO|MEDIC)/i},
-  {t:"Fora do CFAP", nome:"Fora do CFAP", rx:/FORA/i},
-  {t:"Licença", nome:"Licença", rx:/LICEN/i},
-  {t:"Férias", nome:"Férias", rx:/F[ÉE]RIAS/i},
-  {t:"Missão", nome:"Missão / representação", rx:/MISS|REPRESENT|CURSO|EVENTO/i},
-  {t:"Baixa hospitalar", nome:"Baixa hospitalar", rx:/BAIXA|HOSPITAL|INTERNA/i},
-  {t:"Luto / núpcias", nome:"Luto / núpcias", rx:/LUTO|N[ÚU]PCIAS|NOJO|GALA/i},
-  {t:"Outro", nome:"Outro motivo", rx:/$^/}
+  {t:"F", nome:"F — Falta", ef:"foraEsc", rx:/FALT/i},
+  {t:"LTSP", nome:"LTSP — Licença p/ tratamento de saúde própria", ef:"fora", dm:1, rx:/TRATAMENTO|LICEN|BAIXA|HOSPITAL|INTERNA/i},
+  {t:"F.CFAP", nome:"F.CFAP — Fora do CFAP (ausente autorizado)", ef:"fora", rx:/FORA DO CFAP|MISS[ÃA]O|REPRESENT|CURSO|EVENTO|CONCURSO|VIAGEM|F[ÉE]RIAS|LUTO|N[ÚU]PCIAS|NOJO|GALA/i},
+  {t:"AT", nome:"AT — Atraso", ef:"reg", rx:/ATRAS/i},
+  {t:"DM", nome:"DM — Dispensa médica", ef:"serv", dm:1, rx:/DISPENSA|ATESTADO|M[ÉE]DIC/i},
+  {t:"FF", nome:"FF — Fora de forma", ef:"reg", rx:/FORA DE FORMA/i},
+  {t:"FX", nome:"FX — Faxina", ef:"reg", rx:/FAXINA/i},
+  {t:"DI", nome:"DI — Destino ignorado", ef:"foraEsc", rx:/DESTINO IGN/i},
+  {t:"DE", nome:"DE — Desligamento", ef:"fora", rx:/DESLIG/i}
 ];
-// o que a alteração faz: "fora" = fora do CFAP e sem serviço; "serv" = no CFAP, mas sem serviço (pedido do usuário)
-const EFEITOS = [["fora","Fora do CFAP (e sem serviço)"],["serv","No CFAP, mas sem serviço"]];
-const efPadrao = tipo => ((TIPOS_IMP.find(t=>t.t===tipo)||{}).ef) || "fora";
-const efAlt = i => i.ef || efPadrao(i.tipo), foraCfap = i => efAlt(i)==="fora";
-const pillEf = i => foraCfap(i) ? '<span class="pill crit">fora do CFAP</span>' : '<span class="pill warn">no CFAP · sem serviço</span>';
+// tipo a partir de um texto (código "DM", "F.CFAP"… ou palavras). null = não é alteração da regra (ignorar)
+function tipoDoTexto(s){
+  const x = String(s||"").trim(), cod = x.toUpperCase().replace(/\s+/g,"").replace(/^FCFAP$/,"F.CFAP");
+  const ex = TIPOS_IMP.find(t=>t.t===cod || t.nome.toUpperCase()===x.toUpperCase()); if (ex) return ex.t;
+  const cd = m => m[1].toUpperCase().replace(/\s/g,"").replace(/^FCFAP$/,"F.CFAP");
+  const forte = x.match(/(?:^|[\s,;:(\-–])(LTSP|DM|FF|F\.?\s?CFAP|FX)(?=$|[\s,;:)\-–])/i); if (forte) return cd(forte);
+  if (/FORA DE FORMA/i.test(x)) return "FF";
+  const t = TIPOS_IMP.find(t=>t.rx.test(x)); if (t) return t.t;
+  const fraco = x.match(/(?:^|[\s,;:(\-–])(AT|DI|DE|F)(?=$|[\s,;:)\-–])/); if (fraco) return cd(fraco);
+  return /\bFORA\b/i.test(x) ? "F.CFAP" : null;
+}
+const tipoInfo = tipo => TIPOS_IMP.find(t=>t.t===tipo) || TIPOS_IMP.find(t=>t.t===tipoDoTexto(tipo)) || {ef:"fora"};   // tipos antigos: pelo nome
+// o que a alteração faz com o aluno (pedido do usuário)
+const EFEITOS = [["fora","Fora do CFAP e sem serviço"],["foraEsc","Fora do CFAP, mas segue na escala"],["serv","No CFAP, mas sem serviço"],["reg","No CFAP e pode ser escalado (só registro)"]];
+const efPadrao = tipo => tipoInfo(tipo).ef || "fora";
+const efAlt = i => i.ef || efPadrao(i.tipo), foraCfap = i => ["fora","foraEsc"].includes(efAlt(i)), bloqueia = i => ["fora","serv"].includes(efAlt(i));
+const PILL_EF = {fora:'<span class="pill crit">fora do CFAP</span>', foraEsc:'<span class="pill crit">fora do CFAP · segue na escala</span>', serv:'<span class="pill warn">no CFAP · sem serviço</span>', reg:'<span class="pill mute">no CFAP · só registro</span>'};
+const pillEf = i => PILL_EF[efAlt(i)] || PILL_EF.fora;
 
 /* ===================== utilidades ===================== */
 const $ = s => document.querySelector(s);
@@ -842,13 +857,15 @@ function parseCias(txt){
 }
 function ciaDoAluno(n){ const p = pelDe(n); return S.cias.find(c=>p>=c.de && p<=c.ate); }
 function faixa(c){ return `${c.de}° AO ${c.ate}° PEL`; }
-// Alteração bloqueia do início ao último dia, inclusive, e ainda MAIS UM DIA depois (DIA_A_MAIS):
-// DM de 06 a 08 → 09 é o dia a mais → pode ser escalado a partir de 10. Se no dia a mais lançar nova alteração, continua fora.
+// Alteração que tira da escala (fora do CFAP e sem serviço / no CFAP sem serviço) bloqueia do início ao último dia, inclusive.
+// Só DM e LTSP têm MAIS UM DIA depois (DIA_A_MAIS; pedido do usuário): DM de 06 a 08 → 09 é o dia a mais → escalado a partir de 10.
+// Falta, Destino ignorado, Atraso, Fora de forma e Faxina NÃO tiram da escala (só registro / o sobreaviso assume).
 const DIA_A_MAIS = 1;
-const voltaEm = i => addDias(i.fim, DIA_A_MAIS + 1);           // primeiro dia em que pode ser escalado
+const temDiaMais = i => !!tipoInfo(i.tipo).dm;
+const voltaEm = i => addDias(i.fim, (bloqueia(i) && temDiaMais(i) ? DIA_A_MAIS : 0) + 1);   // primeiro dia em que pode ser escalado
 function impedimento(n, data){
-  const r = S.imp.find(i=>i.n===n && i.ini<=data && data<=i.fim); if (r) return r;
-  const f = S.imp.find(i=>i.n===n && i.fim<data && data<voltaEm(i)); return f ? {...f, folga:true} : undefined;
+  const r = S.imp.find(i=>i.n===n && i.ini<=data && data<=i.fim && bloqueia(i)); if (r) return r;
+  const f = S.imp.find(i=>i.n===n && i.fim<data && data<voltaEm(i) && bloqueia(i)); return f ? {...f, folga:true} : undefined;
 }
 // (motivos: DM, fora do CFAP, licença, férias, missão, baixa, luto/núpcias, outro)
 
@@ -1540,15 +1557,15 @@ document.addEventListener("change", async ev=>{
 /* ===================== Arquivo do sistema do CFAP (alterações, xerifes, oficiais, monitores) ===================== */
 function lerArquivoSistema(j){
   if (!j || j.formato!=="sistema-cfap" || !/^\d{4}-\d{2}-\d{2}$/.test(j.data||"")) throw new Error("formato");
-  const tem = new Set(S.alunos.map(a=>a.n)), tipos = TIPOS_IMP.map(t=>t.t), d = j.data;
-  const tipoDe = t => tipos.find(x=>x.toLowerCase()===String(t||"").toLowerCase()) || (TIPOS_IMP.find(x=>x.rx.test(String(t||""))) || {t:"Outro"}).t;
+  const tem = new Set(S.alunos.map(a=>a.n)), d = j.data;
   const alts = [], fora = [], cancel = [];
   (j.alteracoes||[]).forEach(a=>{ const id = "sis-" + String(a.id||"").replace(/[^\w.-]/g,"").slice(0,60); if (id==="sis-") return;
     if (a.cancelada){ if (S.imp.some(i=>i.id===id)) cancel.push(id); return; }
     const n = +String(a.numero||"").replace(/\D/g,""), ini = String(a.inicio||"").slice(0,10), fim = String(a.fim||a.inicio||"").slice(0,10);
     if (!tem.has(n)){ fora.push(n||"?"); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ini) || !/^\d{4}-\d{2}-\d{2}$/.test(fim) || fim<ini) return;
-    alts.push({id, n, tipo: tipoDe(a.tipo), det: String(a.detalhe||"").slice(0,200), ini, fim, origem:"sistema", ...(a.registrado_por ? {por: String(a.registrado_por).slice(0,80)} : {})}); });
+    const tp = tipoDoTexto(a.tipo); if (!tp) return;   // fora da regra (ex.: SV): ignora
+    alts.push({id, n, tipo: tp, det: String(a.detalhe||"").slice(0,200), ini, fim, origem:"sistema", ...(a.registrado_por ? {por: String(a.registrado_por).slice(0,80)} : {})}); });
   const xer = {}; Object.entries(j.xerifes||{}).forEach(([p,n])=>{ n = +n; if (tem.has(n) && pelDe(n)===+p) xer[p] = n; });
   const up = x => String(x||"").trim().toUpperCase();
   const of = j.oficiais ? {oficial: up(j.oficiais.oficial), adjunto: up(j.oficiais.adjunto)} : null;
@@ -2163,7 +2180,7 @@ function vCompanhia(){
     <div class="toolbar">${S.cias.map(x=>`<a class="btn ${x.nome===c.nome?"":"ghost"} sm" href="#companhia" data-act="cia" data-c="${esc(x.nome)}">${esc(x.nome)}</a>`).join("")}</div></div>`;
   h += `<section class="db-hero"><div class="db-kpis">
     <a class="db-kpi anel" href="#alunos"><span class="db-anelbox">${anelSvg(r.pc)}<b>${r.pc}%</b></span><span class="lbl">Efetivo hoje</span><span class="val">${r.al.length-r.alt.length}<small> / ${r.al.length}</small></span><span class="sub">alunos no CFAP hoje</span></a>
-    <a class="db-kpi${r.alt.length+r.semServ.length?" warn":""}" href="#alteracoes"><span class="lbl">Alterações hoje</span><span class="val">${r.alt.length+r.semServ.length}</span><span class="sub">${r.alt.length+r.semServ.length ? `${r.alt.length} fora do CFAP · ${r.semServ.length} no CFAP sem serviço` : "ninguém com alteração"}</span></a>
+    <a class="db-kpi${r.alt.length+r.semServ.length?" warn":""}" href="#alteracoes"><span class="lbl">Alterações hoje</span><span class="val">${r.alt.length+r.semServ.length}</span><span class="sub">${r.alt.length+r.semServ.length ? `${r.alt.length} fora do CFAP · ${r.semServ.length} no CFAP` : "ninguém com alteração"}</span></a>
     <a class="db-kpi" href="#documento" data-act="ir" data-d="${d}"><span class="lbl">Aluno de Dia hoje</span><span class="val" style="font-size:1.3rem">${r.ad ? r.ad.n : "—"}</span><span class="sub">${r.ad ? esc(nomeAl(r.ad.n)) : S.escalas[d] ? "não escalado" : "escala de hoje não gerada"}</span></a>
     <span class="db-kpi"><span class="lbl">Xerifes informados</span><span class="val">${pels.filter(p=>(xd[d]||{})[p]).length}<small> / ${pels.length}</small></span><span class="sub">pelotões hoje</span></span>
   </div></section>`;
@@ -2171,11 +2188,11 @@ function vCompanhia(){
   const ativosN = new Set(S.ativos.map(a=>a.n)), naCia = n => { const p = pelDe(n); return p>=c.de && p<=c.ate; };
   const altsCia = S.imp.filter(i=>ativosN.has(i.n) && naCia(i.n) && voltaEm(i) > d).sort((x,y)=>(x.ini>d)-(y.ini>d) || pelDe(x.n)-pelDe(y.n) || x.n-y.n || (x.ini<y.ini?-1:1));
   const per = i => i.ini===i.fim ? fmt(i.ini) : `${fmt(i.ini)} a ${fmt(i.fim)}`;
-  const situ = i => i.ini > d ? `<span class="pill mute">começa ${fmt(i.ini)}</span>` : i.fim < d ? '<span class="pill warn">dia a mais · sem serviço</span>' : foraCfap(i) ? '<span class="pill crit">fora do CFAP</span>' : '<span class="pill warn">no CFAP · sem serviço</span>';
+  const situ = i => i.ini > d ? `<span class="pill mute">começa ${fmt(i.ini)}</span>` : i.fim < d ? '<span class="pill warn">dia a mais · sem serviço</span>' : pillEf(i);
   const tabAlt = lista => `<div class="cia-alts">${lista.map(i=>`<div class="cia-alt"><span class="cia-al"><b>${i.n}</b> ${esc((aluno(i.n)||{}).g||"")} <small class="muted">${pelDe(i.n)}º pel</small></span>
-    <span><b>${esc(i.tipo)}</b>${i.det ? ` <small class="muted">${esc(i.det)}</small>` : ""} · ${per(i)}</span><span class="cia-sit">${situ(i)} <small class="muted">escalado a partir de ${fmt(voltaEm(i))}</small></span></div>`).join("")}</div>`;
+    <span><b>${esc(i.tipo)}</b>${i.det ? ` <small class="muted">${esc(i.det)}</small>` : ""} · ${per(i)}</span><span class="cia-sit">${situ(i)}${bloqueia(i) ? ` <small class="muted">escalado a partir de ${fmt(voltaEm(i))}</small>` : ""}</span></div>`).join("")}</div>`;
   const hojeC = altsCia.filter(i=>i.ini<=d).length, foraC = altsCia.filter(i=>i.ini<=d && d<=i.fim && foraCfap(i)).length;
-  h += `<section class="panel"><div class="ph"><h2>Alterações da ${esc(c.nome)} <span class="muted" style="font-size:.85rem;font-weight:400">${hojeC} hoje (${foraC} fora do CFAP · ${hojeC-foraC} sem serviço) · ${altsCia.length-hojeC} próximas</span></h2><a class="btn ghost sm" href="#alteracoes">Lançar / ver todas</a></div>
+  h += `<section class="panel"><div class="ph"><h2>Alterações da ${esc(c.nome)} <span class="muted" style="font-size:.85rem;font-weight:400">${hojeC} hoje (${foraC} fora do CFAP · ${hojeC-foraC} no CFAP) · ${altsCia.length-hojeC} próximas</span></h2><a class="btn ghost sm" href="#alteracoes">Lançar / ver todas</a></div>
     ${altsCia.length ? tabAlt(altsCia) : `<p class="muted" style="margin:0">Nenhuma alteração na companhia.</p>`}</section>`;
   h += `<section class="panel"><div class="ph"><h2>Pelotões</h2><span class="muted" style="font-size:.82rem">toque em “Ver alunos”</span></div><div class="db-pels">
     ${pels.map(p=>{ const al = r.al.filter(a=>pelDe(a.n)===p), alt = al.filter(a=>r.fora.has(a.n)), xn = (xd[d]||{})[p], eAd = r.ad && pelDe(r.ad.n)===p;
@@ -2183,7 +2200,7 @@ function vCompanhia(){
       const st = a => { const i = altsP.find(x=>x.n===a.n && x.ini<=d); const px = altsP.find(x=>x.n===a.n && x.ini>d);
         return i ? `${situ(i)} <small>${esc(i.tipo)} · ${per(i)}</small>` : `<span class="pill ok">no CFAP</span>${px ? ` <small class="muted">${esc(px.tipo)} a partir de ${fmt(px.ini)}</small>` : ""}`; };
       return `<div class="db-pel${eAd ? " adia" : ""}${aberto ? " aberto" : ""}"><div class="ph"><b>${p}º Pelotão</b>${eAd ? '<span class="pill ok">Aluno de Dia</span>' : ""}</div>
-        <span><b class="val">${al.length-alt.length}</b><small class="muted"> / ${al.length} no CFAP${alt.length ? ` · ${alt.length} fora` : ""}${semP ? ` · ${semP} sem serviço` : ""}</small></span>
+        <span><b class="val">${al.length-alt.length}</b><small class="muted"> / ${al.length} no CFAP${alt.length ? ` · ${alt.length} fora` : ""}${semP ? ` · ${semP} com alteração` : ""}</small></span>
         ${altsP.length ? `<ul class="db-pel-alts">${altsP.map(i=>`<li><b>${i.n}</b> ${esc((aluno(i.n)||{}).g||"")} — ${esc(i.tipo)}, ${per(i)} ${situ(i)}</li>`).join("")}</ul>` : `<small class="muted">Sem alteração</small>`}
         <label class="db-xer"><span>Xerife hoje</span>${podeEscrever ? `<input inputmode="numeric" data-xerife="${p}" value="${xn||""}" placeholder="nº do aluno" aria-label="Xerife do ${p}º pelotão hoje">` : `<b>${xn || "—"}</b>`}</label>
         ${xn ? `<small>${esc(nomeAl(xn))}</small>` : ""}
@@ -3347,11 +3364,11 @@ const RX_DATA = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g;
 const MODELO_XERIFE = `*Alterações do pelotão — como mandar*
 Uma linha por aluno: número, motivo e dias.
 2101 DM 06/12 a 08/12
-2107 fora do CFAP 06/12
-2115 licença 07/12 a 13/12
-2120 missão amanhã
+2107 F.CFAP 06/12
+2115 LTSP 07/12 a 13/12
+2120 F amanhã
 2103 e 2104 DM hoje
-Motivos: DM, fora do CFAP, licença, férias, missão, baixa hospitalar, luto/núpcias.
+Motivos: F, LTSP, F.CFAP, AT, DM, FF, FX, DI, DE.
 Sem data = hoje. Não escrever diagnóstico nem CID.`;
 function parseAlteracoes(texto, base){
   const out = [];
@@ -3365,7 +3382,7 @@ function parseAlteracoes(texto, base){
     const semDatas = l.replace(/\bano\s+(?:de\s+)?\d{4}|(?:\d{1,2}\s+de\s+)?(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de)?\s+\d{4}/ig, " ").replace(RX_DATA, " ").replace(/\d+\s*DIAS?/ig, " ").replace(/\d{1,2}:\d{2}/g, " ").replace(/\d+\s*[ºª°]/g, " ");
     const nums = [...new Set([...semDatas.matchAll(/(?:^|[^\d])(\d{3,5})(?!\d)/g)].map(m=>+m[1]))];
     if (!nums.length) return;
-    const tipo = (TIPOS_IMP.find(t=>t.rx.test(l)) || TIPOS_IMP[TIPOS_IMP.length-1]).t;
+    const tipo = tipoDoTexto(l) || "F.CFAP";
     let ini = base, fim = base;
     if (datas.length >= 2){ ini = datas[0]; fim = datas[1]; }
     else if (datas.length === 1){ if (/AT[ÉE]/i.test(l)) fim = datas[0]; else { ini = datas[0]; fim = datas[0]; } }
@@ -3445,9 +3462,9 @@ function vImp(){
       <div class="field"><label for="alt-txt">Uma por linha</label><textarea id="alt-txt" rows="6" placeholder="1018 DM até 02/12&#10;AL SD PM 602 MANON fora do CFAP 01/12 a 05/12&#10;1520 licença 3 dias&#10;2030 missão curso externo"></textarea></div>
       <div class="toolbar"><button class="btn ghost" data-act="alt-ler">Ler alterações</button><button class="btn ghost sm" data-act="alt-modelo">Copiar modelo para os xerifes</button></div></details>`;
   const doDia = S.imp.filter(i=>i.ini<=d && d<=i.fim).sort((a,b)=>a.n-b.n);
-  h += `<section class="panel"><div class="ph"><h2>Indisponíveis em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
+  h += `<section class="panel"><div class="ph"><h2>Alterações em ${fmt(d)}</h2><span class="muted">${doDia.length} aluno(s)</span></div>
     ${doDia.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Motivo</th><th>Período</th><th>Pode ser escalado a partir de</th><th>Na escala do dia?</th><th></th></tr></thead><tbody>${doDia.map(i=>{ const v = servicosDe(d).find(x=>x.n===i.n);
-      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span> ${pillEf(i)}${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)} ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td>${v?`<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>`:'<span class="pill ok">Fora da escala</span>'}</td><td>${btApagarImp(i)}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</section>`;
+      return `<tr><td>${esc(nomeAl(i.n))}</td><td><span class="pill crit">${esc(i.tipo)}</span> ${pillEf(i)}${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)} ${esc(i.det||"")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${bloqueia(i) ? fmt(voltaEm(i)) : "pode ser escalado"}</td><td>${v ? (bloqueia(i) ? `<span class="pill crit">Escalado: ${esc(rotuloVaga(v))}</span> <a class="btn ghost sm" href="#escala">Abrir escala</a>` : `<span class="pill">${esc(rotuloVaga(v))}</span>`) : bloqueia(i) ? '<span class="pill ok">Fora da escala</span>' : "—"}</td><td>${btApagarImp(i)}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum aluno com alteração neste dia.</p>'}</section>`;
   const futuras = S.imp.filter(i=>voltaEm(i)>hoje()).sort((a,b)=>a.ini<b.ini?-1:1);
   const nApaga = S.imp.filter(i=>!doSistema(i)).length;
   h += `<section class="panel"><div class="ph"><h2>Todas as alterações em curso e futuras</h2>${podeEscrever ? `<div class="toolbar">${ui.impAntes ? `<button class="btn ghost sm" data-act="imp-desfazer">↩ Desfazer</button>` : ""}${nApaga ? `<button class="btn ghost sm danger" data-act="imp-apagar-todas" data-confirm>🗑 Apagar todas (${nApaga})</button>` : ""}</div>` : ""}</div>${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>O aluno fica</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)}</td><td>${podeEscrever && !doSistema(i) ? `<select data-chg="imp-ef" data-id="${esc(i.id)}" aria-label="O aluno fica">${EFEITOS.map(([v,t])=>`<option value="${v}"${v===efAlt(i)?" selected":""}>${t}</option>`).join("")}</select>` : pillEf(i)}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td class="toolbar">${doSistema(i) ? '<small class="muted">corrigir no sistema do CFAP</small>' : podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button>${btApagarImp(i)}`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</section>`;

@@ -72,10 +72,20 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 32px;font-size:.82rem;color:
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CFG = window.XERIFES || {}, URLB = String(CFG.supabaseUrl || "").replace(/\/+$/, ""), ANON = CFG.supabaseAnon || "";
+// alterações do SICFAP aceitas (mesma regra da página: TIPOS_IMP/tipoDoTexto)
 const TIPOS = [
-  {t:"DM", rx:/\b(DM|DISPENSA|ATESTADO|MEDIC)/i}, {t:"Fora do CFAP", rx:/FORA/i}, {t:"Licença", rx:/LICEN/i},
-  {t:"Férias", rx:/F[ÉE]RIAS/i}, {t:"Missão", rx:/MISS|REPRESENT|CURSO|EVENTO/i}, {t:"Baixa hospitalar", rx:/BAIXA|HOSPITAL|INTERNA/i},
-  {t:"Luto / núpcias", rx:/LUTO|N[ÚU]PCIAS|NOJO|GALA/i}, {t:"Outro", rx:/$^/}];
+  {t:"F", rx:/FALT/i}, {t:"LTSP", rx:/TRATAMENTO|LICEN|BAIXA|HOSPITAL|INTERNA/i},
+  {t:"F.CFAP", rx:/FORA DO CFAP|MISS[ÃA]O|REPRESENT|CURSO|EVENTO|CONCURSO|VIAGEM|F[ÉE]RIAS|LUTO|N[ÚU]PCIAS|NOJO|GALA/i},
+  {t:"AT", rx:/ATRAS/i}, {t:"DM", rx:/DISPENSA|ATESTADO|M[ÉE]DIC/i}, {t:"FF", rx:/FORA DE FORMA/i}, {t:"FX", rx:/FAXINA/i},
+  {t:"DI", rx:/DESTINO IGN/i}, {t:"DE", rx:/DESLIG/i}];
+function tipoDoTexto(s){
+  const x = String(s||"").trim(), cd = m => m[1].toUpperCase().replace(/\s/g,"").replace(/^FCFAP$/,"F.CFAP");
+  const forte = x.match(/(?:^|[\s,;:(\-–])(LTSP|DM|FF|F\.?\s?CFAP|FX)(?=$|[\s,;:)\-–])/i); if (forte) return cd(forte);
+  if (/FORA DE FORMA/i.test(x)) return "FF";
+  const t = TIPOS.find(t => t.rx.test(x)); if (t) return t.t;
+  const fraco = x.match(/(?:^|[\s,;:(\-–])(AT|DI|DE|F)(?=$|[\s,;:)\-–])/); if (fraco) return cd(fraco);
+  return "F.CFAP";
+}
 let sessao = null, previa = null;
 
 // ---------- datas ----------
@@ -131,14 +141,14 @@ function lerAlteracoes(texto, base){   // mesma leitura da página do CFAP (pars
       .replace(RX_DATA, " ").replace(/\d+\s*DIAS?/ig, " ").replace(/\d{1,2}:\d{2}/g, " ").replace(/\d+\s*[ºª°]/g, " ");
     const nums = [...new Set([...semDatas.matchAll(/(?:^|[^\d])(\d{3,5})(?!\d)/g)].map(m => +m[1]))];
     if (!nums.length) return;
-    const tipo = (TIPOS.find(t => t.rx.test(l)) || TIPOS[TIPOS.length - 1]).t;
+    const tipo = tipoDoTexto(l);
     let ini = base, fim = base;
     if (datas.length >= 2){ ini = datas[0]; fim = datas[1]; }
     else if (datas.length === 1){ if (/AT[ÉE]/i.test(l)) fim = datas[0]; else { ini = datas[0]; fim = datas[0]; } }
     const mD = l.match(/(\d+)\s*DIAS?/i); if (mD && datas.length < 2) fim = addDias(ini, Math.max(1, +mD[1]) - 1);
     if (fim < ini) fim = ini;
     const fora = new Set(["AL","SD","PM","ATÉ","ATE","A","DE","DO","DA","DIA","DIAS","E","DM","FORA","CFAP","LICENÇA","LICENCA","FÉRIAS","FERIAS",
-      "MISSÃO","MISSAO","DISPENSA","MÉDICA","MEDICA","BAIXA","HOSPITALAR","LUTO","NÚPCIAS","NUPCIAS","ATESTADO","OUTRO","-","–","HOJE","AMANHÃ","AMANHA","PEL","PELOTÃO","PELOTAO","O","OS","AO","EM","COM","NO","NA"]);
+      "MISSÃO","MISSAO","LTSP","FF","FX","F.CFAP","FALTA","ATRASO","FAXINA","DISPENSA","MÉDICA","MEDICA","BAIXA","HOSPITALAR","LUTO","NÚPCIAS","NUPCIAS","ATESTADO","OUTRO","-","–","HOJE","AMANHÃ","AMANHA","PEL","PELOTÃO","PELOTAO","O","OS","AO","EM","COM","NO","NA"]);
     const det = semDatas.replace(/\d+/g, " ").split(/[\s,;:()]+/).filter(w => w && !fora.has(w.toUpperCase())).join(" ");
     nums.forEach(n => out.push({n, tipo, ini, fim, det: det.length > 2 ? det.slice(0, 80).toUpperCase() : "", linha: l.slice(0, 160)}));
   });

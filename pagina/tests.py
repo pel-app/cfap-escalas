@@ -107,7 +107,7 @@ class SistemaCfapTest(TestCase):
                                 "origem": "sistema", "por": "AL 1001"})
         r = self._post({"id": 7, "numero": 1018, "tipo": "Férias", "inicio": "2026-12-06", "fim": "2026-12-20"})
         self.assertEqual(r.json()["atualizadas"], 1)
-        self.assertEqual(self._lista()[1]["tipo"], "Férias")
+        self.assertEqual(self._lista()[1]["tipo"], "F.CFAP")   # nome antigo vira o código do SICFAP
         r = self._post([{"id": 7, "cancelada": True}])
         self.assertEqual(r.json()["apagadas"], 1)
         self.assertEqual([i["id"] for i in self._lista()], ["m1"])   # a lançada à mão continua
@@ -118,6 +118,19 @@ class SistemaCfapTest(TestCase):
         r = self._post({"completo": True, "alteracoes": [{"id": 2, "numero": 1019, "tipo": "Licença", "inicio": "2026-12-06"}]})
         self.assertEqual([i["id"] for i in self._lista()], ["sis-2"])
         self.assertEqual(r.json()["apagadas"], 1)
+
+    def test_so_tipos_da_regra(self):
+        from alunos.models import Aluno, Impedimento, Pelotao
+        Aluno.objects.create(numero=1018, nome_guerra="SILVA", pelotao=Pelotao.objects.create(numero=10))
+        r = self._post({"alteracoes": [{"id": 1, "numero": 1018, "tipo": "SV", "inicio": "2026-12-06"},
+                                       {"id": 2, "numero": 1018, "tipo": "Serviço", "inicio": "2026-12-06"},
+                                       {"id": 3, "numero": 1018, "tipo": "F", "inicio": "2026-12-06"},
+                                       {"id": 4, "numero": 1018, "tipo": "LTSP", "inicio": "2026-12-07"},
+                                       {"id": 5, "numero": 1018, "tipo": "Fora de forma", "inicio": "2026-12-08"}]})
+        self.assertEqual(r.json()["novas"], 3)
+        self.assertEqual([(i["id"], i["tipo"]) for i in self._lista()], [("sis-3", "F"), ("sis-4", "LTSP"), ("sis-5", "FF")])
+        # na escala do /escala/ só entra a que tira o aluno (LTSP); falta e fora de forma são só registro
+        self.assertEqual(list(Impedimento.objects.values_list("documento", "tipo")), [("sistema:sis-4", "licenca")])
 
     def test_dados_errados(self):
         self.assertEqual(self._post({"id": 1, "tipo": "DM", "inicio": "2026-12-06"}).status_code, 400)
@@ -165,7 +178,7 @@ class SistemaTesteTest(TestCase):
         self.client.post("/sistema-cfap-teste/", {"acao": "registrar", "m0": "1", "t0": "Férias", "i0": "2026-12-10",
                                                   "f0": "2026-12-20", "d0": "corrigido"})
         i = self.lista()[0]
-        self.assertEqual((i["tipo"], i["ini"], i["fim"], i["det"]), ("Férias", "2026-12-10", "2026-12-20", "corrigido"))
+        self.assertEqual((i["tipo"], i["ini"], i["fim"], i["det"]), ("F.CFAP", "2026-12-10", "2026-12-20", "corrigido"))
         self.client.post("/sistema-cfap-teste/", {"acao": "apagar-todas"})
         self.assertEqual(self.lista(), [])
 
@@ -217,7 +230,7 @@ class SistemaTesteTest(TestCase):
         post({"alteracoes": [{"id": u, "numero": 1018, "tipo": "Férias", "inicio": "2026-12-07", "fim": "2026-12-20",
                               "detalhe": "", "registrado_por": "AL 1001 · doc.pdf"}]}, **aut)
         i = [x for x in self.lista() if x["id"] == "sis-teste-" + u][0]
-        self.assertEqual((i["tipo"], i["fim"], i["por"]), ("Férias", "2026-12-20", "Xerifes · AL 1001 · doc.pdf"))
+        self.assertEqual((i["tipo"], i["fim"], i["por"]), ("F.CFAP", "2026-12-20", "Xerifes · AL 1001 · doc.pdf"))
         post({"alteracoes": [{"id": u, "cancelada": True}]}, **aut)
         self.assertEqual([x["id"] for x in self.lista()], ["sis-real-1"])
         post({"alteracoes": [{"id": u, "numero": 1018, "tipo": "DM", "inicio": "2026-12-07", "fim": "2026-12-07"}]}, **aut)

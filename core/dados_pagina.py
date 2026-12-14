@@ -35,7 +35,8 @@ FUNCOES = {
     "mestre": "Mestre de Cerimônia / Cerimonialista",
 }
 MODELOS = {"util": "Dia útil · Parque da Cidade", "sabado": "Sábado", "domingo": "Domingo e feriado"}
-TIPOS_IMP = {
+TIPOS_IMP = {   # códigos do SICFAP que tiram da escala (F, AT, FF, FX, DI são só registro: não entram)
+    "LTSP": "licenca", "F.CFAP": "fora_cfap", "DE": "outro",
     "DM": "dispensa_medica", "Fora do CFAP": "fora_cfap", "Licença": "licenca", "Férias": "ferias",
     "Missão": "missao", "Baixa hospitalar": "baixa", "Luto / núpcias": "luto", "Outro": "outro",
 }
@@ -158,6 +159,9 @@ def importar(dados, usuario=None):
         a, ini, fim = alunos.get(_int(i.get("n"))), _data(i.get("ini")), _data(i.get("fim"))
         if not (a and ini and fim):
             continue
+        ef = i.get("ef") or {"F": "foraEsc", "DI": "foraEsc", "AT": "reg", "FF": "reg", "FX": "reg"}.get(i.get("tipo"), "fora")
+        if ef in ("reg", "foraEsc"):
+            continue   # não tira o aluno da escala
         tipo = TIPOS_IMP.get(i.get("tipo"), "outro")
         _, criado = Impedimento.objects.get_or_create(
             aluno=a, tipo=tipo, inicio=ini, fim=fim, defaults={"detalhe": str(i.get("det") or "")[:120]})
