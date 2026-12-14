@@ -876,7 +876,9 @@ function impedimento(n, data){
   const r = S.imp.find(i=>i.n===n && i.ini<=data && data<=i.fim && bloqueia(i)); if (r) return r;
   const f = S.imp.find(i=>i.n===n && i.fim<data && data<voltaEm(i) && bloqueia(i)); if (f) return {...f, folga:true};
   const pf = typeof pelForaDe==="function" && pelForaDe(data)[pelDe(n)];
-  return pf ? {n, tipo:`${pelDe(n)}º PEL — ${pf.motivo}`, det:"", ini:data, fim:data, pel:1} : undefined;
+  if (pf) return {n, tipo:`${pelDe(n)}º PEL — ${pf.motivo}`, det:"", ini:data, fim:data, pel:1};
+  const ad = typeof alForaDe==="function" && alForaDe(data)[n];
+  return ad ? {n, tipo:`no documento: ${ad}`, det:"", ini:data, fim:data, ocup:1} : undefined;
 }
 // (motivos: DM, fora do CFAP, licença, férias, missão, baixa, luto/núpcias, outro)
 
@@ -1050,6 +1052,36 @@ function pelForaDe(data){
   return r;
 }
 const pelImpedido = (p, data) => !!pelForaDe(data)[p];
+// Aluno escrito no documento do dia (parte acrescentada ou célula mudada à mão) já tem o que fazer nesse dia:
+// não pode ser escalado em outra função (pedido do usuário: "qualquer edição feita lá que impeça o aluno")
+function alunosNoTexto(t){
+  const out = []; for (const m of String(t||"").matchAll(/(?<![\d\/:.,])(\d{3,4})(?![\d\/:.,]|\s*[º°ª]|\s*H\d)/g)){ const n = +m[1], a = aluno(n); if (a && a.a!==0) out.push(n); }
+  return out;
+}
+function alDoDoc(doc, naEscala){
+  const out = {}, limpa = s => String(s||"").replace(/\/\//g," ").replace(/\*/g,"").trim();
+  (doc && doc.blocos || []).forEach(b=>{
+    const tit = limpa(b.titulo);
+    [b.colunas, ...String(b.linhas||"").split("\n"), ...String(b.notas||"").split("\n")].filter(Boolean).forEach(l=>{
+      const cel = String(l).split("|").map(limpa).filter(c=>c && !["<<","<>","-"].includes(c));
+      const ns = alunosNoTexto(cel.join(" ")); if (!ns.length) return;
+      const mot = (tit || cel.find(c=>!alunosNoTexto(c).length) || cel[0]).slice(0,60);
+      ns.forEach(n=>{ if (!out[n]) out[n] = mot; }); });
+  });
+  // células mudadas à mão: só conta quem não está na própria escala (mudar a linha do Auxiliar não tira o Auxiliar)
+  [doc && doc.textosCel, doc && doc.textosDia].forEach(o=>Object.values(o||{}).forEach(t=>{
+    alunosNoTexto(limpa(t)).forEach(n=>{ if (!naEscala.has(n) && !out[n]) out[n] = limpa(t).replace(/\s+/g," ").slice(0,60); }); }));
+  return out;
+}
+const AL_CACHE = new Map();
+function alForaDe(data){
+  if (GER_DOC && GER_DOC.data===data && GER_DOC.al) return GER_DOC.al;
+  const c = AL_CACHE.get(data); if (c && c.v===PF_VER && !(GER_DOC && GER_DOC.data===data)) return c.r;
+  const e = S.escalas[data], doc = GER_DOC && GER_DOC.data===data ? GER_DOC.doc : e ? e.doc : docHerdado(data, modeloPadrao(data));
+  const r = alDoDoc(doc, new Set(((e && e.vagas) || []).map(v=>v.n).filter(Boolean)));
+  if (GER_DOC && GER_DOC.data===data) GER_DOC.al = r; else AL_CACHE.set(data, {v:PF_VER, r});
+  return r;
+}
 const ehAluna = n => (aluno(n)||{}).s==="F";
 function escalasAntes(data){ return datasAntes(data).map(d=>S.escalas[d]).filter(Boolean); }
 // pelotão da última escala (fora as de pendência) — o rodízio normal segue a partir dele
@@ -1224,7 +1256,7 @@ function gerarEscala0(data, modelo){
           disp: modelo==="util" ? dispositivoDo(data) : null, geradaEm:new Date().toISOString()};
 }
 // Por que o aluno não pode (ou só pode com aviso) entrar nesta vaga
-function textoImp(imp){ if (imp.pel) return `Pelotão fora da escala neste dia: ${imp.tipo}`; return imp.folga ? `Dia a mais depois de ${imp.tipo} (terminou ${fmt(imp.fim)}; pode a partir de ${fmt(voltaEm(imp))})` : `${imp.tipo}${imp.det ? " — "+imp.det : ""} até ${fmt(imp.fim)} (pode a partir de ${fmt(voltaEm(imp))})`; }
+function textoImp(imp){ if (imp.ocup) return `Já tem função neste dia — ${imp.tipo}`; if (imp.pel) return `Pelotão fora da escala neste dia: ${imp.tipo}`; return imp.folga ? `Dia a mais depois de ${imp.tipo} (terminou ${fmt(imp.fim)}; pode a partir de ${fmt(voltaEm(imp))})` : `${imp.tipo}${imp.det ? " — "+imp.det : ""} até ${fmt(imp.fim)} (pode a partir de ${fmt(voltaEm(imp))})`; }
 function motivo(n, e, vObj){
   const a = aluno(n);
   if (!a) return {nivel:"bloqueio", texto:"Não cadastrado"};
@@ -3729,13 +3761,16 @@ const PF_SIG = new Map();
 // pelotão escrito no documento (operação/missão/serviço) sai da escala do dia: refaz Balizadores, Hasteamento, Dobra e Mestre
 async function docPelotoes(e, avisar){
   PF_VER++;
-  const agora = pelDoDoc(e.doc), sig = JSON.stringify(Object.keys(agora).sort()), ant = PF_SIG.get(e.data);
-  const choca = (e.vagas||[]).some(v=>v.n && FUNC_PEL.includes(v.f) && pelImpedido(pelDe(v.n), e.data));
+  const agora = pelDoDoc(e.doc), als = alForaDe(e.data), sig = JSON.stringify([Object.keys(agora).sort(), Object.keys(als).sort()]), ant = PF_SIG.get(e.data);
+  const choca = (e.vagas||[]).some(v=>v.n && FUNC_PEL.includes(v.f) && (pelImpedido(pelDe(v.n), e.data) || als[v.n]));
   PF_SIG.set(e.data, sig);
   if (!(choca || (ant != null && ant !== sig))) return false;
   const n = await refazerFuncPel(e.data).catch(()=>0), ps = Object.keys(agora).map(x=>x+"º").join(", ");
-  const outros = (e.vagas||[]).filter(v=>v.n && !FUNC_PEL.includes(v.f) && pelImpedido(pelDe(v.n), e.data)).length;
-  avisar(ps ? `${ps} ${Object.keys(agora).length>1 ? "pelotões" : "pelotão"} fora da escala de ${fmt(e.data)} (${[...new Set(Object.values(agora))].join("; ")}).${n ? " Balizadores, Hasteamento, Dobra e Cerimonialista refeitos." : ""}${outros ? " Aluno de Dia/Auxiliar desse pelotão: troque na escala." : ""}` : `Nenhum pelotão fora pelo documento em ${fmt(e.data)}.${n ? " Funções refeitas." : ""}`);
+  const outros = (e.vagas||[]).filter(v=>v.n && !FUNC_PEL.includes(v.f) && (pelImpedido(pelDe(v.n), e.data) || als[v.n])).length;
+  const na = Object.keys(als).length, partes = [];
+  if (ps) partes.push(`${ps} ${Object.keys(agora).length>1 ? "pelotões" : "pelotão"} fora da escala (${[...new Set(Object.values(agora))].join("; ")})`);
+  if (na) partes.push(`${na>1 ? "alunos" : "aluno"} ${Object.keys(als).slice(0,4).join(", ")}${na>4?"…":""} já ${na>1?"têm":"tem"} função no documento`);
+  avisar(partes.length ? `${fmt(e.data)}: ${partes.join("; ")}.${n ? " Balizadores, Hasteamento, Dobra e Cerimonialista refeitos." : ""}${outros ? " Aluno de Dia/Auxiliar: troque na escala." : ""}` : `Nada no documento tira alunos da escala de ${fmt(e.data)}.${n ? " Funções refeitas." : ""}`);
   return true;
 }
 function salvarDocDepois(e){ e.situacao = "rascunho"; PF_VER++; clearTimeout(tDoc); tDoc = setTimeout(async ()=>{

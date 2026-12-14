@@ -71,7 +71,11 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   "23º PEL", "23º PELOTÃO", "21º AO 25º PEL" (`pelotoesNoTexto`); `pelForaDe(data)` junta os dois (cache `PF_CACHE`/`PF_VER`; ao gerar usa o doc
   que a escala vai ter, `GER_DOC`). Pelotão fora = `impedimento` devolve `{pel:1}` para TODOS os alunos dele (sai de todas as funções, Aluno de Dia
   e Auxiliar inclusive; quem já estava escalado aparece como bloqueio com "Substituir"). Ao salvar o documento (`edSalvar`/`salvarDocDepois` →
-  `docPelotoes`) refaz as 4 funções e avisa. Parte acrescentada "daqui para frente" passa para os dias seguintes = o pelotão continua fora até tirar a linha. ou sem 8 livres é pulado e fica PENDENTE
+  `docPelotoes`) refaz as 4 funções e avisa. Parte acrescentada "daqui para frente" passa para os dias seguintes = o pelotão continua fora até tirar a linha.
+  **Aluno escrito no documento** (pedido do usuário: "qualquer edição feita lá que impeça o aluno"): `alDoDoc`/`alForaDe` acham nº de aluno
+  (3–4 dígitos, `alunosNoTexto`; ignora datas, anos "2026/2027", horas, "23º") nas partes acrescentadas e nas células mudadas à mão
+  (`textosCel`/`textosDia` — destas só conta quem NÃO está nas vagas do dia); esse aluno fica ocupado no dia: `impedimento` devolve `{ocup:1}`
+  ("Já tem função neste dia — no documento: …"), sai das outras funções (refaz as 4 por pelotão; Aluno de Dia/Auxiliar ficam com "Substituir"). ou sem 8 livres é pulado e fica PENDENTE
   (`rod.baliz.pul`), entrando na frente na próxima escala em que puder (`pend:1`). **Hasteamento/Arriamento** = promove a dupla
   que fez a **Dobra** na escala anterior (dispensada da folga só desse serviço); senão 2 seguidos do mesmo pelotão.
   **Dobra** = 2 seguidos do pelotão seguinte ao do hasteamento. **Mestre de Cerimônia** = 1 aluno + 1 aluna do MESMO pelotão,
