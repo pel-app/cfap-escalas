@@ -619,6 +619,14 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .db-esc .db-esc-g{background:var(--surface2);border-left-color:var(--accent)}.db-esc .db-esc-g li{color:var(--fg)}
 .db-esc .db-ofs{--t-ln:var(--line);--t1:var(--fg);--t2:var(--muted);--verm:var(--crit);--t-ok:var(--ok)}
 .db-esc-am{margin:10px 0 0;color:var(--muted);font-size:.84rem}.db-esc-am b{color:var(--fg)}
+.db-kpis{grid-template-columns:minmax(0,1.7fr) repeat(4,minmax(0,1fr))}
+button.db-kpi{font:inherit;text-align:left;cursor:pointer;width:100%}
+.db-hero .db-kpi-b.on{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5)}
+.db-kpi-seta{font-size:.7em;opacity:.8}
+.db-ver{border-top:3px solid var(--accent)}.db-ver-bts{display:flex;gap:6px;align-items:center}
+.db-linha1{grid-template-columns:minmax(0,1fr)}
+@media (max-width:1000px){.db-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.db-kpi.anel{grid-column:1/-1}}
+@media (max-width:640px){.db-kpis .db-kpi:last-child{grid-column:auto}}
 .db-ofs-g{display:none!important}@media(min-width:700px){.db-ofs-g{display:flex!important;gap:10px!important}}.db-of-g ul{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:2px}.db-of-g li{font-weight:600;color:var(--t1)}
 .db-ofs{display:flex;flex-direction:column;gap:4px;font-size:.84rem;color:var(--t2);border-top:1px solid var(--t-ln);padding-top:8px;margin-top:8px}
 .db-of-g b{color:var(--t1);font-weight:600;margin-right:4px}.db-of-g.ferias b,.db-of-g.afast b{color:var(--verm)}.db-of-g.folga b{color:var(--t-ok)}
@@ -1971,15 +1979,18 @@ function vInicio(){
   const stE = nome => (oc[nome]||{}).s || "presente";
   const resumoEq = l => { const f = l.filter(x=>stE(x[1])==="faltou").length, s = l.filter(x=>stE(x[1])==="subst").length;
     return {val: l.length ? `${l.length-f}<small> / ${l.length}</small>` : "—", f,
-      sub: !l.length ? "escala não feita" : "presentes · " + ([f ? `${f} faltou` : "", s ? `${s} substituído${s>1?"s":""}` : ""].filter(Boolean).join(" · ") || "todos")}; };
-  const ofs = equipe.filter(x=>x[0]!=="Monitor"), mons = equipe.filter(x=>x[0]==="Monitor"), rO = resumoEq(ofs), rM = resumoEq(mons);
+      sub: [f ? `${f} faltou` : "", s ? `${s} substituído${s>1?"s":""}` : ""].filter(Boolean).join(" · ")}; };
+  const ofs = equipe.filter(x=>x[0]==="Oficial de Dia"), adjs = equipe.filter(x=>x[0]==="Adjunto"), rA = resumoEq(adjs), mons = equipe.filter(x=>x[0]==="Monitor"), rO = resumoEq(ofs), rM = resumoEq(mons);
   // ---- números principais
-  const kpi = (lbl, val, sub, cls, href, extra) => `<a class="db-kpi ${cls||""}" href="${href}">${extra||""}<span class="lbl">${lbl}</span><span class="val">${val}</span><span class="sub">${sub}</span></a>`;
+  const kpi = (lbl, val, sub, cls, href, extra) => `<a class="db-kpi ${cls||""}" href="${href}">${extra||""}<span class="lbl">${lbl}</span><span class="val">${val}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</a>`;
+  const ver = ui.dbVer || "";
+  const kpiB = (k, lbl, val, sub, cls) => `<button type="button" class="db-kpi db-kpi-b ${cls||""}${ver===k?" on":""}" data-act="db-ver" data-k="${k}" aria-expanded="${ver===k}"><span class="lbl">${lbl} <span class="db-kpi-seta" aria-hidden="true">${ver===k?"▲":"▼"}</span></span><span class="val">${val}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</button>`;
   h += `<section class="db-hero">${topo}<div class="db-kpis">
     ${kpi("Efetivo hoje", `${noCfap}<small> / ${total}</small>`, "alunos no CFAP hoje", "anel", "#alunos", `<span class="db-anelbox">${anelSvg(pct)}<b>${pct}%</b></span>`)}
     ${kpi("Alterações hoje", altAtivas.length, altAtivas.length ? `ativas no efetivo · ${novasH} nova${novasH===1?"":"s"} hoje` : "nenhuma alteração ativa", altAtivas.length ? "warn" : "", "#alteracoes")}
-    ${kpi("Oficiais", rO.val, rO.sub, rO.f || !ofs.length ? "warn" : "", "#escala-of")}
-    ${kpi("Monitores", rM.val, rM.sub, rM.f || !mons.length ? "warn" : "", monQ.length ? "#missoes" : "#servico")}
+    ${kpiB("of", "Oficiais", rO.val, rO.sub, rO.f || !ofs.length ? "warn" : "")}
+    ${kpiB("mon", "Monitores", rM.val, rM.sub, rM.f || !mons.length ? "warn" : "")}
+    ${kpiB("adj", "Adjunto", rA.val, rA.sub, rA.f || !adjs.length ? "warn" : "")}
   </div></section>`;
   // ---- escalados hoje (oficiais, adjunto e monitores)
   const ofq = oficiaisNoDia(d), svAm = servDia(am), eAm = S.escalas[am], ofAm = (eAm && eAm.oficial) || svAm.oficial;
@@ -1988,14 +1999,18 @@ function vInicio(){
   const grupo = (tit, lista, vazio, mais) => `<div class="db-esc-g"><span class="db-sb">${tit}</span>${lista.length ? `<ul>${lista.map(pessoa).join("")}</ul>` : `<span class="db-vz">${vazio}</span>`}${mais || ""}</div>`;
   const ofsH = ofq ? `<div class="db-ofs db-ofs-g">${[["exp","No expediente"],["secao","A cargo da seção"]].filter(([k])=>ofq[k].length)
         .map(([k,rot])=>`<div class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b><ul>${ofq[k].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>` : "";   // só em tela grande
-  h += `<div class="db-linha"><section class="panel db-esc"><div class="ph"><h2>Escalados hoje</h2><a class="btn ghost sm" href="#escala-of">Escala dos oficiais</a></div><div class="db-esc-gs">
-      ${grupo("Oficial de Dia", ofH ? [ofH] : [], "—", ofsH)}
-      ${grupo("Adjunto", svH.adjunto ? [svH.adjunto] : [], "—")}
-      ${ofq && ofq.ops.length ? grupo("Oficial de Operações", ofq.ops, "—") : ""}
-      ${grupo(monQ.length ? `Monitores · GU ${esc(qmH.gu)} (${monQ.length})` : `Monitores${monsH.length ? ` (${monsH.length})` : ""}`, monsH, "—")}
-    </div>${ofq && ["folga","ferias","afast","outro"].some(k=>ofq[k].length) ? `<div class="db-ofs">${[["folga","Folga"],["ferias","Férias"],["afast","Licença / afastado"],["outro","Outros"]].filter(([k])=>ofq[k].length)
-        .map(([k,rot])=>`<span class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b> ${esc(ofq[k].map(x=>x.replace(/^\d\s*º?\s*TEN\s+/,"")).join(", "))}</span>`).join("")}</div>` : ""}
-    <p class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b> · Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></p></section>`;
+  if (ver) {
+    const fora = ofq && ["folga","ferias","afast","outro"].some(k=>ofq[k].length) ? `<div class="db-ofs">${[["folga","Folga"],["ferias","Férias"],["afast","Licença / afastado"],["outro","Outros"]].filter(([k])=>ofq[k].length)
+        .map(([k,rot])=>`<span class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b> ${esc(ofq[k].map(x=>x.replace(/^\d\s*º?\s*TEN\s+/,"")).join(", "))}</span>`).join("")}</div>` : "";
+    const corpo = ver==="of" ? `<div class="db-esc-gs">${grupo("Oficial de Dia", ofH ? [ofH] : [], "—", ofsH)}${ofq && ofq.ops.length ? grupo("Oficial de Operações", ofq.ops, "—") : ""}</div>${fora}
+        <p class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b></p>`
+      : ver==="adj" ? `<div class="db-esc-gs">${grupo("Adjunto", svH.adjunto ? [svH.adjunto] : [], "—")}</div><p class="db-sb db-esc-am">Amanhã: Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></p>`
+      : `<div class="db-esc-gs">${grupo(monQ.length ? `Monitores · GU ${esc(qmH.gu)} (${monQ.length})` : `Monitores${monsH.length ? ` (${monsH.length})` : ""}`, monsH, "—")}</div>`;
+    const tit = {of:"Oficiais de hoje", adj:"Adjunto de hoje", mon:"Monitores de hoje"}[ver] || "Escalados hoje";
+    const link = ver==="mon" ? `<a class="btn ghost sm" href="${monQ.length ? "#missoes" : "#servico"}">${monQ.length ? "Quadro de Missões" : "Monitores"}</a>` : `<a class="btn ghost sm" href="#escala-of">Escala dos oficiais</a>`;
+    h += `<section class="panel db-esc db-ver"><div class="ph"><h2>${tit}</h2><span class="db-ver-bts">${link}<button type="button" class="btn ghost sm" data-act="db-ver" data-k="${ver}" aria-label="Fechar">✕</button></span></div>${corpo}</section>`;
+  }
+  h += `<div class="db-linha db-linha1">`;
   // ---- alterações: 14 dias + por tipo
   const dias14 = Array.from({length:14}, (_,k)=>addDias(d,k-13)), q14 = dias14.map(x=>cobre(x).length);
   const mx = Math.max(4, ...q14), top = Math.ceil(mx/4)*4, W = 420, H = 120, L = 28, R = 12, T = 14, B = 22;
@@ -2003,7 +2018,7 @@ function vInicio(){
   const pts = q14.map((v,k)=>`${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
   const porTipo = {}; altH.forEach(i=>{ porTipo[i.tipo] = (porTipo[i.tipo]||0)+1; });
   const tipos = Object.entries(porTipo).sort((a,b)=>b[1]-a[1]).slice(0,4), mT = Math.max(1, ...tipos.map(t=>t[1]));
-  h += `<section class="panel"><div class="ph"><h2>Alterações · 14 dias</h2><a class="btn ghost sm" href="#alteracoes">Ver todas</a></div>
+  h += `<section class="panel db-alt14"><div class="ph"><h2>Alterações · 14 dias</h2><a class="btn ghost sm" href="#alteracoes">Ver todas</a></div>
     <svg class="db-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alunos com alteração por dia, de ${fmt(dias14[0])} a ${fmt(d)}: ${q14.join(", ")}">
       <g class="grade">${[0, top/2, top].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-6}" y="${Y(v)+3}" text-anchor="end">${v}</text>`).join("")}</g>
       <g class="eixo"><text x="${X(0)}" y="${H-5}">${fmt(dias14[0])}</text><text x="${X(13)}" y="${H-5}" text-anchor="end">hoje</text></g>
@@ -3478,6 +3493,7 @@ document.addEventListener("click", async ev=>{
       catch(_){ flash("Não reconheci o texto. Copie de novo no sistema do CFAP (botão “Copiar”) e cole inteiro.", "crit"); } }
     else if (act==="sis-receber"){ const p = ui.sisPrevia; ui.sisPrevia = null; await receberSistema(p);
       flash(`Recebido do sistema do CFAP (${fmt(p.d)}): ${p.alts.length} alteração(ões), ${Object.keys(p.xer).length} xerife(s), oficiais e monitores.`); }
+    else if (act==="db-ver"){ ui.dbVer = ui.dbVer===b.dataset.k ? "" : b.dataset.k; }
     else if (act==="cia"){ ui.ciaAberta = b.dataset.c; try { localStorage.setItem("cfap-cia", b.dataset.c); } catch(_){} window.scrollTo(0,0); }
     else if (act==="ocorr"){ const d = hoje(), oc = S.serv.ocorr = S.serv.ocorr || {}, o = oc[d] = oc[d] || {}, nome = b.dataset.nome;
       if (b.dataset.s==="presente") delete o[nome]; else o[nome] = {...(o[nome]||{}), s: b.dataset.s};
