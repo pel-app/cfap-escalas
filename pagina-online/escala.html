@@ -2148,8 +2148,8 @@ function vInicio(){
       ${qM.map((v,k)=>`<circle class="pt" cx="${X(k)}" cy="${Y(v)}" r="${k===ND-1?4.5:6}"><title>${fmt(diasM[k])}: ${v} com alteração</title></circle>`).join("")}
       <text class="rot" x="${X(ND-1)-6}" y="${Y(qM[ND-1])-8}" text-anchor="end">${qM[ND-1]}</text>
     </svg>
-    <p class="muted" style="margin:0;font-size:.82rem">${doMes.length} alteração(ões) de ${fmt(diasM[0])} a ${fmt(d)}, por tipo:</p>
-    ${tipos.map(([t,nm,q])=>`<div class="barra${q?"":" zero"}"><span><b>${esc(t)}</b> <small>${esc(nm)}</small></span><span class="trilho"><span style="width:${Math.round(q/mT*100)}%"></span></span><span class="q">${q}</span></div>`).join("")}
+    ${doMes.length ? `<p class="muted" style="margin:0;font-size:.82rem">${doMes.length} alteração(ões) de ${fmt(diasM[0])} a ${fmt(d)}, por tipo:</p>` : ""}
+    ${tipos.some(t=>t[2]) ? "" : `<p class="muted" style="margin:0">Nenhuma alteração no último mês.</p>`}${tipos.filter(t=>t[2]).map(([t,nm,q])=>`<div class="barra"><span><b>${esc(t)}</b> <small>${esc(nm)}</small></span><span class="trilho"><span style="width:${Math.round(q/mT*100)}%"></span></span><span class="q">${q}</span></div>`).join("")}
   </section></div>`;
   return h;
 }
