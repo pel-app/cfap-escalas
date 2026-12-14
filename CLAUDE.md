@@ -63,6 +63,13 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   FF Fora de forma (só registro — usuário: não importa, a escala é sempre do dia seguinte) · FX Faxina (só registro) · DI Destino ignorado (fora, segue na escala) · **DE Desligamento = sai do efetivo para sempre** a partir do início (usuário confirmou): `desligado()` tira de `S.ativos` (total do efetivo cai), `impedimento` bloqueia sem fim, `voltaEm`=`DESL` ("desligado"), não é apagada na limpeza de 60 dias; apagar a alteração traz o aluno de volta. Python: Impedimento do DE vai até 31/12/2099.
   Efeitos `ef`: fora | foraEsc | serv | reg (só fora e serv tiram da escala; fora e foraEsc tiram do efetivo). **Dia a mais só DM e LTSP** (`dm:1`; no Python ainda vale para todos).
   SV (Serviço) NÃO é usado. Do SICFAP/API entram só os tipos da regra; SV e desconhecidos são ignorados. No /escala/ (Impedimento) só entram DM, LTSP, F.CFAP e DE (`TIPO_COMPLETO`). Nomes antigos (Férias, Missão, Licença…) são lidos como F.CFAP/LTSP.
+- **Ponto de partida dos rodízios** (pedido do usuário: o curso já tinha começado, rodízios feitos à mão): Escala › Configurações da escala,
+  quadro "Ponto de partida" (`vPartida`, `S.cfg.partida` = {data, manut, aux, adia, baliz, hast, dobra, mestre}). Em cada função o usuário digita
+  o ÚLTIMO que tirou em cada pelotão, do mais antigo ao mais recente (último digitado = o mais recente); Mestre: último aluno E última aluna.
+  Vira histórico VIRTUAL (`escVirtuais`: dias data, data-1, data-2; vagas `virt:1`; Aluno de Dia/Auxiliar ganham "já cumpriu" para os anteriores
+  da fila do pelotão; Balizadores/Hasteamento/Dobra no último dia com o pelotão completo; a dupla da Dobra sobe para o Hasteamento).
+  `datasAntes`/`servicosDe`/`escalasAntes`/`contagem` usam `escH`: as escalas REAIS até `partida.data` não contam para o rodízio. Botão
+  "Refazer as escalas em rascunho" (`partida-refazer`) refaz as de depois (≥ hoje, não publicadas). `devedores` ignora `virt`. Ainda NÃO no Python.
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
 - **Rodízio das funções por pelotão** (pedido do usuário, 14/12/2026; página `FUNC_PEL`, `gerarFuncPel`, `refazerFuncPel`; ainda NÃO no Python):
   **Balizadores** = 8 alunos (4 duplas) de UM pelotão por escala, o pelotão avança a cada escala (`gerarBaliz`); pelotão impedido

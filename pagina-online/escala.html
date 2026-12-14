@@ -884,12 +884,53 @@ function impedimento(n, data){
 
 /* ===================== regras da escala ===================== */
 function modeloPadrao(data){ const w = parse(data).getDay(); return w===0 ? "domingo" : w===6 ? "sabado" : "util"; }
-function servicosDe(data){ return (S.escalas[data] && S.escalas[data].vagas) || []; }
+// Ponto de partida (pedido do usuário: o curso já começou e os rodízios já vinham sendo feitos à mão).
+// S.cfg.partida = {data, aux, adia, baliz, hast, dobra, mestre, manut}: para cada função, o último que tirou em cada
+// pelotão, na ordem em que tiraram (o último digitado = o mais recente). Vira um histórico "virtual" (dias data-2..data);
+// as escalas do sistema até esse dia não contam para o rodízio.
+const PARTIDA_F = [["aux","Auxiliar ao Oficial de Dia"],["adia","Aluno de Dia"],["baliz","Balizadores"],["hast","Hasteamento/Arriamento"],["dobra","Auxiliar na Dobra"],["mestre","Mestre de Cerimônia"]];
+let VIRT = {k:null, e:{}};
+function numsPartida(t){ return [...String(t||"").matchAll(/\d{3,4}/g)].map(m=>+m[0]).filter(n=>aluno(n)); }
+function partidaPorPelotao(t){ const m = new Map(); numsPartida(t).forEach(n=>{ const p = pelDe(n); m.delete(p); m.set(p, n); }); return m; }  // ordem = do mais antigo ao mais recente
+function escVirtuais(){
+  const P = S.cfg.partida; if (!P || !P.data) return {};
+  const k = JSON.stringify(P) + "|" + S.alunos.length; if (VIRT.k===k) return VIRT.e;
+  const d0 = P.data, d1 = addDias(d0,-1), d2 = addDias(d0,-2), E = {};
+  const nova = d => E[d] = E[d] || {data:d, modelo:"util", vagas:[], rod:{}, situacao:"publicada", virtual:1};
+  [d0,d1,d2].forEach(nova);
+  const doPel = p => S.alunos.filter(a=>pelDe(a.n)===p).map(a=>a.n).sort((a,b)=>a-b);
+  const ateUlt = (p, n, q) => { const f = doPel(p), i = f.indexOf(n); if (i<0) return [n]; const o = []; for (let j=q-1;j>=0;j--) o.push(f[(i-j+f.length*q) % f.length]); return o; };
+  PARTIDA_F.forEach(([f])=>{
+    const m = partidaPorPelotao(P[f]); if (!m.size) return;
+    const ps = [...m.keys()], ultP = ps[ps.length-1], F = FUNCOES[f];
+    const vaga = (dd, n, v, extra) => E[dd].vagas.push({f, cia:null, v, t:"tit", n, virt:1, ...(extra||{})});
+    if (f==="adia"){
+      S.cias.forEach(c=>{ const dc = ps.filter(p=>p>=c.de && p<=c.ate); if (!dc.length) return;
+        const up = dc[dc.length-1];
+        dc.forEach(p=>{ const n = m.get(p), dd = p===up ? d0 : d1; E[dd].vagas.push({f, cia:c.nome, v:1, t:"tit", n, virt:1});
+          doPel(p).filter(x=>x<n).forEach(x=>E[d2].vagas.push({f, cia:c.nome, v:1, t:"tit", n:x, virt:1})); }); });
+      return; }
+    if (f==="aux"){
+      ps.forEach(p=>{ const n = m.get(p); vaga(p===ultP ? d0 : d1, n, 1); doPel(p).filter(x=>x>n).forEach(x=>vaga(d2, x, 1)); });
+      return; }
+    if (f==="mestre"){   // o último aluno e a última aluna de cada pelotão
+      const ms = new Map(); numsPartida(P[f]).forEach(n=>{ const p = pelDe(n), s = ehAluna(n) ? "F" : "M"; const o = ms.get(p) || {}; o[s] = n; ms.delete(p); ms.set(p, o); });
+      [...ms.keys()].forEach(p=>{ const o = ms.get(p), dd = p===ultP ? d0 : d1; let v = 1; ["M","F"].forEach(s=>{ if (o[s]) vaga(dd, o[s], v++); }); });
+      E[d0].rod.mestre = {p: ultP}; return; }
+    const q = F.vagas;   // baliz 8, hast 2, dobra 2: o último e os anteriores do mesmo pelotão
+    ps.forEach(p=>{ const dd = p===ultP ? d0 : d1; ateUlt(p, m.get(p), p===ultP ? q : 1).forEach((n,i,a)=>vaga(dd, n, p===ultP ? i+1 : 1)); });
+    E[d0].rod[f] = {p: ultP};
+  });
+  const mp = +String(P.manut||"").match(/\d{1,2}/)?.[0]; if (mp) E[d0].manut = [{local:"", p:mp}];
+  VIRT = {k, e:E}; return E;
+}
+function escH(d){ const V = escVirtuais(); return V[d] || ((S.cfg.partida && S.cfg.partida.data && d <= S.cfg.partida.data) ? null : S.escalas[d]); }
+function servicosDe(data){ const e = escH(data); return (e && e.vagas) || []; }
 function titularEm(n, data){ return servicosDe(data).some(v=>v.n===n && v.t==="tit"); }
-function datasAntes(data){ return Object.keys(S.escalas).filter(d=>d<data).sort(); }
+function datasAntes(data){ const V = escVirtuais(), P = S.cfg.partida, c = P && P.data; return [...new Set([...Object.keys(S.escalas).filter(d=>!c || d>c), ...Object.keys(V)])].filter(d=>d<data).sort(); }
 function contagem(f, data){
   const c = new Map();
-  for (const d in S.escalas){ if (d===data) continue;
+  for (const d of datasAntes("9999")){ if (d===data) continue;
     for (const v of servicosDe(d)) if (v.f===f && v.t==="tit" && v.n) c.set(v.n,(c.get(v.n)||0)+1); }
   return c;
 }
@@ -974,7 +1015,7 @@ function escolherPorPelotao(f, cia, data, usados, tipo, qtd, depoisDe){
 function devedores(f, cia, data, usados){
   const desc = FUNCOES[f].pelotao==="decrescente", nome = cia ? cia.nome : null, lim = addDias(data,-60);
   const ds = datasAntes(data).filter(x=>x>=lim), cand = new Map();   // n -> dia em que perdeu
-  ds.forEach(x=>servicosDe(x).forEach(v=>{ if (v.f!==f || v.t!=="tit" || !v.n || v.dev || (v.cia||null)!==nome) return;
+  ds.forEach(x=>servicosDe(x).forEach(v=>{ if (v.f!==f || v.t!=="tit" || !v.n || v.dev || v.virt || (v.cia||null)!==nome) return;
     const p = pelDe(v.n);
     S.ativos.forEach(a=>{ const n = a.n; if (pelDe(n)!==p || n===v.n || !(desc ? n>v.n : n<v.n)) return;
       const im = impedimento(n, x); if (im && !cand.has(n)) cand.set(n, x); }); }));
@@ -1083,7 +1124,7 @@ function alForaDe(data){
   return r;
 }
 const ehAluna = n => (aluno(n)||{}).s==="F";
-function escalasAntes(data){ return datasAntes(data).map(d=>S.escalas[d]).filter(Boolean); }
+function escalasAntes(data){ return datasAntes(data).map(escH).filter(Boolean); }
 // pelotão da última escala (fora as de pendência) — o rodízio normal segue a partir dele
 function rodPelotao(f, data){
   const es = escalasAntes(data);
@@ -1194,7 +1235,7 @@ function gerarManutencao(data){
   if (!pels.length) return [];
   let ultimo = null;
   const ds = datasAntes(data);
-  for (let i=ds.length-1;i>=0 && ultimo==null;i--){ const m = S.escalas[ds[i]].manut; if (m && m.length) ultimo = m[m.length-1].p; }
+  for (let i=ds.length-1;i>=0 && ultimo==null;i--){ const m = (escH(ds[i])||{}).manut; if (m && m.length) ultimo = m[m.length-1].p; }
   let k = ultimo==null ? 0 : pels.findIndex(p=>p>ultimo); if (k<0) k=0;
   const out = [];
   LOCAIS.forEach(([local,q])=>{ for (let j=0;j<q;j++){ out.push({local, p:pels[k % pels.length]}); k++; } });
@@ -1457,7 +1498,7 @@ function montarPaginaCompleta(dados){
 }
 function dadosPublicos(){
   const ini = addDias(hoje(), -7), fim = addDias(hoje(), 30), escalas = {}, usados = new Set();
-  Object.keys(S.escalas).filter(d=>d>=ini && d<=fim).forEach(d=>{ escalas[d] = copia(S.escalas[d]); servicosDe(d).forEach(v=>{ if (v.n) usados.add(v.n); }); });
+  Object.keys(S.escalas).filter(d=>d>=ini && d<=fim).forEach(d=>{ escalas[d] = copia(S.escalas[d]); (S.escalas[d].vagas||[]).forEach(v=>{ if (v.n) usados.add(v.n); }); });
   const nomes = S.alunos.filter(a=>usados.has(a.n)).map(a=>[a.n, a.g]);
   return {versao:1, atualizado:new Date().toISOString(), escalas, nomes, cfg:copia(S.cfg), bras:copia(S.bras)};
 }
@@ -3645,7 +3686,7 @@ async function registrarAlteracoes(lista){
     const id = (x.origem==="sistema" ? "sis-teste-" : "") + Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     S.imp.push(Object.assign({id, n:x.n, tipo:x.tipo, ef: x.ef || efPadrao(x.tipo), det:x.det||"", ini:x.ini, fim:x.fim, em:new Date().toISOString()}, x.exemplo ? {ex:1} : {},
       x.origem==="sistema" ? {origem:"sistema", por:x.por||"", teste:1} : {}));
-    Object.keys(S.escalas).filter(d=>d>=x.ini && d<=x.fim && servicosDe(d).some(v=>v.n===x.n)).forEach(d=>afetados.push(`${nomeAl(x.n)} em ${fmt(d)}`));
+    Object.keys(S.escalas).filter(d=>d>=x.ini && d<=x.fim && (S.escalas[d].vagas||[]).some(v=>v.n===x.n)).forEach(d=>afetados.push(`${nomeAl(x.n)} em ${fmt(d)}`));
   });
   const limite = addDias(hoje(), -60); S.imp = S.imp.filter(i=>i.fim >= limite || i.tipo==="DE");  // guarda só os últimos 60 dias
   await salvarImp();
@@ -3709,6 +3750,23 @@ function vImp(){
   h += `<section class="panel"><div class="ph"><h2>Todas as alterações em curso e futuras</h2>${podeEscrever ? `<div class="toolbar">${ui.impAntes ? `<button class="btn ghost sm" data-act="imp-desfazer">↩ Desfazer</button>` : ""}${nApaga ? `<button class="btn ghost sm danger" data-act="imp-apagar-todas" data-confirm>🗑 Apagar todas (${nApaga})</button>` : ""}</div>` : ""}</div>${futuras.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aluno</th><th>Tipo</th><th>O aluno fica</th><th>Detalhe</th><th>Não pode ser escalado</th><th>Volta à escala em</th><th></th></tr></thead><tbody>${futuras.map(i=>`<tr><td>${esc(nomeAl(i.n))}</td><td>${esc(i.tipo)}${i.ex?' <span class="pill ex">exemplo</span>':""}${pillOrigem(i)}</td><td>${podeEscrever && !doSistema(i) ? `<select data-chg="imp-ef" data-id="${esc(i.id)}" aria-label="O aluno fica">${EFEITOS.map(([v,t])=>`<option value="${v}"${v===efAlt(i)?" selected":""}>${t}</option>`).join("")}</select>` : pillEf(i)}</td><td>${esc(i.det||"—")}</td><td class="num">${fmt(i.ini)} a ${fmt(i.fim)}</td><td class="num">${fmt(voltaEm(i))}</td><td class="toolbar">${doSistema(i) ? '<small class="muted">corrigir no sistema do CFAP</small>' : podeEscrever?`<button class="btn ghost sm" data-act="imp-encerrar" data-id="${esc(i.id)}">Voltou hoje</button>${btApagarImp(i)}`:""}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted" style="margin:0">Nenhuma alteração em curso.</p>'}</section>`;
   return h;
 }
+function vPartida(){
+  const P = S.cfg.partida || {}, dis = podeEscrever ? "" : " disabled", dia = P.data || addDias(hoje(),-1);
+  const resumo = f => { const m = partidaPorPelotao(P[f]); if (!m.size) return `<span class="muted">nada informado — começa do início</span>`;
+    const ks = [...m.keys()], u = m.get(ks[ks.length-1]); return `${m.size} pelotão${m.size>1?"(ões)":""} · último: <b>${u}</b> (${pelDe(u)}º pel)`; };
+  const inval = f => { const t = String(P[f]||""), ns = [...t.matchAll(/\d{3,4}/g)].map(x=>+x[0]).filter(n=>!aluno(n)); return ns.length ? ` <span class="pill warn">não cadastrado: ${ns.slice(0,5).join(", ")}</span>` : ""; };
+  const prox = Object.keys(S.escalas).filter(d=>d>dia && d>=hoje() && S.escalas[d].situacao!=="publicada").sort();
+  return `<section class="panel" id="partida"><h2>Ponto de partida dos rodízios</h2>
+    <p class="hint">Para o sistema continuar de onde a escala feita à mão parou. Em cada função, digite o <b>último aluno que tirou em cada pelotão</b>, um número por pelotão, do mais antigo ao <b>mais recente por último</b>. Pelotão que ainda não tirou: deixe fora.</p>
+    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))">
+      <div class="field"><label for="pt-d">Último dia de escala feita à mão</label><input type="date" id="pt-d" value="${dia}" data-chg="partida" data-k="data"${dis}></div>
+      <div class="field"><label for="pt-manut">Manutenção do CFAP: último pelotão</label><input id="pt-manut" inputmode="numeric" placeholder="ex.: 10" value="${esc(P.manut||"")}" data-chg="partida" data-k="manut"${dis}></div>
+      ${PARTIDA_F.map(([f,nome])=>`<div class="field"><label for="pt-${f}">${nome}</label><textarea id="pt-${f}" rows="2" placeholder="ex.: 601 705 812 … 2105" data-chg="partida" data-k="${f}"${dis}>${esc(P[f]||"")}</textarea><small>${resumo(f)}${inval(f)}</small></div>`).join("")}
+    </div>
+    <p class="muted" style="margin:0;font-size:.85rem">Mestre de Cerimônia: digite o último aluno <b>e</b> a última aluna de cada pelotão. As escalas do sistema até ${fmt(dia)} não contam para o rodízio.</p>
+    ${podeEscrever && prox.length ? `<div class="toolbar"><button class="btn" style="white-space:normal;text-align:left;height:auto" data-act="partida-refazer" data-d="${dia}" data-confirm>Refazer as escalas em rascunho (${prox.map(fmt).join(", ")})</button></div>` : ""}
+  </section>`;
+}
 function vAjustes(){
   const c = S.cfg, dis = podeEscrever ? "" : " disabled";
   return `<div class="pagehead"><h1>Configurações da escala</h1><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>
@@ -3739,6 +3797,7 @@ function vAjustes(){
     <p class="hint">Próximos dias úteis: ${(()=>{ const out = []; let d = hoje(); while (out.length < 8){ const w = parse(d).getDay(); if (w!==0 && w!==6) out.push(`${DIAS_C[w]} ${fmt(d)}: ${dispositivoDo(d) ? "Disp. "+dispositivoDo(d) : "—"}`); d = addDias(d,1); } return out.join(" · "); })()}.
       Vale para as escalas geradas a partir de agora; uma escala já gerada muda ao clicar em <b>Refazer</b> ou é corrigida direto no <b>Documento</b>.</p>
   </section>
+  ${vPartida()}
   <section class="panel"><h2>Geração automática</h2><div class="form">
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
     <div class="field"><label for="c-dias">Dias de antecedência</label><input id="c-dias" type="number" min="0" max="14" value="${+c.diasAntecedencia||3}" data-cfg="diasAntecedencia"${dis}></div></div>
@@ -3886,6 +3945,11 @@ document.addEventListener("click", async ev=>{
       if (b.dataset.s==="presente") delete o[nome]; else o[nome] = {...(o[nome]||{}), s: b.dataset.s};
       if (!Object.keys(o).length) delete oc[d];
       await salvarServ(); }
+    else if (act==="partida-refazer"){
+      const dia = b.dataset.d; let n = 0;
+      for (const d of Object.keys(S.escalas).filter(x=>x>dia && x>=hoje() && S.escalas[x].situacao!=="publicada").sort()){
+        const e = gerarEscala(d, S.escalas[d].modelo); await salvarEscala(e); n++; }
+      flash(`${n} escala(s) refeita(s) a partir do ponto de partida. Confira na aba Escala.`); }
     else if (act==="gerar" || act==="refazer"){
       const mod = ($(act==="gerar"?"#g-mod":"#r-mod")||{}).value;
       const e = gerarEscala(ui.data, mod); await salvarEscala(e);
@@ -4024,6 +4088,7 @@ document.addEventListener("change", async ev=>{
   if (el.dataset.cfg && /^disp/.test(el.dataset.cfg)){ S.cfg[el.dataset.cfg] = /^disp(RefN|Fixo)/.test(el.dataset.cfg) ? +el.value : el.value; await salvarCfg().catch(()=>{}); render(); return; }
   if (k==="data" && el.value){ ui.data = el.value; render(); }
   else if (k==="vaga"){ await trocarVaga(el); }
+  else if (k==="partida"){ const P = S.cfg.partida = {...(S.cfg.partida||{})}; P[el.dataset.k] = el.value.trim(); if (!P.data) P.data = addDias(hoje(),-1); await salvarCfg().catch(()=>{}); render(); }
   else if (k==="cab"){ const e = S.escalas[ui.data]; if (e){ e[el.dataset.k] = el.value.trim().toUpperCase(); await salvarEscala(e).catch(()=>{}); } }
   else if (k==="manut"){ const e = S.escalas[ui.data]; e.manut[+el.dataset.i].p = el.value ? +el.value : null; e.situacao = "rascunho"; await salvarEscala(e).catch(()=>{}); }
   else if (k==="arquivo" && el.files[0]){ await lerArquivo(el.files[0]); }
