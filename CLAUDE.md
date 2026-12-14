@@ -66,7 +66,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
 - **Rodízio das funções por pelotão** (pedido do usuário, 14/12/2026; página `FUNC_PEL`, `gerarFuncPel`, `refazerFuncPel`; ainda NÃO no Python):
   **Balizadores** = 8 alunos (4 duplas) de UM pelotão por escala, o pelotão avança a cada escala (`gerarBaliz`); pelotão impedido
-  (tiro, estande… `S.cfg.pelFora` {dia:{pel:motivo}}, marcado NA ESCALA DO DIA — quadro "Pelotão impedido neste dia" (`painelPelFora`, `pf-abrir`/`pf-tog`) em #documento e #escala, antes e depois de gerar; saiu da tela do pelotão a pedido do usuário) ou sem 8 livres é pulado e fica PENDENTE
+  (tiro, estande… `S.cfg.pelFora` {dia:{pel:motivo}}, marcado na tela do pelotão — o usuário preferiu assim, depois de testar na escala do dia) ou sem 8 livres é pulado e fica PENDENTE
   (`rod.baliz.pul`), entrando na frente na próxima escala em que puder (`pend:1`). **Hasteamento/Arriamento** = promove a dupla
   que fez a **Dobra** na escala anterior (dispensada da folga só desse serviço); senão 2 seguidos do mesmo pelotão.
   **Dobra** = 2 seguidos do pelotão seguinte ao do hasteamento. **Mestre de Cerimônia** = 1 aluno + 1 aluna do MESMO pelotão,
