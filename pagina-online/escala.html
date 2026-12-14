@@ -464,6 +464,7 @@ a.db-cia{color:inherit;text-decoration:none;cursor:pointer}a.db-cia:hover{border
 .db-pel.adia{border-color:var(--ok)}.db-pel.aberto{grid-column:1/-1}
 .db-pel-alts{margin:2px 0;padding-left:16px;font-size:.82rem;display:flex;flex-direction:column;gap:3px}
 .db-pel-bt{align-self:flex-start;margin-top:4px}
+.db-pel-dir{display:flex;flex-direction:column;gap:8px;min-width:0}.db-pel-dir>.db-kpi{flex:1}.db-hero .db-kpi .db-pel-nm{color:#fff;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .sx{font:inherit;font-size:.72rem;padding:0 7px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;min-height:22px}.sx.f{border-color:#c2185b;color:#c2185b;font-weight:600}
 a.db-pel.db-pel-cab{text-decoration:none;color:inherit;cursor:pointer}a.db-pel.db-pel-cab:hover{border-color:var(--accent)}.db-pel-seta{font-size:1.3rem;line-height:1}.db-pel-pag .ph{display:flex;gap:8px;align-items:center}.db-pel-pag .val{font-family:var(--font-d);font-size:1.6rem}.db-pel-pag.adia{border-color:var(--ok)}.db-pel-cab:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}.db-pel-cab .ph{align-items:center;justify-content:flex-start;gap:8px}.db-pel-seta{margin-left:auto;color:var(--muted)}
 .db-pel-lista{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:16px;font-size:.88rem}
@@ -2348,8 +2349,9 @@ function vCompanhia(){
     g += `<section class="db-hero"><div class="db-kpis">
       <a class="db-kpi anel" href="#alunos"><span class="db-anelbox">${anelSvg(pcP)}<b>${pcP}%</b></span><span class="lbl">Efetivo hoje</span><span class="val">${noP}<small> / ${P.al.length}</small></span><span class="sub">alunos no CFAP hoje</span></a>
       <button type="button" class="db-kpi db-kpi-b${P.altsP.length?" warn":""}" data-act="pel-ver" data-v="alt" aria-expanded="${ver==="alt"}"><span class="lbl">Alterações do ${p}º pel</span><span class="val">${P.altsP.length}</span><span class="sub">${P.altsP.length ? `${hojeP} hoje${proxP ? ` · ${proxP} próxima${proxP===1?"":"s"}` : ""} · <u>${ver==="alt" ? "esconder" : "ver alterações"}</u>` : "nenhuma alteração"}</span></button>
-      ${P.eAd ? `<a class="db-kpi" href="#documento" data-act="ir" data-d="${d}"><span class="lbl">Aluno de Dia hoje</span><span class="val" style="font-size:1.3rem">${r.ad.n}</span><span class="sub">${esc(nomeAl(r.ad.n))}</span></a>`
-        : `<span class="db-kpi"><span class="lbl">Xerife hoje</span><span class="val" style="font-size:1.3rem">${P.xn || "—"}</span><span class="sub">${P.xn ? esc(nomeAl(P.xn)) : "não informado"}</span></span>`}
+      ${(()=>{ // Aluno de Dia em cima (se for deste pelotão) e Xerife embaixo — pedido do usuário
+        const xer = `<span class="db-kpi"><span class="lbl">Xerife hoje</span><span class="val" style="font-size:1.3rem">${P.xn || "—"}</span><span class="sub${P.xn ? " db-pel-nm" : ""}">${P.xn ? esc(nomeAl(P.xn)) : "não informado"}</span></span>`;
+        return P.eAd ? `<div class="db-pel-dir"><a class="db-kpi ok" href="#documento" data-act="ir" data-d="${d}"><span class="lbl">Aluno de Dia hoje</span><span class="val" style="font-size:1.3rem">${r.ad.n}</span><span class="sub db-pel-nm">${esc(nomeAl(r.ad.n))}</span></a>${xer}</div>` : xer; })()}
     </div></section>`;
     g += `<section class="panel db-pel-pag${P.eAd ? " adia" : ""}">
       <div class="toolbar"><button type="button" class="btn ${ver==="al"?"":"ghost"}" data-act="pel-ver" data-v="al" aria-expanded="${ver==="al"}">${ver==="al" ? "Esconder alunos" : `Ver alunos (${P.al.length})`}</button>
