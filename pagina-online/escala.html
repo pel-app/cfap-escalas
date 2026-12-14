@@ -97,9 +97,6 @@ main.wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:18px}
 .flash.warn{border-left-color:var(--warn)}.flash.crit{border-left-color:var(--crit)}.flash.info{border-left-color:var(--info)}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
-.neg-lin{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.bt-neg{padding:3px 10px;min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text,inherit);font-size:.8rem;cursor:pointer;white-space:nowrap}
-.bt-neg b{font-weight:800;margin-right:2px}
 .field label{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
 .field input,.field select,.field textarea{padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:0;width:100%}
 .field textarea{resize:vertical}
@@ -3403,12 +3400,12 @@ function vAjustes(){
   return `<div class="pagehead"><h1>Configurações da escala</h1><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>
   
   <section class="panel"><h2>Documento da escala</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-    <div class="field" style="grid-column:1/-1"><div class="neg-lin"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito)</label><button type="button" class="bt-neg" data-neg="c-cab" title="Negrito: marque a palavra e toque aqui"${dis}><b>N</b> Negrito</button></div><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div>
+    <div class="field" style="grid-column:1/-1"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito; *palavra* = negrito)</label><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div>
     <div class="field"><label for="c-tit">Título</label><input id="c-tit" value="${esc(c.titulo)}" data-cfg="titulo"${dis}></div>
     <div class="field"><label for="c-tur">Turma</label><input id="c-tur" value="${esc(c.turma)}" data-cfg="turma"${dis}></div>
     <div class="field"><label for="c-esc">Escalante</label><input id="c-esc" value="${esc(c.escalante)}" placeholder="SD PM NOME" data-cfg="escalante"${dis}></div>
-    <div class="field"><div class="neg-lin"><label for="c-ass">Quem assina</label><button type="button" class="bt-neg" data-neg="c-ass" title="Negrito: marque a palavra e toque aqui"${dis}><b>N</b> Negrito</button></div><input id="c-ass" value="${esc(c.assinante)}" placeholder="NOME COMPLETO - CAP QOPM RG ..." data-cfg="assinante"${dis}></div>
-    <div class="field"><div class="neg-lin"><label for="c-car">Cargo de quem assina</label><button type="button" class="bt-neg" data-neg="c-car" title="Negrito: marque a palavra e toque aqui"${dis}><b>N</b> Negrito</button></div><input id="c-car" value="${esc(c.cargo)}" data-cfg="cargo"${dis}></div>
+    <div class="field"><label for="c-ass">Quem assina (*palavra* = negrito)</label><input id="c-ass" value="${esc(c.assinante)}" placeholder="NOME COMPLETO - CAP QOPM RG ..." data-cfg="assinante"${dis}></div>
+    <div class="field"><label for="c-car">Cargo de quem assina (*palavra* = negrito)</label><input id="c-car" value="${esc(c.cargo)}" data-cfg="cargo"${dis}></div>
   </div>
   <div class="cols2">
     <div class="field"><label for="b-esq">Brasão da esquerda (PNG/JPG)</label><input type="file" id="b-esq" accept="image/*" data-chg="brasao" data-lado="esq"${dis}>${S.bras.esq?`<img src="${S.bras.esq}" alt="Brasão da esquerda" style="height:56px;width:auto;margin-top:6px">`:""}</div>
@@ -3648,21 +3645,6 @@ document.addEventListener("click", async ev=>{
   render();
 });
 let tCfg = null;
-// botão "N Negrito": põe (ou tira) *…* na palavra marcada — sem marcar, na palavra onde está o cursor
-document.addEventListener("pointerdown", ev=>{ if (ev.target.closest && ev.target.closest("[data-neg]")) ev.preventDefault(); });
-document.addEventListener("click", ev=>{ const b = ev.target.closest && ev.target.closest("[data-neg]"); if (!b) return;
-  const el = document.getElementById(b.dataset.neg); if (!el || el.disabled) return;
-  const v = el.value; let s = el.selectionStart ?? v.length, f = el.selectionEnd ?? v.length;
-  while (s < f && /\s/.test(v[s])) s++; while (f > s && /\s/.test(v[f-1])) f--;
-  if (s === f){ while (s > 0 && !/\s/.test(v[s-1])) s--; while (f < v.length && !/\s/.test(v[f])) f++; }
-  if (s === f) { el.focus(); return; }
-  let nv, ns, nf;
-  if (v[s]==="*" && v[f-1]==="*" && f-s > 2){ nv = v.slice(0,s) + v.slice(s+1,f-1) + v.slice(f); ns = s; nf = f-2; }
-  else if (v[s-1]==="*" && v[f]==="*"){ nv = v.slice(0,s-1) + v.slice(s,f) + v.slice(f+1); ns = s-1; nf = f-1; }
-  else { const t = v.slice(s,f).replace(/\*/g,""); nv = v.slice(0,s) + "*" + t + "*" + v.slice(f); ns = s; nf = s + t.length + 2; }
-  el.value = nv; el.focus(); try { el.setSelectionRange(ns, nf); } catch(_){}
-  el.dispatchEvent(new Event("input", {bubbles:true}));
-});
 document.addEventListener("input", ev=>{
   const el = ev.target;
   if (el.dataset.cfg && el.type !== "checkbox"){ S.cfg[el.dataset.cfg] = el.type==="number" ? +el.value : el.value; reindex(); clearTimeout(tCfg); tCfg = setTimeout(()=>salvarCfg().catch(()=>{}), 800); }
