@@ -623,6 +623,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 button.db-kpi{font:inherit;text-align:left;cursor:pointer;width:100%}
 .db-hero .db-kpi-b.on{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5)}
 .db-kpi .val small.db-kpi-q{font-size:.6em;color:#fff;margin-left:4px}
+.db-kpi-nm{display:block;line-height:1.3}.db-hero .db-kpi-nm b{color:#fff;font-weight:600}
 .db-kpi-seta{font-size:.7em;opacity:.8}
 .db-ver{border-top:3px solid var(--accent)}.db-ver-bts{display:flex;gap:6px;align-items:center}
 .db-linha1{grid-template-columns:minmax(0,1fr)}
@@ -1994,7 +1995,7 @@ function vInicio(){
   h += `<section class="db-hero">${topo}<div class="db-kpis">
     ${kpi("Efetivo hoje", `${noCfap}<small> / ${total}</small>`, "alunos no CFAP hoje", "anel", "#alunos", `<span class="db-anelbox">${anelSvg(pct)}<b>${pct}%</b></span>`)}
     ${kpi("Alterações hoje", altAtivas.length, altAtivas.length ? `ativas no efetivo · ${novasH} nova${novasH===1?"":"s"} hoje` : "nenhuma alteração ativa", altAtivas.length ? "warn" : "", "#alteracoes")}
-    ${kpiB("of", "Oficiais", ofTot ? `${ofTot-ofFora}<small> / ${ofTot}</small>` : rO.val, "", rO.f || !ofs.length ? "warn" : "")}
+    ${kpiB("of", "Oficiais", ofTot ? `${ofTot-ofFora}<small> / ${ofTot}</small>` : rO.val, [ofH ? `<span class="db-kpi-nm">OF de Dia: <b>${esc(ofH)}</b></span>` : "", ...(ofqK ? ofqK.ops : []).map(x=>`<span class="db-kpi-nm">Operações: <b>${esc(x.replace(/\s*\(.*\)\s*$/,""))}</b></span>`)].join(""), rO.f || !ofs.length ? "warn" : "")}
     ${kpiB("mon", "Monitores", `<small>GU</small> ${esc(qmH.gu || qmGu(d))}${monTot ? ` <small class="db-kpi-q">${monTot-monFer-rM.f}/${monTot}</small>` : ""}`, "", rM.f || !mons.length ? "warn" : "")}
     ${kpiB("adj", "Adjunto", rA.val, rA.sub, rA.f || !adjs.length ? "warn" : "")}
   </div></section>`;
