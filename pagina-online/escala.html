@@ -2210,10 +2210,13 @@ function oficiaisNoDia(d){
    - seg a sex: fila de antiguidade (mais antigo → mais moderno); sáb e dom: outra fila, do mais moderno → mais antigo;
      cada fila continua de onde parou (nunca reinicia no dia 1º); exatamente 1 Oficial de Dia por dia;
    - quem tira OF DE DIA folga no dia seguinte (também sáb/dom e o dia 1º do mês novo);
-   - pula quem está de férias, licença, folga ou de Operações; quem foi pulado entra assim que ficar disponível (na frente);
+   - pula quem está de férias, licença, folga ou de Operações; seg-sex: quem foi pulado entra assim que ficar disponível
+     (na frente); sáb/dom: quem foi pulado só fica com o outro dia do MESMO fim de semana (senão perde a vez) — assim está
+     na escala assinada;
    - Oficial de Operações: só sáb e dom (um em cada dia); a grade (ALFA/BRAVO) troca a cada fim de semana
-     (05-06/12/2026 = BRAVO); dentro da grade, do mais antigo ao mais moderno, continuando; pula afastado, de folga
-     ou de Oficial de Dia naquele fim de semana. Qualquer dia pode ser trocado à mão depois. */
+     (05-06/12/2026 = BRAVO); dentro da grade anda de trás para frente (na escala assinada: BRAVO 05 ANNY, 06 KARLLEN,
+     19 NÓVOA, 20 DANILO, 02/01 ROMULO, 03/01 KARLLEN; ALFA 12 PRISCILLA, 13 VALDEIR, 26 SANTIAGO, 27 YOUSSEF), continuando;
+     pula afastado, de folga ou de Oficial de Dia naquele fim de semana. Qualquer dia pode ser trocado à mão depois. */
 const QO_ORDEM_PAD = ["1º TEN VALDEIR","1º TEN PRISCILLA","1º TEN SOUZA FRANCO","1º TEN MODESTO","1º TEN JAMILLE","1º TEN ANNY","2º TEN ROMULO","2º TEN VALNISE","2º TEN GALVÃO","2º TEN KARLLEN","2º TEN DANILO","2º TEN YOUSSEF","2º TEN SANTIAGO","2º TEN ÉRIKO","2º TEN NÓVOA"];
 const QO_ALFA_PAD = ["VALDEIR","PRISCILLA","SOUZA FRANCO","MODESTO","VALNISE","GALVAO","YOUSSEF","SANTIAGO"];
 const QO_BRAVO_PAD = ["JAMILLE","ANNY","KARLLEN","KARLEN","ROMULO","DANILO","ERIKO","NOVOA"];
@@ -2221,6 +2224,7 @@ const QO_AFAST_PAD = [{nome:"2º TEN ÉRIKO", tipo:"FÉRIAS", ini:"2026-12-05", 
   {nome:"1º TEN PRISCILLA", tipo:"FÉRIAS", ini:"2026-12-21", fim:"2026-12-30"}, {nome:"1º TEN JAMILLE", tipo:"LICENÇA RECOMPENSA", ini:"2026-12-12", fim:"2026-12-16"}];
 const QO_TIPOS = ["FÉRIAS","LICENÇA RECOMPENSA","LICENÇA","DISPENSA","CURSO","MISSÃO"];
 const QO_REF_OPS = {data:"2026-12-05", grade:"BRAVO"};
+const QO_INICIO = {u:"1º TEN ANNY", f:"2º TEN GALVÃO", ALFA:"1º TEN PRISCILLA", BRAVO:"2º TEN KARLLEN"};
 const QO_MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const qoChave = n => String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[º°]/g,"").replace(/\s+/g," ").trim();
 const qoSobrenome = n => qoChave(n).replace(/^(\d\s*)?(TEN(ENTE)?|CAP|MAJ|CEL|ASP)\S*\s*(QOPM\s*)?/,"").trim();
@@ -2245,22 +2249,28 @@ function qoPeriodo(mes){ const d1 = mes+"-01", w1 = parse(d1).getDay(), ini = ad
   const [y,m] = mes.split("-").map(Number), ult = `${mes}-${pad(new Date(y, m, 0).getDate())}`, wu = parse(ult).getDay(), fim = addDias(ult, (7-wu)%7);
   return {ini, fim, d1, ult}; }
 function qoMesPadrao(){ const Q = (S.serv.quadroOf||{}).dias||{}, h = hoje(), m = h.slice(0,7), p = qoPeriodo(m);
-  if (!Object.keys(Q).some(d=>d>=p.d1 && d<=p.ult)) return m;
+  if (!Object.keys(Q).some(d=>d>=p.d1 && d<=p.ult) || +h.slice(8,10) < 20) return m;   // o mês de agora; a partir do dia 20, o próximo
   const [y,mm] = m.split("-").map(Number); return mm===12 ? `${y+1}-01` : `${y}-${pad(mm+1)}`; }
 // estado das filas antes do dia 'ate': o guardado na última geração ou, sem ele, lido da escala que já está no sistema
 function qoEstado(c, ate){
   const ant = addDias(ate, -1), e = c.estados[ant]; if (e) return JSON.parse(JSON.stringify(e));
-  const Q = (S.serv.quadroOf||{}).dias||{}, L = c.ordem, n = L.length, st = {u:{p:L[0], dev:[]}, f:{p:L[n-1], dev:[]}, o:{}};
-  let u = null, f = null; const o = {};
-  Object.keys(Q).filter(d=>d<ate).sort().reverse().forEach(d=>{
-    Object.entries(Q[d]).forEach(([nm,t])=>{ const s = sitOf(t), i = qoIdx(c, nm); if (i<0) return;
-      if (s==="of"){ if (qoFds(d)){ if (f==null) f = i; } else if (u==null) u = i; }
-      if (s==="ops"){ const G = /BRAVO/i.test(t) ? "BRAVO" : /ALFA/i.test(t) ? "ALFA" : c.grades[L[i]];
-        if (G && (!o[G] || o[G].d===d || o[G].d===addDias(d,1))){ const GL = qoGrade(c, G), j = GL.indexOf(L[i]);   // fim de semana mais recente: o mais adiantado da grade
-          if (!o[G]) o[G] = {d, j}; else if (j > o[G].j) o[G].j = j; } } }); });
+  const Q = (S.serv.quadroOf||{}).dias||{}, L = c.ordem, n = L.length, ach = nm => L[qoIdx(c, nm)] || "";
+  if (!Object.keys(Q).some(d=>d<ate))   // nada antes: começa como a escala assinada de dezembro/2026
+    return {u:{p: ach(QO_INICIO.u) || L[0], dev:[]}, f:{p: ach(QO_INICIO.f) || L[n-1], dev:[]}, o:{ALFA:{p: ach(QO_INICIO.ALFA) || qoGrade(c,"ALFA").slice(-1)[0] || "", dev:[]}, BRAVO:{p: ach(QO_INICIO.BRAVO) || qoGrade(c,"BRAVO").slice(-1)[0] || "", dev:[]}}};
+  // lido da escala que já está no sistema: seg-sex continua depois do último; sáb/dom e Operações (que andam de trás para
+  // frente) continuam depois do mais adiantado do último fim de semana
+  const st = {u:{p:L[0], dev:[]}, f:{p:L[n-1], dev:[]}, o:{}}, dias = Object.keys(Q).filter(d=>d<ate).sort().reverse();
+  const adiante = (idx, m) => { if (idx.length<2) return idx[0]; const [a, b] = [Math.min(...idx), Math.max(...idx)]; return b - a > m/2 ? b : a; };   // descendo, com a volta
+  let u = null; const fds = {f:{fim:null, idx:[]}};
+  dias.forEach(d=>{ Object.entries(Q[d]).forEach(([nm,t])=>{ const s = sitOf(t), i = qoIdx(c, nm); if (i<0) return;
+    if (s==="of" && !qoFds(d) && u==null) u = i;
+    const sab = parse(d).getDay()===0 ? addDias(d,-1) : d;
+    if (s==="of" && qoFds(d)){ const x = fds.f; if (x.fim==null) x.fim = sab; if (x.fim===sab) x.idx.push(i); }
+    if (s==="ops"){ const G = /BRAVO/i.test(t) ? "BRAVO" : /ALFA/i.test(t) ? "ALFA" : c.grades[L[i]], GL = qoGrade(c, G||""), j = GL.indexOf(L[i]); if (!G || j<0) return;
+      const x = fds[G] = fds[G] || {fim: sab, idx:[]}; if (x.fim===sab) x.idx.push(j); } }); });
   if (u!=null) st.u.p = L[(u+1)%n];
-  if (f!=null) st.f.p = L[(f-1+n)%n];
-  ["ALFA","BRAVO"].forEach(G=>{ const GL = qoGrade(c, G); st.o[G] = {p: GL.length ? GL[o[G] ? (o[G].j+1)%GL.length : 0] : "", dev:[]}; });
+  if (fds.f.idx.length) st.f.p = L[(adiante(fds.f.idx, n)-1+n)%n];
+  ["ALFA","BRAVO"].forEach(G=>{ const GL = qoGrade(c, G), x = fds[G]; st.o[G] = {p: !GL.length ? "" : x ? GL[(adiante(x.idx, GL.length)-1+GL.length)%GL.length] : GL[GL.length-1], dev:[]}; });
   return st;
 }
 // pega o próximo livre da fila: primeiro quem foi pulado e já está livre; quem não pode é pulado e fica devendo
@@ -2284,17 +2294,21 @@ function qoGerar(c, ini, fim, st0){
     if (out[d]) continue;
     if (!qoFds(d)){ montar(d); const of = qoPegar(L, st.u, 1, nm=>livre(nm, d)); if (of) out[d][of] = "OF DE DIA"; estados[d] = JSON.parse(JSON.stringify(st)); continue; }
     const dias = parse(d).getDay()===6 && addDias(d,1) <= fim ? [d, addDias(d,1)] : [d];
+    st.f.dev = []; Object.values(st.o).forEach(o=>{ o.dev = []; });   // no fim de semana, quem é pulado só troca de dia dentro do mesmo fim de semana
     dias.forEach(x=>{ montar(x); const of = qoPegar(L, st.f, -1, nm=>livre(nm, x)); if (of) out[x][of] = "OF DE DIA"; });
     const G = qoGradeDoFds(c, d), GL = qoGrade(c, G), fds = parse(d).getDay()===6 ? [d, addDias(d,1)] : [addDias(d,-1), d];
-    st.o[G] = st.o[G] || {p: GL[0] || "", dev: []};
-    dias.forEach(x=>{ const op = qoPegar(GL, st.o[G], 1, nm=>livre(nm, x) && !fds.some(y=>ofDe(y)===nm) && !fds.some(y=>/OPERA/.test(((out[y]||Q[y]||{})[nm])||"")));
+    st.o[G] = st.o[G] || {p: GL[GL.length-1] || "", dev: []};
+    dias.forEach(x=>{ const op = qoPegar(GL, st.o[G], -1, nm=>livre(nm, x) && !fds.some(y=>ofDe(y)===nm) && !fds.some(y=>/OPERA/.test(((out[y]||Q[y]||{})[nm])||"")));
       if (op) out[x][op] = `${G} – OF DE OPERAÇÕES`; });
+    st.f.dev = []; Object.values(st.o).forEach(o=>{ o.dev = []; });
     dias.forEach(x=>{ estados[x] = JSON.parse(JSON.stringify(st)); });
   }
   return {out, estados};
 }
 // grava os dias gerados ou mudados: a escala do mês e o Oficial de Dia de cada dia (entra sozinho na escala do dia)
-function qoAplicar(dias){
+const qoDonos = () => ((S.serv.quadroOf||{}).mesDe) || {};   // de qual mês gerado é cada dia
+function qoAplicar(dias, mes){
+  if (mes){ const QO0 = S.serv.quadroOf = S.serv.quadroOf || {}, md = QO0.mesDe = {...(QO0.mesDe||{})}; Object.keys(dias).forEach(d=>{ md[d] = mes; }); }
   const QO = S.serv.quadroOf = S.serv.quadroOf || {}; QO.dias = QO.dias || {}; S.serv.oficiais = S.serv.oficiais || {};
   Object.entries(dias).forEach(([d, x])=>{ const velho = Object.keys(QO.dias[d]||{}).find(k=>sitOf(QO.dias[d][k])==="of");
     QO.dias[d] = x; const of = Object.keys(x).find(k=>sitOf(x[k])==="of"), o = S.serv.oficiais[d] || {};
@@ -2337,8 +2351,8 @@ function vQuadroMes(c){
 }
 function vGerarOf(){
   const c = qoCfg(), Q = (S.serv.quadroOf||{}).dias||{}, mes = ui.qoMes || qoMesPadrao(), p = qoPeriodo(mes), nomeMes = `${QO_MESES[+mes.slice(5,7)-1]} de ${mes.slice(0,4)}`;
-  let de = p.ini; while (de <= p.fim && Q[de] && de < p.d1) de = addDias(de, 1);   // a semana que começou no mês anterior e já está pronta fica como está
-  if (Q[de] && de < p.d1) de = p.d1;
+  const dono = qoDonos(), meu = d => dono[d]===mes || (!dono[d] && (S.serv.quadroOf||{}).nome==="gerada no sistema");
+  let de = p.ini; while (de <= p.fim && Q[de] && (de < p.d1 ? !meu(de) : (dono[de] && dono[de]!==mes))) de = addDias(de, 1);   // a semana que começou no mês anterior e já é de lá fica como está
   const temDepois = Object.keys(Q).some(d=>d>=de && d<=p.fim), st = qoEstado(c, de), I = ui.qoIni || {};
   const L = c.ordem, opt = (lista, v) => lista.map(n=>`<option${n===v?" selected":""}>${esc(n)}</option>`).join("");
   const ini = {u: I.u || st.u.p, f: I.f || st.f.p, ALFA: I.ALFA || (st.o.ALFA||{}).p, BRAVO: I.BRAVO || (st.o.BRAVO||{}).p};
@@ -2366,7 +2380,7 @@ function vGerarOf(){
         <div class="field"><label>Operações, grade ALFA</label><select data-qo-ini="ALFA">${opt(qoGrade(c, "ALFA"), ini.ALFA)}</select></div>
         <div class="field"><label>Operações, grade BRAVO</label><select data-qo-ini="BRAVO">${opt(qoGrade(c, "BRAVO"), ini.BRAVO)}</select></div></div>
       <p class="muted" style="margin:0;font-size:.85rem">Grade de Operações no fim de semana de ${fmt(parse(de).getDay()===0 ? addDias(de,-1) : addDias(de, (6-parse(de).getDay()+7)%7))}: ${qoGradeDoFds(c, parse(de).getDay()===0 ? addDias(de,-1) : addDias(de, (6-parse(de).getDay()+7)%7))}.</p></details>
-    <div class="toolbar"><button class="btn grande" data-qo-act="gerar" data-de="${de}" data-fim="${p.fim}"${temDepois ? " data-armar" : ""}>${temDepois ? "Gerar de novo" : "Gerar"} a escala de ${nomeMes}</button>
+    <div class="toolbar"><button class="btn grande" data-qo-act="gerar" data-de="${de}" data-fim="${p.fim}" data-mes="${mes}"${temDepois ? " data-armar" : ""}>${temDepois ? "Gerar de novo" : "Gerar"} a escala de ${nomeMes}</button>
       ${(ui.qoHist||[]).length ? `<button class="btn ghost" data-qo-act="desfazer">↩ Desfazer</button>` : ""}</div>
     ${temDepois ? `<p class="hint" style="margin:0">Já tem escala de ${fmt(de)} em diante: gerar de novo troca esses dias.</p>` : ""}
   </div>`;
@@ -2388,7 +2402,7 @@ async function qoClique(b){
     if (I.f && I.f!==st.f.p){ st.f.p = I.f; st.f.dev = st.f.dev.filter(x=>x!==I.f); }
     ["ALFA","BRAVO"].forEach(G=>{ if (I[G]) st.o[G] = {p: I[G], dev: ((st.o[G]||{}).dev||[]).filter(x=>x!==I[G])}; });
     const r = qoGerar(c, de, fim, st);
-    qoFoto(); qoAplicar(r.out);
+    qoFoto(); qoAplicar(r.out, b.dataset.mes); ui.qoMes = b.dataset.mes;
     const est = {...c.estados, ...r.estados}; Object.keys(est).sort().slice(0, -120).forEach(k=>delete est[k]); c.estados = est; qoGuardarCfg(c);
     const QO = S.serv.quadroOf; QO.nome = "gerada no sistema"; QO.em = new Date().toISOString();
     if (!(S.serv.listaOf||[]).length) S.serv.listaOf = c.ordem.map(nome=>({nome, grade:""}));

@@ -122,9 +122,12 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - **Escala mensal dos oficiais (gerada)** — página, Servidores do serviço interno › "Gerar a escala dos oficiais" (`qoGerar`,
   `S.serv.geraOf` = ordem de antiguidade, grades, férias/licenças, estado das filas por dia). Regras confirmadas pelo usuário
   (escala assinada de dez/2026): seg–sex uma fila (mais antigo→mais moderno), sáb/dom OUTRA fila (mais moderno→mais antigo),
-  continuam de onde pararam; 1 OF DE DIA por dia; folga no dia seguinte; pula férias/licença/folga/Operações e quem foi pulado
-  entra assim que livre. Oficial de Operações só sáb e dom (um por dia), grade ALFA/BRAVO troca por fim de semana
-  (05-06/12/2026 = BRAVO), na ordem da própria grade (`qoGrade`). Período = semanas inteiras seg–dom; dias já prontos antes do
+  continuam de onde pararam; 1 OF DE DIA por dia; folga no dia seguinte; pula férias/licença/folga/Operações; seg–sex quem foi
+  pulado entra assim que livre; sáb/dom quem foi pulado só fica com o outro dia do MESMO fim de semana. Oficial de Operações só
+  sáb e dom (um por dia), grade ALFA/BRAVO troca por fim de semana (05-06/12/2026 = BRAVO), DE TRÁS PARA FRENTE na ordem da
+  própria grade (`qoGrade`) — tirado da escala assinada. Sem histórico começa como dez/2026 (`QO_INICIO`). Dono de cada dia em
+  `quadroOf.mesDe`: "Gerar de novo" refaz o período do mês; dias de outro mês ficam. Dez/2026 bate com a assinada, menos 26/12
+  (assinada: NÓVOA no lugar de SOUZA FRANCO, véspera de férias) e o que vem depois. Período = semanas inteiras seg–dom; dias já prontos antes do
   dia 1º ficam. Tocar no quadradinho muda (`qoMudar` acerta a folga). Grava em `quadroOf.dias` e `serv.oficiais` (entra na escala). Ainda NÃO no Python.
 - `gerar_dia` reserva os sobreavisos de ontem para a própria função (outra função não pode pegá-los antes).
 - **A página verde também roda no Django** (app `pagina`): `/` entrega `pagina-online/escala.html` com a ponte
