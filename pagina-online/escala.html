@@ -2760,10 +2760,12 @@ function vServico(){
       return `<tr><th class="num">${DIAS_C[parse(d).getDay()]} ${fmt(d)}</th><td>${esc(t)}</td></tr>`; }).join("");
     const aviso = !L.length ? `<p class="muted" style="margin:0">Envie a lista para ver o rodízio.</p>`
       : (!of && c.modo==="grade" && !temGrade) ? `<p class="hint" style="margin:0">Ninguém da lista tem grade A ou B. Mande a lista com a grade de cada um (ex.: “GRADE A”).</p>` : "";
-    return `<details class="recolhe rod"${ui.rodAberto===q ? " open" : ""} data-rod-box="${q}"><summary><b>⚙ Rodízio ${q==="of" ? "do Oficial de Dia" : q==="adj" ? "do Adjunto" : "dos monitores"}</b></summary>
-      <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${campos}</div>${aviso}
+    const corpoRod = `<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${campos}</div>${aviso}
       ${L.length && c.modo!=="nao" ? `<p class="muted" style="margin:8px 0 4px;font-size:.85rem">Próximos dias (entra sozinho na escala; o que você mudar na escala vale mais):</p>
-      <div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}</details>`;
+      <div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}`;
+    if (q==="of" && soOf) return `<div class="rod">${corpoRod}</div>`;   // já está dentro de "Rodízio simples": sem abrir duas vezes
+    return `<details class="recolhe rod"${ui.rodAberto===q ? " open" : ""} data-rod-box="${q}"><summary><b>⚙ Rodízio ${q==="of" ? "do Oficial de Dia" : q==="adj" ? "do Adjunto" : "dos monitores"}</b></summary>
+      ${corpoRod}</details>`;
   };
   const aba = soOf ? "of" : ["of","adj","mon"].includes(ui.servAba) ? ui.servAba : "of";
   if (!soOf) h += `<div class="sv-abas" role="tablist">${[["of","Oficiais"],["adj","Adjuntos"],["mon","Monitores"]].map(([k,t])=>`<button type="button" role="tab" aria-selected="${aba===k}" class="${aba===k?"on":""}" data-sv-aba="${k}">${t}</button>`).join("")}</div>`;
