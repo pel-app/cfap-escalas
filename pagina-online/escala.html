@@ -2229,15 +2229,17 @@ const QO_INICIO = {u:"1º TEN ANNY", f:"2º TEN GALVÃO", ALFA:"1º TEN PRISCILL
 const QO_MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const qoChave = n => String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[º°]/g,"").replace(/\s+/g," ").trim();
 const qoSobrenome = n => qoChave(n).replace(/^(\d\s*)?(TEN(ENTE)?|CAP|MAJ|CEL|ASP)\S*\s*(QOPM\s*)?/,"").trim();
+const qoCurto = n => String(n||"").replace(/^\s*\d*\s*[º°]?\s*(TEN(ENTE)?|CAP|MAJ|CEL|ASP)\S*\s*(QOPM\s*)?/i,"").trim() || String(n||"");   // "2º TEN NÓVOA" → "NÓVOA", para mostrar
 const qoFds = d => { const w = parse(d).getDay(); return w===0 || w===6; };
 function qoCfg(){
   const g = S.serv.geraOf || {};
   const ordem = (Array.isArray(g.ordem) && g.ordem.length) ? g.ordem.slice() : QO_ORDEM_PAD.slice();   // antiguidade passada pelo Chefe do Corpo de Alunos (dez/2026)
   const grades = {}; ordem.forEach(n=>{ const v = (g.grades||{})[n], s = qoSobrenome(n);
     grades[n] = (v==="ALFA" || v==="BRAVO" || v==="-") ? v : QO_BRAVO_PAD.includes(s) ? "BRAVO" : QO_ALFA_PAD.includes(s) ? "ALFA" : "-"; });
-  return {ordem, grades, afast: Array.isArray(g.afast) ? g.afast : QO_AFAST_PAD.slice(), ref: g.ref || QO_REF_OPS, estados: g.estados || {}};
+  return {ordem, grades, afast: Array.isArray(g.afast) ? g.afast : QO_AFAST_PAD.slice(), ref: g.ref || QO_REF_OPS, estados: g.estados || {}, fixos: {...(g.fixos || {})}};
 }
-function qoGuardarCfg(c){ S.serv.geraOf = {...(S.serv.geraOf||{}), ordem: c.ordem, grades: c.grades, afast: c.afast, ref: c.ref, estados: c.estados}; }
+function qoGuardarCfg(c){ const fx = {}, lim = addDias(hoje(), -150); Object.keys(c.fixos||{}).forEach(d=>{ if (d >= lim) fx[d] = c.fixos[d]; });
+  S.serv.geraOf = {...(S.serv.geraOf||{}), ordem: c.ordem, grades: c.grades, afast: c.afast, ref: c.ref, estados: c.estados, fixos: fx}; }
 function qoIdx(c, nome){ const k = qoChave(nome), s = qoSobrenome(nome); let i = c.ordem.findIndex(n=>qoChave(n)===k); if (i<0) i = c.ordem.findIndex(n=>qoSobrenome(n)===s); return i; }
 // a grade tem a ordem dela (a da escala assinada: ALFA VALDEIR, PRISCILLA… / BRAVO JAMILLE, ANNY, KARLLEN, ROMULO…); quem não está nela vai no fim, por antiguidade
 function qoGrade(c, G){ const P = G==="ALFA" ? QO_ALFA_PAD : QO_BRAVO_PAD, pos = n => { const i = P.indexOf(qoSobrenome(n)); return i<0 ? 100 + c.ordem.indexOf(n) : i; };
@@ -2281,6 +2283,7 @@ function qoPegar(L, st, dir, livre){
   let i = L.indexOf(st.p); if (i<0) i = dir>0 ? 0 : L.length-1;
   const pulados = [];
   for (let k=0; k<L.length; k++){ const nm = L[i]; i = (i + dir + L.length) % L.length;
+    const jj = (st.ja||[]).indexOf(nm); if (jj>=0){ st.ja.splice(jj, 1); continue; }   // já tirou fora da vez: passa a vez dele
     if (livre(nm)){ st.p = L[i]; pulados.forEach(x=>{ if (!st.dev.includes(x)) st.dev.push(x); }); return nm; }
     pulados.push(nm); }
   return "";
@@ -2291,12 +2294,19 @@ function qoGerar(c, ini, fim, st0){
   const base = (nm, d) => { const a = qoAfast(c, nm, d); if (a) return a.tipo; if (ofDe(addDias(d,-1))===nm) return "FOLGA"; return qoFds(d) ? "A CARGO DA SEÇÃO" : "EXPED."; };
   const livre = (nm, d) => { const t = (out[d]||{})[nm]; return t==="EXPED." || t==="A CARGO DA SEÇÃO"; };
   const montar = d => { const x = {}; L.forEach(nm=>{ x[nm] = base(nm, d); }); out[d] = x; };
+  /* troca feita à mão (c.fixos[dia] = {nome, modo}): "so" = só aquele dia, a fila anda como antes; "troca" = quem entrou conta como já
+     tirado (é pulado na vez dele) e quem saiu perde a vez; "extra" = dia escolhido para quem perdeu a vez, a fila não anda */
+  const pegar = (q, dir, d) => { const fx = (c.fixos||{})[d], y = fx ? (L[qoIdx(c, fx.nome)] || fx.nome) : "";
+    if (fx && fx.modo==="extra"){ q.dev = q.dev.filter(n=>n!==y); return y; }
+    const of = qoPegar(L, q, dir, nm=>livre(nm, d)); if (!fx || !y || y===of) return of;
+    if (fx.modo==="troca"){ if (q.dev.includes(y)) q.dev = q.dev.filter(n=>n!==y); else (q.ja = q.ja || []).push(y); }
+    return y; };
   for (let d = ini; d <= fim; d = addDias(d, 1)){
     if (out[d]) continue;
-    if (!qoFds(d)){ montar(d); const of = qoPegar(L, st.u, 1, nm=>livre(nm, d)); if (of) out[d][of] = "OF DE DIA"; estados[d] = JSON.parse(JSON.stringify(st)); continue; }
+    if (!qoFds(d)){ montar(d); const of = pegar(st.u, 1, d); if (of) out[d][of] = "OF DE DIA"; estados[d] = JSON.parse(JSON.stringify(st)); continue; }
     const dias = parse(d).getDay()===6 && addDias(d,1) <= fim ? [d, addDias(d,1)] : [d];
     st.f.dev = []; Object.values(st.o).forEach(o=>{ o.dev = []; });   // no fim de semana, quem é pulado só troca de dia dentro do mesmo fim de semana
-    dias.forEach(x=>{ montar(x); const of = qoPegar(L, st.f, -1, nm=>livre(nm, x)); if (of) out[x][of] = "OF DE DIA"; });
+    dias.forEach(x=>{ montar(x); const of = pegar(st.f, -1, x); if (of) out[x][of] = "OF DE DIA"; });
     const G = qoGradeDoFds(c, d), GL = qoGrade(c, G), fds = parse(d).getDay()===6 ? [d, addDias(d,1)] : [addDias(d,-1), d];
     st.o[G] = st.o[G] || {p: GL[GL.length-1] || "", dev: []};
     // Oficial de Operações: quem escala ESCOLHE (pedido do usuário); gerar de novo mantém a escolha já feita, se a pessoa ainda estiver livre
@@ -2331,6 +2341,32 @@ function qoMudar(d, nome, t){
   } else if (sitOf(x[nome])==="of" && y && sitOf(y[nome])==="folga") y[nome] = normal(amanha);   // deixou de ser Oficial de Dia: sai a folga de amanhã
   x[nome] = t; mud[d] = x; if (y) mud[amanha] = y;
   qoFoto(); qoAplicar(mud);
+  const fx = c.fixos[d];   // a troca fica guardada: gerar de novo não desfaz
+  if (sitOf(t)==="of") c.fixos[d] = {nome, modo: fx && qoIdx(c, fx.nome)===qoIdx(c, nome) ? fx.modo : "so"};
+  else if (fx && qoIdx(c, fx.nome)===qoIdx(c, nome)) delete c.fixos[d];
+  qoGuardarCfg(c);
+}
+// refaz pela regra os dias depois de uma troca (do sábado, se foi no fim de semana), até o último dia seguido que já existe
+function qoRefazer(d){
+  const c = qoCfg(), Q = (S.serv.quadroOf||{}).dias||{}, sab = parse(d).getDay()===0 ? addDias(d,-1) : d, ini = qoFds(d) && Q[sab] ? sab : d;
+  let fim = ini; while (Q[addDias(fim, 1)]) fim = addDias(fim, 1);
+  const r = qoGerar(c, ini, fim, qoEstado(c, ini));
+  qoAplicar(r.out); const est = {...c.estados, ...r.estados}; Object.keys(est).sort().slice(0, -120).forEach(k=>delete est[k]); c.estados = est; qoGuardarCfg(c);
+  return {ini, fim};
+}
+// caixa que aparece depois de trocar o Oficial de Dia: continuar a sequência ou escolher o dia de quem perdeu a vez
+function vDepois(c){
+  const D = ui.qoDepois; if (!D) return "";
+  const Q = (S.serv.quadroOf||{}).dias||{}, ate = addDias(D.d, 60), dias = {fds:[], sem:[]};
+  for (let x = addDias(D.d, 1); x <= ate; x = addDias(x, 1)){ if (qoAfast(c, D.velho, x) || (c.fixos[x] && c.fixos[x].modo==="extra")) continue;
+    const k = Object.keys(Q[x]||{}).find(k=>qoIdx(c,k)===qoIdx(c,D.velho)); if (k && sitOf(Q[x][k])==="of") continue;
+    (qoFds(x) ? dias.fds : dias.sem).push(`<option value="${x}">${DIAS_C[parse(x).getDay()]} ${fmt(x)}</option>`); }
+  const v = esc(qoCurto(D.velho)), n = esc(qoCurto(D.novo));
+  return `<div class="qo-escolha qo-depois" role="group" aria-label="E os dias seguintes?"><b>${n} ficou de Oficial de Dia em ${fmt(D.d)} no lugar de ${v}. E os dias seguintes?</b>
+    <button type="button" class="btn sm" data-qo-act="dep-seguir">Continuar a sequência</button>
+    <p class="hint" style="margin:0">${n} conta como já tirado (é pulado quando chegar a vez dele) e ${v} perde a vez. Os dias seguintes são refeitos pela regra.</p>
+    <div class="field"><label>Ou escolha o dia em que ${v} vai tirar</label><select data-qo-depdia><option value="">— escolher o dia —</option>${dias.fds.length ? `<optgroup label="Sábados e domingos">${dias.fds.join("")}</optgroup>` : ""}${dias.sem.length ? `<optgroup label="Segunda a sexta">${dias.sem.join("")}</optgroup>` : ""}</select></div>
+    <button type="button" class="btn ghost sm" data-qo-act="dep-so">Só trocar este dia (não mexer nos outros)</button></div>`;
 }
 // Operações: uma caixinha por sábado e domingo, só com quem está livre (primeiro a grade do fim de semana)
 function qoOpsLivres(c, d){
@@ -2377,6 +2413,7 @@ function vQuadroMes(c){
       h += `<div class="qo-escolha" role="group" aria-label="Mudar ${esc(sel.n)} em ${fmt(sel.d)}"><b>${esc(sel.n)} · ${DIAS_C[parse(sel.d).getDay()]} ${fmt(sel.d)}</b>
         <div class="qo-ops">${qoOpcoes(sel.d).map(o=>`<button type="button" class="btn sm${o===t?"":" ghost"}" data-qo-act="sit" data-t="${esc(o)}">${esc(o)}</button>`).join("")}</div>
         <form class="toolbar" data-qo-outro style="margin:0"><input name="t" placeholder="Outro (ex.: CURSO)" aria-label="Outra situação" style="flex:1;min-width:0"><button class="btn ghost sm" type="submit">Usar</button><button type="button" class="btn ghost sm" data-qo-act="fechar">Fechar</button></form></div>`; }
+    if (ui.qoDepois && sem.includes(ui.qoDepois.d)) h += vDepois(c);
   }
   return h + `<p class="muted" style="margin:0;font-size:.85rem">Toque num quadradinho para mudar. Trocar o Oficial de Dia já acerta a folga do dia seguinte.</p>`;
 }
@@ -2411,7 +2448,7 @@ function vGerarOf(){
       <p class="muted" style="margin:0;font-size:.85rem">Grade de Operações no fim de semana de ${fmt(parse(de).getDay()===0 ? addDias(de,-1) : addDias(de, (6-parse(de).getDay()+7)%7))}: ${qoGradeDoFds(c, parse(de).getDay()===0 ? addDias(de,-1) : addDias(de, (6-parse(de).getDay()+7)%7))}.</p></details>
     <div class="toolbar"><button class="btn grande" data-qo-act="gerar" data-de="${de}" data-fim="${p.fim}" data-mes="${mes}"${temDepois ? " data-armar" : ""}>${temDepois ? "Gerar de novo" : "Gerar"} a escala de ${nomeMes}</button>
       ${(ui.qoHist||[]).length ? `<button class="btn ghost" data-qo-act="desfazer">↩ Desfazer</button>` : ""}</div>
-    ${temDepois ? `<p class="hint" style="margin:0">Já tem escala de ${fmt(de)} em diante: gerar de novo troca esses dias.</p>` : ""}
+    ${temDepois ? `<p class="hint" style="margin:0">Já tem escala de ${fmt(de)} em diante: gerar de novo troca esses dias.${Object.keys(c.fixos).some(d=>d>=de && d<=p.fim) ? " As trocas de Oficial de Dia feitas à mão continuam." : ""}</p>` : ""}
   </div>`;
 }
 document.addEventListener("click", ev=>{ const b = ev.target.closest("[data-qo-act]"); if (!b || !podeEscrever) return;
@@ -2421,7 +2458,13 @@ async function qoClique(b){
   if (act==="cel"){ const s = ui.qoSel || {}; ui.qoSel = (s.d===b.dataset.d && s.n===b.dataset.n) ? null : {d: b.dataset.d, n: b.dataset.n}; render();
     const e = document.querySelector(".qo-escolha"); if (e) e.scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
   if (act==="fechar"){ ui.qoSel = null; render(); return; }
-  if (act==="sit" && ui.qoSel){ const {d, n} = ui.qoSel; qoMudar(d, n, b.dataset.t); ui.qoSel = null; await qoSalvar(`${n} em ${fmt(d)}: ${b.dataset.t}.`); render(); return; }
+  if (act==="sit" && ui.qoSel){ const {d, n} = ui.qoSel, x = ((S.serv.quadroOf||{}).dias||{})[d] || {}, velho = Object.keys(x).find(k=>k!==n && sitOf(x[k])==="of");
+    qoMudar(d, n, b.dataset.t); ui.qoSel = null; ui.qoDepois = sitOf(b.dataset.t)==="of" && velho ? {d, novo: n, velho} : null;
+    await qoSalvar(`${n} em ${fmt(d)}: ${b.dataset.t}.`); render();
+    const e = document.querySelector(".qo-depois"); if (e) e.scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
+  if (act==="dep-so"){ ui.qoDepois = null; flash("Só esse dia foi trocado."); render(); return; }
+  if (act==="dep-seguir" && ui.qoDepois){ const D = ui.qoDepois; qoFoto(); c.fixos[D.d] = {nome: D.novo, modo:"troca"}; qoGuardarCfg(c); const r = qoRefazer(D.d); ui.qoDepois = null;
+    await qoSalvar(`Sequência continuada: ${qoCurto(D.novo)} conta como já tirado. Refeito de ${fmt(addDias(D.d,1))} a ${fmt(r.fim)}.`); render(); return; }
   if (act==="desfazer"){ const a = (ui.qoHist||[]).pop(); if (a){ Object.assign(S.serv, JSON.parse(a)); try { await salvarServ(); flash("Desfeito."); } catch(_){ flash("Não foi possível desfazer. Tente de novo.", "crit"); } } render(); return; }
   if (act==="gerar"){
     if (b.hasAttribute("data-armar") && !b.hasAttribute("data-armed")){ const t = b.textContent; b.setAttribute("data-armed",""); b.textContent = "Toque de novo para trocar os dias que já existem";
@@ -2448,6 +2491,9 @@ document.addEventListener("keydown", ev=>{ const el = ev.target.closest && ev.ta
 document.addEventListener("change", async ev=>{
   const t = ev.target; if (!t.matches || !podeEscrever) return;
   if (t.matches("[data-qo-mes]")){ if (t.value){ ui.qoMes = t.value; ui.qoIni = null; ui.qoSel = null; render(); } return; }
+  if (t.matches("[data-qo-depdia]") && t.value && ui.qoDepois){ const D = ui.qoDepois, e = t.value, c = qoCfg(); qoFoto();
+    c.fixos[D.d] = {nome: D.novo, modo:"troca"}; c.fixos[e] = {nome: D.velho, modo:"extra"}; qoGuardarCfg(c); const r = qoRefazer(D.d); ui.qoDepois = null;
+    await qoSalvar(e <= r.fim ? `${qoCurto(D.velho)} tira em ${fmt(e)} e a sequência continua depois. Refeito de ${fmt(addDias(D.d,1))} a ${fmt(r.fim)}.` : `${qoCurto(D.velho)} tira em ${fmt(e)} (entra quando gerar esse mês). Refeito de ${fmt(addDias(D.d,1))} a ${fmt(r.fim)}.`); render(); return; }
   if (t.matches("[data-qo-ops]")){ const d = t.dataset.qoOps; qoOps(d, t.value); await qoSalvar(t.value ? `Oficial de Operações em ${fmt(d)}: ${t.value}.` : `Oficial de Operações de ${fmt(d)} tirado.`); render(); return; }
   if (t.matches("[data-qo-ini]")){ ui.qoIni = {...(ui.qoIni||{}), [t.dataset.qoIni]: t.value}; render(); return; }
   const c = qoCfg();
