@@ -119,7 +119,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - **Quadro de Missões** (monitores; aba **Missões** da página, `cfap/missoes`): um quadro por dia, GU troca todo dia
   (ref 10/12/2026 = BRAVO, 11/12 = ALFA). Dia novo copia o último quadro da mesma GU (extras "só neste dia" não passam);
   Oficial de Dia vem de `servDia`. Gera hoje e amanhã sozinho (`qmAuto`); ajuste tocando na linha do documento; PDF em `montarQM`.
-- **Aba Escala = todas as escalas** (pedido do usuário): `#escalas` (`vEscalas`) mostra 3 cartões com atalhos — Serviço interno
+- **Aba Escala = todas as escalas** (pedido do usuário): `#escalas` (`vEscalas`) mostra as 3 escalas do sistema com os nomes oficiais (Escala de Expediente e Serviço Interno CFP, Escala de Oficial de Dia, Quadro de Missões) e atalhos — Serviço interno
   (alunos: abrir hoje/amanhã → `#documento`, PDF de hoje, todos os dias), Oficial de Dia (`#escala-of` = `vServico` com `soOf`: quadro do mês,
   Operações e "Adicionar dados e configurar escala"; PDF do mês; Ver e mudar) e Quadro de Missões (`#missoes`; a aba Missões saiu do menu).
   Servidores do serviço interno ficou só com Adjuntos | Monitores.

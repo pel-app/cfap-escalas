@@ -2904,15 +2904,15 @@ function vEscalas(){
   const cartao = (ic, tit, sub, linhas, bts) => `<section class="panel esc-card"><div class="esc-cab"><span class="esc-ic" aria-hidden="true">${ic}</span><div><h2>${tit}</h2><small>${sub}</small></div></div>
     <div class="esc-linhas">${linhas}</div><div class="esc-bts">${bts}</div></section>`;
   const linha = (rot, txt, pill) => `<div><span class="muted">${rot}</span> ${txt}${pill ? ` <span class="pill ${pill[1]}">${pill[0]}</span>` : ""}</div>`;
-  return `<div class="pagehead"><h1>Escalas</h1></div><p class="hint" style="margin:-6px 0 12px">Escolha a escala. Os botões de cada uma já fazem o mais usado.</p>
+  return `<div class="pagehead"><h1>Escalas</h1></div><p class="hint" style="margin:-6px 0 12px">As 3 escalas geradas no sistema. Escolha uma; os botões já fazem o mais usado.</p>
   <div class="esc-cards">
-  ${cartao("▤", "Serviço interno (alunos)", "uma por dia · o documento oficial",
+  ${cartao("▤", "Escala de Expediente e Serviço Interno CFP", "uma por dia · alunos",
     linha("Hoje:", "", [sH, cH]) + linha("Amanhã:", "", [sA, cA]),
     `<button class="btn" data-esc-act="doc" data-d="${d}">Abrir a de hoje</button><button class="btn ghost" data-esc-act="doc" data-d="${am}">Abrir a de amanhã</button>${e ? `<button class="btn ghost" data-esc-act="doc-pdf" data-d="${d}">⬇ PDF de hoje</button>` : ""}<a class="btn ghost" href="#escala">Todos os dias</a>`)}
-  ${cartao("★", "Oficial de Dia (oficiais)", `uma por mês · ${x.nomeMes}`,
+  ${cartao("★", "Escala de Oficial de Dia", `uma por mês · oficiais · ${x.nomeMes}`,
     linha("Hoje:", `<b>${esc(ofH && ofH.of.join(", ") || "—")}</b>`) + linha("Amanhã:", `<b>${esc(ofA && ofA.of.join(", ") || "—")}</b>`) + linha("Mês:", "", x.feito ? ["Pronta","ok"] : ["Não gerada","warn"]),
     `<a class="btn" href="#escala-of">${x.feito ? "Abrir e ajustar" : "Abrir e gerar"}</a>${x.feito ? `<button class="btn ghost" data-qo-act="pdf" data-mes="${x.mes}">⬇ PDF do mês</button>` : ""}<button class="btn ghost" data-esc-act="of-ver">Ver e mudar a escala</button>`)}
-  ${cartao("⚑", "Quadro de Missões", "um por dia · GU " + qmGu(d) + " hoje",
+  ${cartao("⚑", "Quadro de Missões", "um por dia · monitores · GU " + qmGu(d) + " hoje",
     linha("Hoje:", "", [mH, mcH]) + linha("Amanhã:", "", [mA, mcA]),
     `<button class="btn" data-esc-act="mis" data-d="${d}">Abrir o de hoje</button><button class="btn ghost" data-esc-act="mis" data-d="${am}">Abrir o de amanhã</button>${qH ? `<button class="btn ghost" data-esc-act="mis-pdf" data-d="${d}">⬇ PDF de hoje</button>` : ""}`)}
   </div>`;
