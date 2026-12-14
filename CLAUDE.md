@@ -124,9 +124,9 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   (escala assinada de dez/2026): seg–sex uma fila (mais antigo→mais moderno), sáb/dom OUTRA fila (mais moderno→mais antigo),
   continuam de onde pararam; 1 OF DE DIA por dia; folga no dia seguinte; pula férias/licença/folga/Operações; seg–sex quem foi
   pulado entra assim que livre; sáb/dom quem foi pulado só fica com o outro dia do MESMO fim de semana. Oficial de Operações (só
-  sáb e dom, um por dia) é ESCOLHIDO por quem escala (pedido do usuário): uma caixinha por dia (`vOpsFds`/`qoOps`), só com
-  quem está livre, grade do fim de semana primeiro (ALFA/BRAVO troca por fim de semana, 05-06/12/2026 = BRAVO); gerar de novo
-  mantém a escolha. Oficial de Dia segue automático no rodízio do documento (usuário confirmou; sem regra de "véspera de férias"). Sem histórico começa como dez/2026 (`QO_INICIO`). Dono de cada dia em
+  sáb e dom, um por dia) é AUTOMÁTICO de novo (pedido do usuário, depois de ter sido escolhido): uma grade por fim de semana
+  (ALFA/BRAVO troca por fim de semana, 05-06/12/2026 = BRAVO), pula afastado ou OF de Dia no fim de semana; bate com a assinada.
+  Caixinha por dia (`vOpsFds`/`qoOps`) para TROCAR por outro livre; a troca fica em `geraOf.fixosOps` ("-" = ninguém) e vale ao gerar de novo. Oficial de Dia segue automático no rodízio do documento (usuário confirmou; sem regra de "véspera de férias"). Sem histórico começa como dez/2026 (`QO_INICIO`). Dono de cada dia em
   `quadroOf.mesDe`: "Gerar de novo" refaz o período do mês; dias de outro mês ficam. Dez/2026 bate com a assinada, menos 26/12
   (assinada: NÓVOA no lugar de SOUZA FRANCO, véspera de férias) e o que vem depois. Período = semanas inteiras seg–dom; dias já prontos antes do
   dia 1º ficam. Tocar no quadradinho muda (`qoMudar` acerta a folga). Trocar o Oficial de Dia à mão abre a caixa "E os dias seguintes?" (`vDepois`): **Continuar a sequência** (quem entrou conta como já tirado e é pulado na vez dele, quem saiu perde a vez — como a assinada em 26/12), **escolher o dia** de quem saiu, ou só aquele dia. Trocas ficam em `geraOf.fixos` {dia:{nome, modo: so|troca|extra}} e valem ao gerar de novo (`qoRefazer`, fila `ja`). Grava em `quadroOf.dias` e `serv.oficiais` (entra na escala). Botão "Baixar PDF da escala de <mês>" (`montarQO`/`qoBaixar`): A4, layout da assinada (uma tabela por semana, duas por página, cores medidas; no fim OBS com férias/licenças do período e as grades ALFA/BRAVO). Ainda NÃO no Python.

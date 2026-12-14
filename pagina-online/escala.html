@@ -2213,8 +2213,8 @@ function oficiaisNoDia(d){
    - pula quem está de férias, licença, folga ou de Operações; seg-sex: quem foi pulado entra assim que ficar disponível
      (na frente); sáb/dom: quem foi pulado só fica com o outro dia do MESMO fim de semana (senão perde a vez) — assim está
      na escala assinada;
-   - Oficial de Operações: ESCOLHIDO por quem escala (pedido do usuário, dez/2026; `vOpsFds`); abaixo, a regra que valia antes
-     e que fica só como referência: só sáb e dom (um em cada dia); a grade (ALFA/BRAVO) troca a cada fim de semana
+   - Oficial de Operações: AUTOMÁTICO de novo (pedido do usuário, dez/2026), e quem escala troca por outro se precisar (`vOpsFds`,
+     troca guardada em geraOf.fixosOps): só sáb e dom (um em cada dia); a grade (ALFA/BRAVO) troca a cada fim de semana
      (05-06/12/2026 = BRAVO); dentro da grade anda de trás para frente (na escala assinada: BRAVO 05 ANNY, 06 KARLLEN,
      19 NÓVOA, 20 DANILO, 02/01 ROMULO, 03/01 KARLLEN; ALFA 12 PRISCILLA, 13 VALDEIR, 26 SANTIAGO, 27 YOUSSEF), continuando;
      pula afastado, de folga ou de Oficial de Dia naquele fim de semana. Qualquer dia pode ser trocado à mão depois. */
@@ -2236,10 +2236,10 @@ function qoCfg(){
   const ordem = (Array.isArray(g.ordem) && g.ordem.length) ? g.ordem.slice() : QO_ORDEM_PAD.slice();   // antiguidade passada pelo Chefe do Corpo de Alunos (dez/2026)
   const grades = {}; ordem.forEach(n=>{ const v = (g.grades||{})[n], s = qoSobrenome(n);
     grades[n] = (v==="ALFA" || v==="BRAVO" || v==="-") ? v : QO_BRAVO_PAD.includes(s) ? "BRAVO" : QO_ALFA_PAD.includes(s) ? "ALFA" : "-"; });
-  return {ordem, grades, afast: Array.isArray(g.afast) ? g.afast : QO_AFAST_PAD.slice(), ref: g.ref || QO_REF_OPS, estados: g.estados || {}, fixos: {...(g.fixos || {})}};
+  return {ordem, grades, afast: Array.isArray(g.afast) ? g.afast : QO_AFAST_PAD.slice(), ref: g.ref || QO_REF_OPS, estados: g.estados || {}, fixos: {...(g.fixos || {})}, fixosOps: {...(g.fixosOps || {})}};
 }
-function qoGuardarCfg(c){ const fx = {}, lim = addDias(hoje(), -150); Object.keys(c.fixos||{}).forEach(d=>{ if (d >= lim) fx[d] = c.fixos[d]; });
-  S.serv.geraOf = {...(S.serv.geraOf||{}), ordem: c.ordem, grades: c.grades, afast: c.afast, ref: c.ref, estados: c.estados, fixos: fx}; }
+function qoGuardarCfg(c){ const fx = {}, fo = {}, lim = addDias(hoje(), -150); Object.keys(c.fixos||{}).forEach(d=>{ if (d >= lim) fx[d] = c.fixos[d]; }); Object.keys(c.fixosOps||{}).forEach(d=>{ if (d >= lim) fo[d] = c.fixosOps[d]; });
+  S.serv.geraOf = {...(S.serv.geraOf||{}), ordem: c.ordem, grades: c.grades, afast: c.afast, ref: c.ref, estados: c.estados, fixos: fx, fixosOps: fo}; }
 function qoIdx(c, nome){ const k = qoChave(nome), s = qoSobrenome(nome); let i = c.ordem.findIndex(n=>qoChave(n)===k); if (i<0) i = c.ordem.findIndex(n=>qoSobrenome(n)===s); return i; }
 // a grade tem a ordem dela (a da escala assinada: ALFA VALDEIR, PRISCILLA… / BRAVO JAMILLE, ANNY, KARLLEN, ROMULO…); quem não está nela vai no fim, por antiguidade
 function qoGrade(c, G){ const P = G==="ALFA" ? QO_ALFA_PAD : QO_BRAVO_PAD, pos = n => { const i = P.indexOf(qoSobrenome(n)); return i<0 ? 100 + c.ordem.indexOf(n) : i; };
@@ -2309,9 +2309,10 @@ function qoGerar(c, ini, fim, st0){
     dias.forEach(x=>{ montar(x); const of = pegar(st.f, -1, x); if (of) out[x][of] = "OF DE DIA"; });
     const G = qoGradeDoFds(c, d), GL = qoGrade(c, G), fds = parse(d).getDay()===6 ? [d, addDias(d,1)] : [addDias(d,-1), d];
     st.o[G] = st.o[G] || {p: GL[GL.length-1] || "", dev: []};
-    // Oficial de Operações: quem escala ESCOLHE (pedido do usuário); gerar de novo mantém a escolha já feita, se a pessoa ainda estiver livre
-    dias.forEach(x=>{ const ant = Q[x] || {}, op = Object.keys(ant).find(nm=>/OPERA/.test(ant[nm]||"")), k = op ? L[qoIdx(c, op)] : "";
-      if (k && livre(k, x) && !fds.some(y=>ofDe(y)===k) && !fds.some(y=>y!==x && /OPERA/.test(((out[y]||{})[k])||""))) out[x][k] = ant[op]; });
+    // Oficial de Operações: automático pela grade do fim de semana; a troca feita à mão (fixosOps) vale, se a pessoa estiver livre
+    const podeOps = (nm, x) => livre(nm, x) && !fds.some(y=>ofDe(y)===nm) && !fds.some(y=>y!==x && /OPERA/.test(((out[y]||{})[nm])||""));
+    dias.forEach(x=>{ const auto = qoPegar(GL, st.o[G], -1, nm=>podeOps(nm, x)), fx = (c.fixosOps||{})[x], k = fx ? (L[qoIdx(c, fx)] || "") : "";
+      const op = fx==="-" ? "" : (k && podeOps(k, x)) ? k : auto; if (op) out[x][op] = `${G} – OF DE OPERAÇÕES`; });
     st.f.dev = []; Object.values(st.o).forEach(o=>{ o.dev = []; });
     dias.forEach(x=>{ estados[x] = JSON.parse(JSON.stringify(st)); });
   }
@@ -2386,16 +2387,16 @@ function vOpsFds(c){
     const livres = qoOpsLivres(c, d), daGrade = qoGrade(c, G).filter(n=>livres.includes(n)), outros = livres.filter(n=>!daGrade.includes(n));
     const op = l => l.map(n=>`<option${n===at?" selected":""}>${esc(n)}</option>`).join("");
     return `<div class="field qo-op${at?"":" qo-falta"}"><label>${DIAS_C[parse(d).getDay()]} ${fmt(d)} <span class="pill info">${G}</span></label>
-      <select data-qo-ops="${d}"${podeEscrever?"":" disabled"}><option value="">— escolher —</option>${daGrade.length ? `<optgroup label="Grade ${G}">${op(daGrade)}</optgroup>` : ""}${outros.length ? `<optgroup label="Outros livres">${op(outros)}</optgroup>` : ""}</select></div>`; }).join("");
-  return `<div class="qo-ops-box"><h3 style="margin:0">Oficial de Operações <small class="muted">(você escolhe)</small></h3>
-    <p class="hint" style="margin:0">${falta ? `<b>Falta escolher ${falta} dia${falta>1?"s":""}.</b> ` : "Todos escolhidos. "}Só aparecem os oficiais livres no dia (sem Oficial de Dia, folga, férias ou licença no fim de semana). A grade de cada fim de semana vem primeiro.</p>
+      <select data-qo-ops="${d}"${podeEscrever?"":" disabled"}><option value="">— ninguém —</option>${daGrade.length ? `<optgroup label="Grade ${G}">${op(daGrade)}</optgroup>` : ""}${outros.length ? `<optgroup label="Outros livres">${op(outros)}</optgroup>` : ""}</select></div>`; }).join("");
+  return `<div class="qo-ops-box"><h3 style="margin:0">Oficial de Operações <small class="muted">(automático)</small></h3>
+    <p class="hint" style="margin:0">${falta ? `<b>${falta} dia${falta>1?"s":""} sem Oficial de Operações</b> — toque em “Gerar de novo” para preencher ou escolha abaixo. ` : ""}Sai sozinho: uma grade por fim de semana; quem está afastado ou de Oficial de Dia no fim de semana é pulado. Para trocar, é só escolher outro (só aparecem os livres).</p>
     <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${linhas}</div></div>`;
 }
 function qoOps(d, nome){
   const c = qoCfg(), Q = (S.serv.quadroOf||{}).dias||{}, x = {...(Q[d]||{})}, G = qoGradeDoFds(c, d);
   Object.keys(x).forEach(k=>{ if (/OPERA/.test(x[k]||"")) x[k] = qoFds(d) ? "A CARGO DA SEÇÃO" : "EXPED."; });
   if (nome){ const k = Object.keys(x).find(k=>qoIdx(c,k)===qoIdx(c,nome)) || nome; x[k] = `${G} – OF DE OPERAÇÕES`; }
-  qoFoto(); qoAplicar({[d]: x});
+  qoFoto(); qoAplicar({[d]: x}); c.fixosOps[d] = nome || "-"; qoGuardarCfg(c);   // a troca fica guardada: gerar de novo não desfaz
 }
 function vQuadroMes(c){
   const Q = (S.serv.quadroOf||{}).dias||{}, mes = ui.qoMes || qoMesPadrao(), p = qoPeriodo(mes), sel = ui.qoSel || {};
