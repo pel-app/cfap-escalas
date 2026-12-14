@@ -97,6 +97,9 @@ main.wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:18px}
 .flash.warn{border-left-color:var(--warn)}.flash.crit{border-left-color:var(--crit)}.flash.info{border-left-color:var(--info)}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.neg-lin{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bt-neg{padding:3px 10px;min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text,inherit);font-size:.8rem;cursor:pointer;white-space:nowrap}
+.bt-neg b{font-weight:800;margin-right:2px}
 .field label{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
 .field input,.field select,.field textarea{padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:0;width:100%}
 .field textarea{resize:vertical}
@@ -1138,6 +1141,11 @@ async function geracaoAutomatica(){
 const DIAS_ARQ = ["DOMINGO","SEGUNDA-FEIRA","TERCA-FEIRA","QUARTA-FEIRA","QUINTA-FEIRA","SEXTA-FEIRA","SABADO"];
 function turmaCurta(d){ const m = String((S.cfg && S.cfg.turma) || "").match(/(\d{4})\s*\/\s*(\d{2,4})/); return m ? `${m[1]}.${m[2].slice(-2)}` : `${d.getFullYear()}.${String(d.getFullYear()+1).slice(2)}`; }
 function nomeArquivo(data){ const d=parse(data); return `ESCALA DE SERVICO INTERNO CFP ${turmaCurta(d)} - ${pad(d.getDate())}.${pad(d.getMonth()+1)}.${String(d.getFullYear()).slice(2)} (${DIAS_ARQ[d.getDay()]}).pdf`; }
+// *palavra* = palavra em negrito (Configurações da escala: cabeçalho, quem assina, cargo)
+function partesNeg(t, base){ const out = []; String(t||"").split(/(\*[^*\n]+\*)/).forEach(s=>{ if (!s) return; const m = /^\*([^*\n]+)\*$/.exec(s); out.push(m ? {t:m[1], b:true} : {t:s, b:!!base}); }); return out; }
+function htmlNeg(t, base){ return partesNeg(t, base).map(x=>x.b && !base ? `<b>${esc(x.t)}</b>` : !x.b && base ? `<span style="font-weight:400">${esc(x.t)}</span>` : esc(x.t)).join(""); }
+function pdfTextoNeg(doc, t, xc, y, base){ const ps = partesNeg(t, base), w = ps.map(x=>{ doc.setFont("helvetica", x.b?"bold":"normal"); return doc.getTextWidth(x.t); });
+  let x = xc - w.reduce((a,b)=>a+b,0)/2; ps.forEach((p,i)=>{ doc.setFont("helvetica", p.b?"bold":"normal"); doc.text(p.t, x, y); x += w[i]; }); doc.setFont("helvetica","normal"); }
 function montarPDF(e, escala){
   // Reproduz o documento oficial (feito em Excel): moldura em volta de tudo, linhas compactas,
   // mesmas cores e larguras de coluna do PDF de 30/11.
@@ -1159,7 +1167,7 @@ function montarPDF(e, escala){
   const linhas = cfg.cabecalho.split("\n").filter(Boolean);
   const passo = 9.27*PT*k;
   doc.setTextColor(0);
-  linhas.forEach((l,i)=>{ doc.setFont("helvetica", i===linhas.length-1 ? "bold":"normal"); doc.setFontSize(7.6*k); doc.text(l, X0 + LARG/2, Y0 + 8.3*PT*k + i*passo, {align:"center"}); });
+  linhas.forEach((l,i)=>{ doc.setFontSize(7.6*k); pdfTextoNeg(doc, l, X0 + LARG/2, Y0 + 8.3*PT*k + i*passo, i===linhas.length-1); });
   const altCab = Math.max(linhas.length*passo, 37*PT*k);
   const brasao = (img, lado) => { try { const pr = doc.getImageProperties(img), h = lado==="esq" ? altCab + 1.2*PT : altCab - 1.2*PT, w = h * pr.width / pr.height;
       doc.addImage(img, "PNG", lado==="esq" ? X0 - 0.5*PT : X0 + LARG - 9.8*PT - w, lado==="esq" ? Y0 - 0.5*PT : Y0 + 0.5*PT, w, h); } catch(_){} };
@@ -1184,8 +1192,8 @@ function montarPDF(e, escala){
   const fimTab = doc.lastAutoTable.finalY;
   const yAss = fimTab + 27.1*PT*k;
   doc.setFont("helvetica","normal"); doc.setFontSize(5.6*k); doc.setTextColor(0);
-  doc.text(cfg.assinante || "________________________________", X0 + LARG/2, yAss, {align:"center"});
-  doc.text(cfg.cargo || "", X0 + LARG/2, yAss + 7*PT*k, {align:"center"});
+  pdfTextoNeg(doc, cfg.assinante || "________________________________", X0 + LARG/2, yAss, false);
+  pdfTextoNeg(doc, cfg.cargo || "", X0 + LARG/2, yAss + 7*PT*k, false);
   const Y1 = fimTab + 35*PT*k;
   doc.setDrawColor(0); doc.setLineWidth(0.5*PT);
   doc.rect(X0, Y0, LARG, Y1 - Y0);                       // moldura em volta de tudo
@@ -3395,12 +3403,12 @@ function vAjustes(){
   return `<div class="pagehead"><h1>Configurações da escala</h1><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>
   
   <section class="panel"><h2>Documento da escala</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-    <div class="field" style="grid-column:1/-1"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito)</label><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div>
+    <div class="field" style="grid-column:1/-1"><div class="neg-lin"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito)</label><button type="button" class="bt-neg" data-neg="c-cab" title="Negrito: marque a palavra e toque aqui"${dis}><b>N</b> Negrito</button></div><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div>
     <div class="field"><label for="c-tit">Título</label><input id="c-tit" value="${esc(c.titulo)}" data-cfg="titulo"${dis}></div>
     <div class="field"><label for="c-tur">Turma</label><input id="c-tur" value="${esc(c.turma)}" data-cfg="turma"${dis}></div>
     <div class="field"><label for="c-esc">Escalante</label><input id="c-esc" value="${esc(c.escalante)}" placeholder="SD PM NOME" data-cfg="escalante"${dis}></div>
-    <div class="field"><label for="c-ass">Quem assina</label><input id="c-ass" value="${esc(c.assinante)}" placeholder="NOME COMPLETO - CAP QOPM RG ..." data-cfg="assinante"${dis}></div>
-    <div class="field"><label for="c-car">Cargo de quem assina</label><input id="c-car" value="${esc(c.cargo)}" data-cfg="cargo"${dis}></div>
+    <div class="field"><div class="neg-lin"><label for="c-ass">Quem assina</label><button type="button" class="bt-neg" data-neg="c-ass" title="Negrito: marque a palavra e toque aqui"${dis}><b>N</b> Negrito</button></div><input id="c-ass" value="${esc(c.assinante)}" placeholder="NOME COMPLETO - CAP QOPM RG ..." data-cfg="assinante"${dis}></div>
+    <div class="field"><div class="neg-lin"><label for="c-car">Cargo de quem assina</label><button type="button" class="bt-neg" data-neg="c-car" title="Negrito: marque a palavra e toque aqui"${dis}><b>N</b> Negrito</button></div><input id="c-car" value="${esc(c.cargo)}" data-cfg="cargo"${dis}></div>
   </div>
   <div class="cols2">
     <div class="field"><label for="b-esq">Brasão da esquerda (PNG/JPG)</label><input type="file" id="b-esq" accept="image/*" data-chg="brasao" data-lado="esq"${dis}>${S.bras.esq?`<img src="${S.bras.esq}" alt="Brasão da esquerda" style="height:56px;width:auto;margin-top:6px">`:""}</div>
@@ -3640,6 +3648,21 @@ document.addEventListener("click", async ev=>{
   render();
 });
 let tCfg = null;
+// botão "N Negrito": põe (ou tira) *…* na palavra marcada — sem marcar, na palavra onde está o cursor
+document.addEventListener("pointerdown", ev=>{ if (ev.target.closest && ev.target.closest("[data-neg]")) ev.preventDefault(); });
+document.addEventListener("click", ev=>{ const b = ev.target.closest && ev.target.closest("[data-neg]"); if (!b) return;
+  const el = document.getElementById(b.dataset.neg); if (!el || el.disabled) return;
+  const v = el.value; let s = el.selectionStart ?? v.length, f = el.selectionEnd ?? v.length;
+  while (s < f && /\s/.test(v[s])) s++; while (f > s && /\s/.test(v[f-1])) f--;
+  if (s === f){ while (s > 0 && !/\s/.test(v[s-1])) s--; while (f < v.length && !/\s/.test(v[f])) f++; }
+  if (s === f) { el.focus(); return; }
+  let nv, ns, nf;
+  if (v[s]==="*" && v[f-1]==="*" && f-s > 2){ nv = v.slice(0,s) + v.slice(s+1,f-1) + v.slice(f); ns = s; nf = f-2; }
+  else if (v[s-1]==="*" && v[f]==="*"){ nv = v.slice(0,s-1) + v.slice(s,f) + v.slice(f+1); ns = s-1; nf = f-1; }
+  else { const t = v.slice(s,f).replace(/\*/g,""); nv = v.slice(0,s) + "*" + t + "*" + v.slice(f); ns = s; nf = s + t.length + 2; }
+  el.value = nv; el.focus(); try { el.setSelectionRange(ns, nf); } catch(_){}
+  el.dispatchEvent(new Event("input", {bubbles:true}));
+});
 document.addEventListener("input", ev=>{
   const el = ev.target;
   if (el.dataset.cfg && el.type !== "checkbox"){ S.cfg[el.dataset.cfg] = el.type==="number" ? +el.value : el.value; reindex(); clearTimeout(tCfg); tCfg = setTimeout(()=>salvarCfg().catch(()=>{}), 800); }
@@ -4061,12 +4084,12 @@ function vDocumento(){
   const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.44).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
   h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-alcas" id="ed-alcas"></div><div class="ed-moldura">
     <div class="ed-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
-      <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${esc(l)}</b>` : esc(l)+"<br>").join("")}</div>
+      <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${htmlNeg(l,true)}</b>` : htmlNeg(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
     <table class="ed-tab" id="ed-tab"><colgroup>${FG.larg.map(x=>`<col style="width:${x.toFixed(3)}%">`).join("")}</colgroup><tbody>
     ${G.map((l,ri)=>`<tr${l.alt ? ` style="height:${(l.alt*1.44).toFixed(1)}px"` : ""} data-linha="${esc(l.k)}" data-secao="${esc(l.secao)}" data-grupo="${esc(l.grupo)}" data-ocultavel="${l.ocultavel?1:0}"${l.oculta?` class="ed-oculta" title="${l.secOculta?"Parte tirada":"Linha tirada"}: não sai no PDF. Clique para trazer de volta."`:""}>${l.cel.map((c,ci)=>`<td colspan="${FG.span(c)}" rowspan="${c.rs}" style="${est(c)}"${c.pend ? ' class="ed-pend"' : ""} data-g="${ri},${ci}" tabindex="-1">${c.pend ? '<span class="ed-escreva">Escreva aqui</span>' : edConteudo(c)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
-    <div class="ed-ass">${esc(S.cfg.assinante||"________________________________")}<br><small>${esc(S.cfg.cargo||"")}</small></div>
+    <div class="ed-ass">${htmlNeg(S.cfg.assinante||"________________________________")}<br><small>${htmlNeg(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
   if (podeEscrever) h += `<div class="toolbar" style="justify-content:center"><button class="btn ghost danger" data-ed="padrao">Voltar ao padrão (tirar tudo o que foi acrescentado)</button></div>
     <dialog class="ed-dialogo" id="ed-troca" aria-labelledby="ed-troca-tit"><form method="dialog" class="ed-troca-cab"><h2 id="ed-troca-tit">Trocar aluno</h2><button class="btn ghost sm" aria-label="Fechar">✕</button></form>
