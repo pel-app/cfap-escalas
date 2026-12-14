@@ -1116,7 +1116,7 @@ function seqPelotao(f, p, data, usados, qtd, filtro, pode){
   for (let k=0; k<fila.length && out.length<qtd; k++){ const n = fila[(i+k)%fila.length]; if (ok(n, u)){ out.push(n); u.add(n); } }
   return out;
 }
-function proxPelotoes(f, data){ const ps = pelotoesDe(null), ref = rodPelotao(f, data); let i = ref==null ? 0 : ps.findIndex(p=>p>ref); if (i<0) i = 0; return girar(ps, i); }
+function proxPelotoes(f, data, desc){ const ps = desc ? pelotoesDe(null).reverse() : pelotoesDe(null), ref = rodPelotao(f, data); let i = ref==null ? 0 : ps.findIndex(p=>desc ? p<ref : p>ref); if (i<0) i = 0; return girar(ps, i); }
 function gerarBaliz(data, usados, qtd){
   const ps = pelotoesDe(null); if (!ps.length) return {nums:[], rod:null};
   const tenta = p => pelImpedido(p, data) ? [] : seqPelotao("baliz", p, data, usados, qtd);
@@ -1140,7 +1140,7 @@ function gerarHastDobra(data, usados, comHast, comDobra){
     let h = dup.filter(sobe).slice(0,2);
     let P = h.length ? pelDe(h[0]) : dup.length && !pelImpedido(pelDe(dup[0]), data) ? pelDe(dup[0]) : null;
     if (h.length<2){
-      const cands = P!=null ? [P, ...girar(ps, Math.max(0, ps.indexOf(P)+1)).filter(x=>x!==P)] : proxPelotoes("hast", data);
+      const rev = ps.slice().reverse(), cands = P!=null ? [P, ...girar(rev, Math.max(0, rev.indexOf(P)+1)).filter(x=>x!==P)] : proxPelotoes("hast", data, true);
       for (const p of cands){ if (pelImpedido(p, data) || (h.length && p!==P)) continue;
         const s = seqPelotao("hast", p, data, new Set([...u, ...h]), 2-h.length); if (h.length + s.length===2){ h = h.concat(s); P = p; break; } }
     }
@@ -1149,7 +1149,7 @@ function gerarHastDobra(data, usados, comHast, comDobra){
   if (comDobra){
     // pelotão seguinte ao do hasteamento
     const H = out.hast.length ? pelDe(out.hast[0]) : rodPelotao("dobra", data);
-    const cands = H==null ? proxPelotoes("dobra", data) : girar(ps, Math.max(0, ps.findIndex(p=>p>H))).filter((p,i,a)=>a.length===1 || p!==H);
+    const rev = ps.slice().reverse(), cands = H==null ? proxPelotoes("dobra", data, true) : girar(rev, Math.max(0, rev.findIndex(p=>p<H))).filter((p,i,a)=>a.length===1 || p!==H);
     for (const p of cands){ if (pelImpedido(p, data)) continue; const s = seqPelotao("dobra", p, data, u, 2); if (s.length===2){ out.dobra = s; out.rod.dobra = {p}; break; } }
     out.dobra.forEach(n=>u.add(n));
   }

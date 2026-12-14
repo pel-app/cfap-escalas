@@ -79,7 +79,8 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   ("Já tem função neste dia — no documento: …"), sai das outras funções (refaz as 4 por pelotão; Aluno de Dia/Auxiliar ficam com "Substituir"). ou sem 8 livres é pulado e fica PENDENTE
   (`rod.baliz.pul`), entrando na frente na próxima escala em que puder (`pend:1`). **Hasteamento/Arriamento** = promove a dupla
   que fez a **Dobra** na escala anterior (dispensada da folga só desse serviço); senão 2 seguidos do mesmo pelotão.
-  **Dobra** = 2 seguidos do pelotão seguinte ao do hasteamento. **Mestre de Cerimônia** = 1 aluno + 1 aluna do MESMO pelotão,
+  **Dobra** = 2 seguidos do pelotão ANTERIOR ao do hasteamento (assinada 14/12/2026: hasteamento 14º 1428/1429, dobra 13º 1327/1328),
+  então o Hasteamento desce 14º → 13º → 12º… (sem dupla para promover, também desce: `proxPelotoes(f, data, true)`). **Mestre de Cerimônia** = 1 aluno + 1 aluna do MESMO pelotão,
   pelotão alterna; filas separadas por sexo (aluna gira mais cedo). Sexo: aluna marcada `s:"F"` (4º item em cfap/alunos),
   botão "aluno/aluna" na lista "Ver alunos" do pelotão; sem nenhuma aluna marcada, sai 2 seguidos (`semSexo`).
   Cada fila continua de onde parou (último que cumpriu no pelotão); estado gravado na escala (`e.rod`). Uma função por dia; folga do dia seguinte vale.
