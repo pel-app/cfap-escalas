@@ -628,7 +628,8 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .qo-tab tbody th{text-align:left;min-width:96px;font-weight:700}.qo-tab thead th{background:#808080;color:#fff}.qo-tab thead th.qo-fds{background:#e03131;color:#fff}
 .qo-tab td[data-qo-act]{cursor:pointer}.qo-tab td.qo-of{background:#8c8c8c;color:#000;font-weight:700}.qo-tab td.qo-fora{background:#33cc33;color:#000;font-weight:700}
 .qo-c,.qo-leg{display:none}
-@media(max-width:640px){.qo-tab{table-layout:fixed;width:100%;min-width:0;font-size:.62rem}.qo-tab th,.qo-tab td{min-width:0;padding:5px 1px;word-break:break-word}.qo-tab tr>:first-child{min-width:0;width:25%;font-size:.6rem;padding-left:3px;word-break:normal;overflow-wrap:break-word}
+@media(max-width:640px){.sv-quadro{touch-action:pan-x pan-y}.qo-tab{table-layout:fixed;width:calc(100% * var(--z,1));min-width:0;font-size:min(calc(.62rem * var(--z,1)), .74rem)}
+  .qo-z .qo-tab .qo-l{display:inline}.qo-z .qo-tab .qo-c{display:none}.qo-tab th,.qo-tab td{min-width:0;padding:5px 1px;word-break:break-word}.qo-tab tr>:first-child{min-width:0;width:25%;font-size:min(calc(.6rem * var(--z,1)), .72rem);padding-left:3px;word-break:normal;overflow-wrap:break-word}
   .qo-tab .qo-l{display:none}.qo-tab .qo-c{display:inline}.qo-leg{display:block;font-size:.72rem;margin:0 0 8px}.qo-tab thead th small{font-size:.55rem}}
 .qo-tab td.qo-ops{background:#1f5f8b;color:#fff;font-weight:700}.qo-tab td.qo-on{outline:3px solid #1c7ed6;outline-offset:-3px}
 .qo-escolha{border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin:6px 0 10px;display:grid;gap:8px}.qo-ops{display:flex;flex-wrap:wrap;gap:6px}
@@ -2513,7 +2514,7 @@ function vQuadroMes(c){
   if (!dias.some(d=>Q[d])) return `<p class="muted" style="margin:0">Ainda não tem escala de ${QO_MESES[+mes.slice(5,7)-1]} de ${mes.slice(0,4)}.</p>`;
   const nomes = [...c.ordem]; dias.forEach(d=>Object.keys(Q[d]||{}).forEach(n=>{ if (qoIdx(c, n)<0 && !nomes.includes(n)) nomes.push(n); }));
   const cel = (d, nm) => { const x = Q[d]||{}, k = Object.keys(x).find(k=>k===nm) || Object.keys(x).find(k=>qoIdx(c,k)===c.ordem.indexOf(nm) && c.ordem.includes(nm)) || nm; return [k, x[k]||""]; };
-  let h = `<p class="qo-leg muted"><b>EXP</b> expediente · <b>SEÇ</b> a cargo da seção · <b>OF</b> Oficial de Dia · <b>OPS</b> Operações · <b>FOL</b> folga · <b>FÉR</b> férias · <b>LIC</b> licença</p>`;
+  let h = `<p class="qo-leg muted"><b>EXP</b> expediente · <b>SEÇ</b> a cargo da seção · <b>OF</b> Oficial de Dia · <b>OPS</b> Operações · <b>FOL</b> folga · <b>FÉR</b> férias · <b>LIC</b> licença. Afaste dois dedos na tabela para aumentar até o tamanho do documento.</p>`;
   for (let s=0; s<dias.length; s+=7){ const sem = dias.slice(s, s+7);
     h += `<div class="qo-wrap"><table class="qo-tab"><thead><tr><th>Oficiais</th>${sem.map(d=>`<th class="${qoFds(d)?"qo-fds":""}">${fmt(d).slice(0,5)}<br><small>${DIAS_C[parse(d).getDay()].toUpperCase()}</small></th>`).join("")}</tr></thead><tbody>
       ${nomes.map(nm=>`<tr><th><span class="qo-l">${esc(nm)}</span><span class="qo-c">${esc(qoCurto(nm))}</span></th>${sem.map(d=>{ const [k, t] = cel(d, nm), on = sel.d===d && sel.n===k;
@@ -2549,7 +2550,7 @@ function vOfMes(x){
       ${feito && podeEscrever ? `<button class="btn ghost danger" data-qo-act="apagar" data-mes="${mes}">🗑 Apagar a escala</button>` : ""}
       ${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost" data-qo-act="desfazer">↩ Desfazer</button>` : ""}</div>
     ${ui.qoHistVer ? vHistOf() : ""}
-    ${feito && (ui.qoVer || ui.qoSel) ? `<div class="sv-quadro">${vQuadroMes(c)}</div>` : ""}
+    ${feito && (ui.qoVer || ui.qoSel) ? `<div class="sv-quadro${(ui.qoZoom||1) >= 1.5 ? " qo-z" : ""}" style="--z:${ui.qoZoom||1}">${vQuadroMes(c)}</div>` : ""}
   </section>`;
 }
 // aba Oficiais, último quadro: ajustes (cada um abre ao tocar)
@@ -2739,6 +2740,17 @@ async function qoClique(b){
 }
 document.addEventListener("click", ev=>{ const b = ev.target.closest && ev.target.closest("[data-sv-aba]"); if (!b) return; ui.servAba = b.dataset.svAba; render(); window.scrollTo({top:0}); });
 document.addEventListener("toggle", ev=>{ const d = ev.target; if (!d.dataset || !d.dataset.aj) return; if (d.open) ui.servAj = d.dataset.aj; else if (ui.servAj===d.dataset.aj) ui.servAj = null; }, true);
+/* celular: a escala do mês aparece inteira na tela; afastando dois dedos ela aumenta até o tamanho do documento (QO_ZMAX), juntando volta */
+const QO_ZMAX = 2.2;
+(function(){ let p0 = null; const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  document.addEventListener("touchstart", ev=>{ const q = ev.target.closest && ev.target.closest(".sv-quadro"); if (!q || ev.touches.length!==2) return;
+    const w = ev.target.closest(".qo-wrap"), r = w ? w.getBoundingClientRect() : null;
+    p0 = {q, d: dist(ev.touches) || 1, z: ui.qoZoom || 1, w, mid: r ? (ev.touches[0].clientX + ev.touches[1].clientX)/2 - r.left : 0, sl: w ? w.scrollLeft : 0}; }, {passive:true});
+  document.addEventListener("touchmove", ev=>{ if (!p0 || ev.touches.length!==2) return; ev.preventDefault();
+    const z = Math.min(QO_ZMAX, Math.max(1, p0.z * dist(ev.touches) / p0.d)); ui.qoZoom = z;
+    p0.q.style.setProperty("--z", z); p0.q.classList.toggle("qo-z", z >= 1.5);
+    if (p0.w) p0.w.scrollLeft = (p0.sl + p0.mid) * z / p0.z - p0.mid; }, {passive:false});
+  document.addEventListener("touchend", ev=>{ if (ev.touches.length < 2) p0 = null; }, {passive:true}); })();
 document.addEventListener("keydown", ev=>{ const el = ev.target.closest && ev.target.closest("td[data-qo-act]"); if (el && (ev.key==="Enter" || ev.key===" ")){ ev.preventDefault(); el.click(); } });
 document.addEventListener("change", async ev=>{
   const t = ev.target; if (!t.matches || !podeEscrever) return;
