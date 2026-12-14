@@ -1435,7 +1435,7 @@ function itensMenu(tudo){
 }
 function vMais(){
   return `<div class="pagehead"><h1>Mais</h1></div><div class="lista-mais">${itensMenu(false)}</div>
-    <p class="hint">O dia a dia fica em <b>Escala</b> e <b>Alterações</b>. Aqui fica o que se usa de vez em quando.</p>`;
+    `;
 }
 const ligadoCfap = () => !!(window.CFAP_PONTE && window.CFAP_PONTE.sistemaCfap);
 const doSistema = i => i.origem === "sistema";
@@ -1448,7 +1448,7 @@ function vXerifes(){
       <div class="passo"><b>Sistema do CFAP</b><small>Alunos, FP e alterações (DM, licença, férias, missão, fora do CFAP…)</small></div><span class="seta" aria-hidden="true">→</span>
       <div class="passo"><b>Esta escala</b><small>Recebe sozinha e tira o aluno da escala do primeiro ao último dia</small></div>
     </div>
-    <p class="hint" style="margin:0">${lig ? `As alterações <b>são lançadas pelos xerifes no sistema do CFAP</b> e aparecem aqui sozinhas (${nS} recebida(s)). Para corrigir ou apagar, é lá no sistema do CFAP.` : `Depois de ligado, <b>ninguém precisa lançar alteração aqui</b>: o que for registrado no sistema do CFAP aparece nesta tela.`} Aqui só entram por documento a <a href="#servico">escala dos monitores e dos oficiais</a>.</p>
+    
     ${lig ? "" : `<div class="toolbar"><a class="btn" href="#sistema">Abrir o sistema do CFAP (teste)</a><span class="muted" style="font-size:.85rem">Registre lá como se fosse o xerife: aparece aqui sozinho, na hora.</span></div>`}
     ${S.imp.some(i=>i.ex) && podeEscrever ? `<div><button class="btn ghost sm danger" data-act="apagar-exemplos" data-confirm>Apagar as alterações de exemplo (${S.imp.filter(i=>i.ex).length})</button></div>` : ""}</section>`;
 }
@@ -1711,7 +1711,7 @@ function qmCaixaDe(d, q, s){
       <div class="qm-cx-bts"><button type="button" class="btn sm${m.ferias?" warn":""}" data-qm-act="ferias" data-i="${i}">${m.ferias ? "Voltou das férias" : "Está de férias"}</button>
         <button type="button" class="btn sm" data-qm-act="sobe" data-i="${i}"${i?"":" disabled"} aria-label="Subir na antiguidade">↑</button><button type="button" class="btn sm" data-qm-act="desce" data-i="${i}"${i<mons.length-1?"":" disabled"} aria-label="Descer na antiguidade">↓</button>
         <button type="button" class="btn sm" data-qm-act="add-mon" data-i="${i}">+ Monitor abaixo</button><button type="button" class="btn sm perigo" data-qm-act="del-mon" data-i="${i}">Tirar</button>${qmPronto}</div>`); }
-  if (s.t==="fer") return qmCaixa(`${qmInp("ferias", q.ferias, "Linha de férias", "FÉRIAS DE 3/12 A 02/01/2027: 2º SGT FULANO", true)}<p class="hint">Apague o texto para tirar a linha.</p><div class="qm-cx-bts">${qmPronto}</div>`);
+  if (s.t==="fer") return qmCaixa(`${qmInp("ferias", q.ferias, "Linha de férias", "FÉRIAS DE 3/12 A 02/01/2027: 2º SGT FULANO", true)}<div class="qm-cx-bts">${qmPronto}</div>`);
   if (s.t==="fun" && (q.funcoes||[])[i]){ const f = q.funcoes[i];
     return qmCaixa(`${qmInp(`funcoes.${i}.f`, f.f, "Função", "FISCAL ANEXO 1", true)}
       <span class="qm-rot">Quem faz (toque para escolher)</span><div class="qm-chips">${prontos.map(n=>`<button type="button" class="qm-chip${f.nome===n?" on":""}" data-qm-act="fun-quem" data-i="${i}" data-nome="${esc(n)}">${esc(n)}${usos(n) && f.nome!==n ? ` <small>· ${usos(n)} função</small>` : ""}</button>`).join("") || '<span class="hint">Coloque os monitores primeiro.</span>'}</div>
@@ -1760,7 +1760,7 @@ function vMissoes(){
   if (!salvo){
     return h + `<section class="panel destaque"><h2>Gerar o quadro de missões de ${fmtLongo(d)}</h2>
       <p><span class="qm-gu ${q.gu==="ALFA"?"alfa":"bravo"}">GU ${esc(q.gu)}</span> · Oficial de Dia: <b>${esc(qmOficial(d, q) || "—")}</b></p>
-      <p class="hint">${de ? `Sai igual ao último quadro da GU ${esc(q.gu)} (${fmt(de)}): monitores, pelotões, funções e observações. Depois é só ajustar tocando no documento.` : `Ainda não há quadro da GU ${esc(q.gu)}. Gere e coloque os monitores uma vez; os próximos quadros dessa GU copiam sozinhos.`}</p>
+      
       ${podeEscrever ? `<div class="toolbar"><button class="btn grande" data-qm-act="gerar-pdf">Gerar e baixar PDF</button><button class="btn grande ghost" data-qm-act="gerar">Gerar e conferir antes</button></div>` : '<p class="hint"><b>Seu acesso é só de leitura.</b></p>'}</section>`;
   }
   const pub = q.situacao==="publicada";
@@ -1768,7 +1768,7 @@ function vMissoes(){
     ${pub ? '<span class="pill ok">Publicado</span>' : podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-qm-act="publicar">Marcar como publicado</button>' : '<span class="pill warn">Rascunho</span>'}
     <span style="flex:1"></span><button class="btn grande" data-qm-act="pdf">Baixar PDF</button></div>`;
   const zm = ui.qmZoom || 1;
-  h += `<div class="qm-dica">${podeEscrever ? '<p class="hint">✎ Toque numa parte do documento para ajustar ali mesmo. Tudo salva sozinho.</p>' : ""}
+  h += `<div class="qm-dica">${podeEscrever ? '' : ""}
     <span class="qm-zbts" role="group" aria-label="Tamanho da folha"><button type="button" class="btn sm ghost" data-qm-act="zoom" data-n="-0.5"${zm<=1?" disabled":""} aria-label="Diminuir">−</button><span>${Math.round(zm*100)}%</span><button type="button" class="btn sm ghost" data-qm-act="zoom" data-n="0.5"${zm>=3?" disabled":""} aria-label="Aumentar">+</button></span>
     ${podeEscrever ? '<button type="button" class="btn sm ghost" data-qm-act="desfazer">Gerar de novo</button>' : ""}</div>`;
   return h + qmFolha(d, q, podeEscrever);
@@ -2413,7 +2413,7 @@ async function histRegistrar(msg){
 function histQuando(em){ const d = new Date(em); return isNaN(d) ? "" : `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")} às ${String(d.getHours()).padStart(2,"0")}h${String(d.getMinutes()).padStart(2,"0")}`; }
 function vHistOf(){
   const M = histMesesLista(), Q = (S.serv.quadroOf||{}).dias||{}, nomeM = m => `${QO_MESES[+m.slice(5,7)-1].replace(/^./, x=>x.toUpperCase())} de ${m.slice(0,4)}`;
-  if (!M.length) return `<p class="hint" style="margin:0">Ainda não há escalas guardadas. Cada vez que tocar em “Gerar”, a escala fica guardada aqui (os 12 últimos meses).</p>`;
+  if (!M.length) return `<p class="hint" style="margin:0">Nenhuma escala guardada ainda.</p>`;
   M.forEach(histOuvir);
   return `<ol class="sv-hist">${M.map(m=>{ const V = histVersoes(m), ab = ui.histAberto===m, ult = V[0];
     const cab = `<button type="button" class="sv-hmes" data-qo-act="hist-mes" data-mes="${m}" aria-expanded="${ab}"><span><b>${nomeM(m)}</b><small>${V.length ? `${V.length} vers${V.length>1?"ões":"ão"}${ult ? ` · última em ${histQuando(ult.em)}` : ""}` : "carregando…"}</small></span><span class="sv-hseta">${ab ? "▾" : "▸"}</span></button>`;
@@ -2499,7 +2499,7 @@ function vOpsFds(c){
       <select data-qo-ops="${d}"${podeEscrever?"":" disabled"} aria-label="Oficial de Operações de ${fmt(d)}"><option value="">---</option>${gr && daGrade.length ? `<optgroup label="Grade ${G}">${op(daGrade)}</optgroup>` : ""}${gr ? (outros.length ? `<optgroup label="Outros livres">${op(outros)}</optgroup>` : "") : op(livres)}</select></div>`; }).join("");
   return `<section class="panel"><h2>Oficial de Operações</h2>
     ${(c.opsDias||[]).length ? "" : `<p class="flash warn" style="margin:0" role="status"><b>Nenhum dia marcado</b>: a escala sai sem Oficial de Operações. Toque nos dias abaixo (o normal é sáb e dom).</p>`}
-    <p class="hint" style="margin:0">${falta ? `<b>${falta} dia${falta>1?"s":""} sem Oficial de Operações</b> — toque em “Gerar de novo” ou escolha abaixo. ` : ""}${c.opsModo==="nao" ? "Escolha o oficial de cada dia." : c.opsModo==="fila" ? "Sai sozinho pela fila de todos os oficiais. Para trocar, escolha outro." : "Sai sozinho pela grade da semana. Para trocar, escolha outro."}</p>
+    ${falta ? `<p class="hint" style="margin:0"><b>${falta} dia${falta>1?"s":""} sem Oficial de Operações</b> — toque em “Gerar de novo” ou escolha abaixo.</p>` : ""}
     <p class="qo-opsdl">Dias com Oficial de Operações</p><div class="qo-opsdias" role="group" aria-label="Dias com Oficial de Operações">${[1,2,3,4,5,6,0].map(w=>`<label class="qo-dchip${qoOpsDia(c, addDias("2026-12-06", w))?" on":""}"><input type="checkbox" data-qo-opsdia="${w}"${qoOpsDia(c, addDias("2026-12-06", w))?" checked":""}${podeEscrever?"":" disabled"}>${DIAS_C[w]}</label>`).join("")}</div>
     ${out.length ? `<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${linhas}</div>` : `<p class="hint" style="margin:0">Nenhum dia marcado.</p>`}</section>`;
 }
@@ -2515,7 +2515,7 @@ function vQuadroMes(c){
   if (!dias.some(d=>Q[d])) return `<p class="muted" style="margin:0">Ainda não tem escala de ${QO_MESES[+mes.slice(5,7)-1]} de ${mes.slice(0,4)}.</p>`;
   const nomes = [...c.ordem]; dias.forEach(d=>Object.keys(Q[d]||{}).forEach(n=>{ if (qoIdx(c, n)<0 && !nomes.includes(n)) nomes.push(n); }));
   const cel = (d, nm) => { const x = Q[d]||{}, k = Object.keys(x).find(k=>k===nm) || Object.keys(x).find(k=>qoIdx(c,k)===c.ordem.indexOf(nm) && c.ordem.includes(nm)) || nm; return [k, x[k]||""]; };
-  let h = `<p class="qo-leg muted"><b>EXP</b> expediente · <b>SEÇ</b> a cargo da seção · <b>OF</b> Oficial de Dia · <b>OPS</b> Operações · <b>FOL</b> folga · <b>FÉR</b> férias · <b>LIC</b> licença. Afaste dois dedos na tabela para aumentar até o tamanho do documento.</p>`;
+  let h = `<p class="qo-leg muted"><b>EXP</b> expediente · <b>SEÇ</b> a cargo da seção · <b>OF</b> Oficial de Dia · <b>OPS</b> Operações · <b>FOL</b> folga · <b>FÉR</b> férias · <b>LIC</b> licença. · afaste dois dedos para aumentar.</p>`;
   for (let s=0; s<dias.length; s+=7){ const sem = dias.slice(s, s+7);
     h += `<div class="qo-wrap"><table class="qo-tab"><thead><tr><th>Oficiais</th>${sem.map(d=>`<th class="${qoFds(d)?"qo-fds":""}">${fmt(d).slice(0,5)}<br><small>${DIAS_C[parse(d).getDay()].toUpperCase()}</small></th>`).join("")}</tr></thead><tbody>
       ${nomes.map(nm=>`<tr><th><span class="qo-l">${esc(nm)}</span><span class="qo-c">${esc(qoCurto(nm))}</span></th>${sem.map(d=>{ const [k, t] = cel(d, nm), on = sel.d===d && sel.n===k;
@@ -2562,7 +2562,7 @@ function vRodOps(c){
     ${op("grade", "Por grade, com o rodízio da grade ALFA e o rodízio da grade BRAVO", "Um por dia, nos dias marcados em “Oficial de Operações” (padrão: sábado e domingo). Cada semana é de uma grade (ALFA e BRAVO se revezam); dentro da grade, do mais antigo para o mais moderno. Pula quem está afastado ou de Oficial de Dia no fim de semana. É como a escala é gerada hoje.")}
     ${op("fila", "Todos os oficiais num rodízio só", "Um por dia, nos dias marcados, do mais antigo para o mais moderno, sem separar por grade. Pula quem está afastado ou de Oficial de Dia no fim de semana.")}
     ${op("nao", "Não usar (escolher à mão)", "")}</div>
-  <p class="hint" style="margin:0">Ao mudar, a escala já feita é refeita de hoje em diante; os fins de semana que já passaram ficam como estão. A escolha feita à mão num dia sempre continua. As grades ficam em <a href="#servico">Servidores › Oficiais › Grades</a>.</p>`;
+  `;
 }
 // regras da escala dos oficiais (as mesmas de qoGerar, confirmadas com a escala assinada de dez/2026) e os próximos dias da escala gerada
 function vRegrasOf(){
@@ -2604,16 +2604,16 @@ function vOfAjustes(x, extra, parte){   // parte "dados" (Servidores › Oficiai
         <label class="sv-afobs">Observação (opcional) <input type="text" name="obs" maxlength="160" placeholder="Ex.: BG nº 203, de 01/12/2026"></label>
         <button class="btn" type="submit">+ Acrescentar</button><button class="btn ghost" type="button" data-qo-act="af-fechar">Cancelar</button></form>`}`)}
     ${!dados ? "" : item("grades", "Grades", `ALFA ${nG("ALFA")} · BRAVO ${nG("BRAVO")}${L.filter(n=>c.grades[n]==="-").length ? ` · sem grade ${L.filter(n=>c.grades[n]==="-").length}` : ""}`,
-      `<p class="hint" style="margin:0">Grade do Oficial de Operações. Cada grade na ordem do rodízio dela. Para mudar alguém de grade, escolha na caixinha.</p>
+      `
       <div class="sv-grades">${[["ALFA","Grade ALFA"],["BRAVO","Grade BRAVO"],["-","Sem grade"]].map(([G, t])=>{ const gl = G==="-" ? L.filter(n=>c.grades[n]==="-") : qoGrade(c, G);
         if (G==="-" && !gl.length) return "";
         return `<div class="sv-grade"><h3>${t} <span class="pill ${G==="ALFA" ? "info" : G==="BRAVO" ? "ok" : "warn"}">${gl.length}</span></h3>${gl.length ? `<ol class="sv-gl">${gl.map(n=>`<li><span>${esc(n)}</span><select data-qo-grade="${esc(n)}" aria-label="Grade de ${esc(n)}">${[["ALFA","ALFA"],["BRAVO","BRAVO"],["-","Sem grade"]].map(([v,tt])=>`<option value="${v}"${c.grades[n]===v?" selected":""}>${tt}</option>`).join("")}</select></li>`).join("")}</ol>` : `<p class="muted" style="margin:0">Ninguém.</p>`}</div>`; }).join("")}</div>`)}
     ${!dados ? "" : item("listaof", "Lista de oficiais", `${L.length} oficiais · do mais antigo (1) para o mais moderno`,
-      `<p class="hint" style="margin:0">Ordem de antiguidade. Use ↑ e ↓ para subir ou descer.</p>
+      `
       <div class="tblwrap"><table class="tbl compacta"><tbody>${ord}</tbody></table></div>
       <form class="toolbar" data-qo-novo style="margin:0"><input name="n" placeholder="Ex.: 2º TEN FULANO" aria-label="Novo oficial" style="flex:1;min-width:0"><button class="btn ghost sm" type="submit">+ Acrescentar</button></form>`)}
     ${!conf ? "" : item("inicio", "Quem começa", `${esc(qoCurto(ini.u)||"—")} (seg a sex) · ${esc(qoCurto(ini.f)||"—")} (sáb e dom)`,
-      `<p class="hint" style="margin:0">Já vem certo, continuando de onde a escala parou. Só mude se precisar.</p>
+      `
       <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
         <div class="field"><label>Oficial de Dia, seg a sex</label><select data-qo-ini="u">${opt(L, ini.u)}</select></div>
         <div class="field"><label>Oficial de Dia, sáb e dom</label><select data-qo-ini="f">${opt(L, ini.f)}</select></div></div>`)}
@@ -2836,7 +2836,7 @@ function vServico(){
   }
   const lista = chave => { const K = LISTAS[chave], L = S.serv[chave] || [], xl = (S.serv.docs||{})[chave];
     return `<section class="panel"><div class="ph"><h2>${K.tit}</h2>${L.length ? `<span class="pill ok">${L.length} ${K.plural}</span>` : '<span class="pill warn">não enviada</span>'}</div>
-      <p class="hint" style="margin:0">${K.sub}</p>
+      
       ${podeEscrever ? `<label class="drop-alt"><span class="btn">Enviar lista</span><input type="file" data-mon-arq="${chave}" accept=".pdf,.doc,.docx,.odt,.xlsx,.xls,.ods,.csv,.txt" hidden>
         <span class="muted" style="font-size:.85rem">PDF, Word ou planilha</span></label>
         <form class="toolbar" data-mon-form="${chave}" style="margin:0"><input id="novo-${chave}" placeholder="Ex.: ${K.ex}" aria-label="Novo ${K.quem}" style="flex:1;min-width:0"><button class="btn ghost" type="submit">+ Acrescentar</button></form>` : ""}
@@ -2888,7 +2888,7 @@ function vServico(){
   if (aba==="adj") return h + `<div class="sv-col">${lista("listaAdj")}${rod("adj")}</div>`;
   if (aba==="mon") return h + `<div class="sv-col">${lista("lista")}${rod("mon")}</div>`;
   const x = qoCtx();
-  if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [], "dados") : ""}<p class="hint" style="margin:0">A escala dos oficiais (gerar, ver, PDF e configurar) fica em <a href="#escala-of">Escala › Escala de Oficial de Dia</a>.</p></div>`;
+  if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [], "dados") : ""}</div>`;
   h += `<div class="sv-col">${vOfMes(x)}${vOpsFds(x.c)}`;
   if (podeEscrever) h += vOfAjustes(x, [
     ["rodops", "Rodízio do Oficial de Operações", ({grade:"uma grade por fim de semana (ALFA e BRAVO se revezam) · do mais antigo ao mais moderno", fila:"todos numa fila só · do mais antigo ao mais moderno", nao:"não usar: escolhido à mão"})[x.c.opsModo], vRodOps(x.c)],
@@ -3025,7 +3025,7 @@ function vEscalas(){
   const cartao = (ic, tit, sub, linhas, bts) => `<section class="panel esc-card"><div class="esc-cab"><span class="esc-ic" aria-hidden="true">${ic}</span><div><h2>${tit}</h2><small>${sub}</small></div></div>
     <div class="esc-linhas">${linhas}</div><div class="esc-bts">${bts}</div></section>`;
   const linha = (rot, txt, pill) => `<div><span class="muted">${rot}</span> ${txt}${pill ? ` <span class="pill ${pill[1]}">${pill[0]}</span>` : ""}</div>`;
-  return `<div class="pagehead"><h1>Escalas</h1></div><p class="hint" style="margin:-6px 0 12px">As 3 escalas geradas no sistema. Escolha uma; os botões já fazem o mais usado.</p>
+  return `<div class="pagehead"><h1>Escalas</h1></div>
   <div class="esc-cards">
   ${cartao("▤", "Escala de Expediente e Serviço Interno CFP", "uma por dia · alunos",
     linha("Hoje:", "", [sH, cH]) + linha("Amanhã:", "", [sA, cA]),
@@ -3063,7 +3063,7 @@ function vEscala(){
         ${podeEscrever ? "" : '<p class="hint" style="grid-column:1/-1"><b>Seu acesso é só de leitura.</b> A escala deste dia ainda não foi gerada por quem administra. Quando for gerada, o botão “Baixar PDF” aparece aqui para você.</p>'}
         <div class="toolbar"><button class="btn grande" data-act="gerar-pdf" ${podeEscrever?"":"disabled"}>Gerar e baixar PDF</button><button class="btn grande ghost" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar e conferir antes</button></div>
       </div>
-      <p class="hint">O sistema segue a ordem dos números (601, 602, 603…), não repete Aluno de Dia nem Auxiliar até todos cumprirem, pula quem está impedido e promove o sobreaviso de ontem a titular. <b>Gerar e baixar PDF</b>: sai pronto para o WhatsApp. <b>Gerar e conferir antes</b>: você pode trocar alunos e mudar qualquer texto, horário ou local antes de baixar.</p></section>`;
+      </section>`;
   }
   const M = MODELOS[e.modelo], probs = problemas(e), bloq = probs.filter(p=>p.nivel==="bloqueio");
   h += `<section class="panel destaque">
@@ -3075,7 +3075,7 @@ function vEscala(){
       <button class="btn ghost" data-act="refazer" data-confirm>Refazer</button>` : ""}
     </div>
     ${podeEscrever && !ui.publico && e.situacao==="publicada" && !(PUBLICO && PUBLICO.escalas && PUBLICO.escalas[d] && JSON.stringify(PUBLICO.escalas[d].vagas)===JSON.stringify(e.vagas)) ? `<div class="toolbar"><span class="hint">Esta escala ainda não chegou ao link de quem abre sem login.</span><button class="btn ghost sm" data-act="publico">Tentar de novo</button></div>` : ""}
-    <p class="hint">Modelo: <b>${esc(M.nome)}</b>. O PDF sai em uma página, no layout oficial, pronto para enviar no grupo ou assinar no gov.br.${bloq.length ? ` <b style="color:var(--crit)">Atenção: ${bloq.length} aluno(s) indisponível(is) — resolva abaixo antes de enviar.</b>` : ""}</p>
+    ${bloq.length ? `<p class="hint"><b style="color:var(--crit)">Atenção: ${bloq.length} aluno(s) indisponível(is) — resolva abaixo antes de enviar.</b></p>` : ""}
   </section>`;
   h += painelPDF(d);
   if (probs.length) h += `<div style="display:flex;flex-direction:column;gap:8px">${probs.map(p=>`<div class="flash ${p.nivel==="bloqueio"?"crit":"warn"}"><b>${esc(rotuloVaga(p.v))}:</b> ${esc(p.v.n?nomeAl(p.v.n):"")} ${esc(p.motivo)}
@@ -3102,7 +3102,7 @@ function vEscala(){
   }
   t += `</section>`;
   t += `<section class="panel"><div class="ph"><h2>Mudar o documento</h2></div>
-    <p class="hint">Para mudar qualquer coisa do documento (textos, cores, seções novas como a instrução de tiro, linhas), abra a aba <b>Documento</b>: a escala aparece como no PDF e você edita direto nela, como no Excel. O formato vale daqui para frente até você mudar.</p>
+    
     <div><a class="btn" href="#documento">Abrir o documento para editar</a></div></section>`;
   return h + t;
 }
@@ -3159,12 +3159,12 @@ function vAlunos(){
       <div class="field"><label for="colar">Ou cole a lista</label><textarea id="colar" rows="6" placeholder="AL SD PM 602 MANON&#10;AL SD PM 603 FRANCISCO&#10;1018 YONE"></textarea>
         <div class="toolbar" style="margin-top:6px"><button class="btn ghost" data-act="colar">Ler lista colada</button></div></div>
     </div>
-    <p class="hint">O pelotão vem do número (1018 = 10º pelotão → ${esc((ciaDoAluno(1018)||{nome:"2ª CIA"}).nome)}). Quem já está cadastrado com o mesmo nome não muda.</p></section>
+    </section>
   <section class="panel"><h2>Cadastrar um aluno</h2><div class="form">
     <div class="field"><label for="m-n">Número</label><input id="m-n" inputmode="numeric" placeholder="1018" autocomplete="off"></div>
     <div class="field"><label for="m-g">Nome de guerra</label><input id="m-g" placeholder="YONE" autocomplete="off"></div>
     <button class="btn" data-act="manual">Cadastrar</button></div>
-    <p class="hint">Para corrigir um aluno, cadastre de novo com o mesmo número. Para desligar, use o botão na lista abaixo.</p></section>`;
+    </section>`;
   if (podeEscrever && S.alunos.length) h += `</details>`;
   const f = ui.filtro.trim().toUpperCase();
   const lista = S.alunos.filter(a=>!f || String(a.n).startsWith(f) || a.g.includes(f));
@@ -3271,7 +3271,7 @@ function vImp(){
     <div class="datenav"><button class="btn ghost" data-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
     <label class="dn-date"><input type="date" value="${d}" data-chg="data" aria-label="Escolher data"></label>
     <button class="btn ghost" data-act="dia" data-n="1" aria-label="Próximo dia">›</button></div></div>
-    <p class="hint">Quem tem alteração (DM, licença, férias, missão…) <b>não entra na escala do início ao último dia</b> e volta no dia seguinte. Se a escala já estava pronta, ela avisa e mostra o botão “Substituir”.</p>`;
+    `;
   if (ui.sisPrevia) return h + vSisPrevia();
   if (ui.altPrevia){
     const p = ui.altPrevia;
@@ -3314,7 +3314,7 @@ function vImp(){
 function vAjustes(){
   const c = S.cfg, dis = podeEscrever ? "" : " disabled";
   return `<div class="pagehead"><h1>Configurações da escala</h1><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>
-  <p class="hint">Mudanças de vez em quando: assinatura, escalante, dispositivo, brasões e companhias.</p>
+  
   <section class="panel"><h2>Documento da escala</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
     <div class="field" style="grid-column:1/-1"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito)</label><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div>
     <div class="field"><label for="c-tit">Título</label><input id="c-tit" value="${esc(c.titulo)}" data-cfg="titulo"${dis}></div>
@@ -3328,9 +3328,9 @@ function vAjustes(){
     <div class="field"><label for="b-dir">Brasão da direita (PNG/JPG)</label><input type="file" id="b-dir" accept="image/*" data-chg="brasao" data-lado="dir"${dis}>${S.bras.dir?`<img src="${S.bras.dir}" alt="Brasão da direita" style="height:56px;width:auto;margin-top:6px">`:""}</div>
   </div></section>
   <section class="panel"><h2>Companhias</h2><div class="field"><label for="c-cias">Uma por linha: nome: pelotão inicial-final</label><textarea id="c-cias" rows="5" data-cfg="companhias"${dis}>${esc(c.companhias)}</textarea></div>
-    <p class="hint">O Aluno de Dia de cada companhia sai dos pelotões dela, um pelotão por dia (do menor número para o maior dentro do pelotão).</p></section>
+    </section>
   <section class="panel"><h2>Dispositivo de organização da tropa</h2>
-    <p class="hint">Nos dias úteis a escala traz “DISPOSITIVO X DE ORGANIZAÇÃO DA TROPA” em destaque (vermelho sobre amarelo, na linha do HORÁRIO), em rodízio. Sábado e domingo/feriado não têm dispositivo. Num dia específico, dá para mudar o texto direto no <b>Documento</b>.</p>
+    
     <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
       <div class="field"><label for="d-modo">Rodízio</label><select id="d-modo" data-cfg="dispModo"${dis}>
         ${[["descendo","Descendo: 3 → 2 → 1 → 3… (padrão)"],["subindo","Subindo: 1 → 2 → 3 → 1…"],["fixo","Fixo por dia da semana"],["nenhum","Não usar dispositivo"]].map(([v,t])=>`<option value="${v}"${(c.dispModo||"descendo")===v?" selected":""}>${t}</option>`).join("")}</select></div>
@@ -3344,14 +3344,14 @@ function vAjustes(){
   <section class="panel"><h2>Geração automática</h2><div class="form">
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c-auto" data-cfg="auto"${c.auto?" checked":""}${dis} style="width:auto">Gerar sozinha as escalas dos próximos dias</label>
     <div class="field"><label for="c-dias">Dias de antecedência</label><input id="c-dias" type="number" min="0" max="14" value="${+c.diasAntecedencia||3}" data-cfg="diasAntecedencia"${dis}></div></div>
-    <p class="hint">Ao abrir a página, hoje e os próximos dias são gerados se ainda não existirem. Dias já gerados nunca são alterados automaticamente.</p></section>
+    </section>
 `;
 }
 function vSistemaCfg(){
   return `<div class="pagehead"><h1>Configurações do sistema</h1></div>
-  <p class="hint">Cópia de segurança e limpeza dos dados. Para o documento da escala (assinatura, dispositivo, brasões…), use <b>Escala › Configurações da escala</b>.</p>
+  
   <section class="panel"><h2>Cópia dos dados / sistema próprio</h2>
-    <p class="hint">Baixa um arquivo com tudo o que está aqui (alunos, alterações, escalas, ajustes e brasões). Serve de cópia de segurança e para levar os dados ao <b>sistema próprio do CFAP</b> (funciona no celular e no computador, sem o Claude): lá, em <b>Importar › Dados da página</b>, envie este arquivo.</p>
+    
     <div class="toolbar"><button class="btn" data-act="exportar-tudo">Baixar cópia dos dados (.json)</button></div></section>
   ${podeEscrever?`<section class="panel"><h2>Apagar dados</h2><div class="toolbar"><button class="btn ghost danger" data-act="apagar-alunos" data-confirm>Apagar todos os alunos</button><button class="btn ghost danger" data-act="apagar-escalas" data-confirm>Apagar todas as escalas</button></div></section>`:""}`;
 }
@@ -3930,7 +3930,7 @@ function vDocumento(){
       <div class="gerar-box">
         <div class="field"><label for="g-mod">Modelo</label><select id="g-mod">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===modeloPadrao(d)?" selected":""}>${esc(m.nome)}</option>`).join("")}</select></div>
         <button class="btn grande" data-act="gerar" ${podeEscrever?"":"disabled"}>Gerar a escala deste dia</button></div>
-      <p class="hint">Ela sai no mesmo formato da última escala do mesmo tipo de dia, com os alunos do rodízio.</p></section>`;
+      </section>`;
   }
   const doc = e.doc || {}, G = montarGrade(e), FG = gradeFina(G), temFormato = Object.keys(formatoDoc(doc)).length > 0;
   ui.edGrade = G;
