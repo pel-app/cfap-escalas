@@ -209,7 +209,9 @@ def _no_sistema_completo(itens, completo):
             det = f"{det} · {imp['por']}" if det else imp["por"]
         Impedimento.objects.update_or_create(documento=doc, defaults={
             "aluno": aluno, "tipo": TIPO_COMPLETO[imp["tipo"]], "detalhe": det[:80],
-            "inicio": date.fromisoformat(imp["ini"]), "fim": date.fromisoformat(imp["fim"])})
+            "inicio": date.fromisoformat(imp["ini"]),
+            # desligado (DE) deixa de compor o efetivo: não volta mais à escala
+            "fim": date(2099, 12, 31) if imp["tipo"] == "DE" else date.fromisoformat(imp["fim"])})
     if completo:
         vieram = {MARCA + ident for ident, imp in itens if imp is not None}
         Impedimento.objects.filter(documento__startswith=MARCA).exclude(documento__in=vieram).delete()

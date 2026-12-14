@@ -800,7 +800,7 @@ const TIPOS_IMP = [
   {t:"FF", nome:"FF — Fora de forma", ef:"reg", rx:/FORA DE FORMA/i},
   {t:"FX", nome:"FX — Faxina", ef:"reg", rx:/FAXINA/i},
   {t:"DI", nome:"DI — Destino ignorado", ef:"foraEsc", rx:/DESTINO IGN/i},
-  {t:"DE", nome:"DE — Desligamento", ef:"fora", rx:/DESLIG/i}
+  {t:"DE", nome:"DE — Desligamento (sai do efetivo)", ef:"fora", rx:/DESLIG/i}
 ];
 // tipo a partir de um texto (código "DM", "F.CFAP"… ou palavras). null = não é alteração da regra (ignorar)
 function tipoDoTexto(s){
@@ -829,7 +829,8 @@ const iso = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d); };
 const hoje = () => iso(new Date());
 const addDias = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
-const fmt = s => s.slice(8,10)+"/"+s.slice(5,7);
+const DESL = "9999-12-31";   // desligado (DE): não volta mais
+const fmt = s => s===DESL ? "desligado" : s.slice(8,10)+"/"+s.slice(5,7);
 const fmtLongo = s => s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4);
 const pelDe = n => Math.floor(n/100);
 const copia = o => JSON.parse(JSON.stringify(o));  // os dados recebidos vêm congelados: copiar antes de editar
@@ -844,7 +845,7 @@ function nomeAl(n){ const a = aluno(n); return a ? `AL SD PM ${a.n} ${a.g}` : (n
 function reindex(){
   S.alunos.sort((a,b)=>a.n-b.n);
   S.alunosMap = new Map(S.alunos.map(a=>[a.n,a]));
-  S.ativos = S.alunos.filter(a=>a.a!==0);
+  S.ativos = S.alunos.filter(a=>a.a!==0 && !desligado(a.n));   // desligado deixa de compor o efetivo (pedido do usuário)
   S.cias = parseCias(S.cfg.companhias);
 }
 function parseCias(txt){
@@ -862,8 +863,10 @@ function faixa(c){ return `${c.de}° AO ${c.ate}° PEL`; }
 // Falta, Destino ignorado, Atraso, Fora de forma e Faxina NÃO tiram da escala (só registro / o sobreaviso assume).
 const DIA_A_MAIS = 1;
 const temDiaMais = i => !!tipoInfo(i.tipo).dm;
-const voltaEm = i => addDias(i.fim, (bloqueia(i) && temDiaMais(i) ? DIA_A_MAIS : 0) + 1);   // primeiro dia em que pode ser escalado
+const desligado = (n, d=hoje()) => S.imp.some(i=>i.n===n && i.tipo==="DE" && i.ini<=d);
+const voltaEm = i => i.tipo==="DE" ? DESL : addDias(i.fim, (bloqueia(i) && temDiaMais(i) ? DIA_A_MAIS : 0) + 1);   // primeiro dia em que pode ser escalado
 function impedimento(n, data){
+  const de = S.imp.find(i=>i.n===n && i.tipo==="DE" && i.ini<=data); if (de) return de;   // desligado: nunca mais escalado
   const r = S.imp.find(i=>i.n===n && i.ini<=data && data<=i.fim && bloqueia(i)); if (r) return r;
   const f = S.imp.find(i=>i.n===n && i.fim<data && data<voltaEm(i) && bloqueia(i)); return f ? {...f, folga:true} : undefined;
 }
@@ -1105,7 +1108,7 @@ async function salvarAlunos(){
   reindex();
   if (db) await db.doc("cfap/alunos").set({lista: S.alunos.map(a=>[a.n,a.g,a.a===0?0:1])});
 }
-async function salvarImp(){ if (db) await db.doc("cfap/impedimentos").set({lista:S.imp}); }
+async function salvarImp(){ reindex(); if (db) await db.doc("cfap/impedimentos").set({lista:S.imp}); }
 async function salvarServ(){ if (db) await db.doc("cfap/servico").set(S.serv); }
 async function salvarXer(){ if (db) await db.doc("cfap/xerifes").set(S.xer); }
 // Oficial de Dia / Adjunto / monitores do dia vindos dos documentos enviados em “Monitores e oficiais”
@@ -2192,7 +2195,7 @@ function vCompanhia(){
   const per = i => i.ini===i.fim ? fmt(i.ini) : `${fmt(i.ini)} a ${fmt(i.fim)}`;
   const situ = i => i.ini > d ? `<span class="pill mute">começa ${fmt(i.ini)}</span>` : i.fim < d ? '<span class="pill warn">dia a mais · sem serviço</span>' : pillEf(i);
   const tabAlt = lista => `<div class="cia-alts">${lista.map(i=>`<div class="cia-alt"><span class="cia-al"><b>${i.n}</b> ${esc((aluno(i.n)||{}).g||"")} <small class="muted">${pelDe(i.n)}º pel</small></span>
-    <span><b>${esc(i.tipo)}</b>${i.det ? ` <small class="muted">${esc(i.det)}</small>` : ""} · ${per(i)}</span><span class="cia-sit">${situ(i)}${bloqueia(i) ? ` <small class="muted">escalado a partir de ${fmt(voltaEm(i))}</small>` : ""}</span></div>`).join("")}</div>`;
+    <span><b>${esc(i.tipo)}</b>${i.det ? ` <small class="muted">${esc(i.det)}</small>` : ""} · ${per(i)}</span><span class="cia-sit">${situ(i)}${bloqueia(i) && i.tipo!=="DE" ? ` <small class="muted">escalado a partir de ${fmt(voltaEm(i))}</small>` : ""}</span></div>`).join("")}</div>`;
   const hojeC = altsCia.filter(i=>i.ini<=d).length, foraC = altsCia.filter(i=>i.ini<=d && d<=i.fim && foraCfap(i)).length;
   h += `<section class="panel"><div class="ph"><h2>Alterações da ${esc(c.nome)} <span class="muted" style="font-size:.85rem;font-weight:400">${hojeC} hoje (${foraC} fora do CFAP · ${hojeC-foraC} no CFAP) · ${altsCia.length-hojeC} próximas</span></h2><a class="btn ghost sm" href="#alteracoes">Lançar / ver todas</a></div>
     ${altsCia.length ? tabAlt(altsCia) : `<p class="muted" style="margin:0">Nenhuma alteração na companhia.</p>`}</section>`;
@@ -3410,7 +3413,7 @@ async function registrarAlteracoes(lista){
       x.origem==="sistema" ? {origem:"sistema", por:x.por||"", teste:1} : {}));
     Object.keys(S.escalas).filter(d=>d>=x.ini && d<=x.fim && servicosDe(d).some(v=>v.n===x.n)).forEach(d=>afetados.push(`${nomeAl(x.n)} em ${fmt(d)}`));
   });
-  const limite = addDias(hoje(), -60); S.imp = S.imp.filter(i=>i.fim >= limite);  // guarda só os últimos 60 dias
+  const limite = addDias(hoje(), -60); S.imp = S.imp.filter(i=>i.fim >= limite || i.tipo==="DE");  // guarda só os últimos 60 dias
   await salvarImp();
   return afetados;
 }
@@ -5145,7 +5148,7 @@ setView();
   if (!db){ entrarModoPublico(); return; }
   const timer = setTimeout(()=>{ if (!S.pronto.alunos){ flash("Os dados ainda não responderam. Confira a conexão; a página atualiza sozinha quando chegarem.", "warn"); S.pronto.alunos = S.pronto.escalas = true; render(); } }, 10000);
   db.doc("cfap/alunos").onSnapshot(s=>{ const l = (s.exists && s.data().lista) || []; S.alunos = l.map(([n,g,a])=>({n,g,a})); reindex(); S.pronto.alunos = true; clearTimeout(timer); renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.alunos = true; render(); });
-  db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); renderSeguro(); }, ()=>{});
+  db.doc("cfap/impedimentos").onSnapshot(s=>{ S.imp = copia((s.exists && s.data().lista) || []); reindex(); renderSeguro(); }, ()=>{});
   db.doc("cfap/config").onSnapshot(s=>{ if (s.exists){ S.cfg = Object.assign({}, CONFIG_PADRAO, s.data()); reindex(); renderSeguro(); } }, ()=>{});
   db.doc("cfap/servico").onSnapshot(s=>{ const v = copia((s.exists && s.data()) || {}); S.serv = {oficiais: v.oficiais||{}, monitores: v.monitores||{}, docs: v.docs||{}, ocorr: v.ocorr||{}, lista: Array.isArray(v.lista) ? v.lista : [], listaOf: Array.isArray(v.listaOf) ? v.listaOf : [], listaAdj: Array.isArray(v.listaAdj) ? v.listaAdj : [], rodizio: v.rodizio || {}, quadroOf: v.quadroOf || {}, geraOf: v.geraOf || {}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/missoes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.mis = {ref: v.ref || {data:"2026-12-10", gu:"BRAVO"}, dias: copia(v.dias || {})}; renderSeguro(); qmAuto(); }, ()=>{});

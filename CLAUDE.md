@@ -60,7 +60,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   **Tipos de alteração = lista do SICFAP** (pedido do usuário, 14/12/2026; página `TIPOS_IMP`/`tipoDoTexto`, Python `pagina/sistema_cfap.TIPOS`/`_tipo`):
   F Falta (fora do CFAP, SEGUE na escala: foi escalado, o sobreaviso assume) · LTSP Licença p/ trat. saúde própria (fora, dia a mais) ·
   F.CFAP Fora do CFAP autorizado — missão, serviço fora, concurso, viagem, férias… (fora) · AT Atraso (só registro) · DM (no CFAP sem serviço, dia a mais) ·
-  FF Fora de forma (só registro — suposição, falta confirmar) · FX Faxina (só registro) · DI Destino ignorado (fora, segue na escala) · DE Desligamento (fora — suposição).
+  FF Fora de forma (só registro — usuário: não importa, a escala é sempre do dia seguinte) · FX Faxina (só registro) · DI Destino ignorado (fora, segue na escala) · **DE Desligamento = sai do efetivo para sempre** a partir do início (usuário confirmou): `desligado()` tira de `S.ativos` (total do efetivo cai), `impedimento` bloqueia sem fim, `voltaEm`=`DESL` ("desligado"), não é apagada na limpeza de 60 dias; apagar a alteração traz o aluno de volta. Python: Impedimento do DE vai até 31/12/2099.
   Efeitos `ef`: fora | foraEsc | serv | reg (só fora e serv tiram da escala; fora e foraEsc tiram do efetivo). **Dia a mais só DM e LTSP** (`dm:1`; no Python ainda vale para todos).
   SV (Serviço) NÃO é usado. Do SICFAP/API entram só os tipos da regra; SV e desconhecidos são ignorados. No /escala/ (Impedimento) só entram DM, LTSP, F.CFAP e DE (`TIPO_COMPLETO`). Nomes antigos (Férias, Missão, Licença…) são lidos como F.CFAP/LTSP.
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
