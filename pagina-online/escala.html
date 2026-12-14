@@ -2493,7 +2493,7 @@ function vOfMes(x){
     ${hj || am ? `<div class="sv-hoje">${hj ? `Hoje: Oficial de Dia <b>${esc(hj.of.join(", ")||"—")}</b>` : ""}${hj && am ? "<br>" : ""}${am ? `Amanhã: <b>${esc(am.of.join(", ")||"—")}</b>` : ""}</div>` : ""}
     ${feito ? `<button class="btn grande" data-qo-act="ver">${ui.qoVer || ui.qoSel ? "Fechar a escala do mês" : "Ver e mudar a escala"}</button>
       <div class="sv-dois"><button class="btn ghost" data-qo-act="pdf" data-mes="${mes}">⬇ Baixar PDF</button>${gerar}</div>` : gerar}
-    <div class="sv-dois">${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost sm" data-qo-act="desfazer">↩ Desfazer</button>` : ""}<button class="btn ghost sm" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar escalas anteriores" : `Escalas anteriores${(S.histOf||[]).length ? ` (${S.histOf.length})` : ""}`}</button></div>
+    <div class="sv-dois">${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost sm" data-qo-act="desfazer">↩ Desfazer</button>` : ""}<button class="btn ghost sm" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar a lista de escalas" : `Ver todas as escalas${(S.histOf||[]).length ? ` (${S.histOf.length})` : ""}`}</button></div>
     ${ui.qoHistVer ? vHistOf() : ""}
     ${feito && (ui.qoVer || ui.qoSel) ? `<div class="sv-quadro">${vQuadroMes(c)}</div>` : ""}
   </section>`;
