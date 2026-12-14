@@ -636,7 +636,8 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .sv-tit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.sv-tit h2{margin:0}
 .sv-mesin{display:flex;align-items:center;gap:6px;font-size:.85rem}.sv-mesin input{max-width:170px}
 .sv-hoje{background:var(--surface2);border-radius:8px;padding:10px 12px;line-height:1.5}
-.sv-mes .btn{white-space:normal;height:auto}.sv-bts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.sv-bts>.btn{width:100%;min-height:44px}.sv-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sv-dois>.btn{width:100%}
+.sv-mes .btn{white-space:normal;height:auto}
+.esc-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start}.esc-card{display:grid;gap:10px;margin:0}.esc-cab{display:flex;gap:12px;align-items:center}.esc-cab h2{margin:0}.esc-cab small{color:var(--muted)}.esc-ic{flex:none;width:42px;height:42px;border-radius:10px;display:grid;place-items:center;background:var(--surface2);font-size:1.3rem}.esc-linhas{display:grid;gap:4px}.esc-bts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.esc-bts>.btn{width:100%;white-space:normal;height:auto;min-height:44px;text-align:center;justify-content:center}.esc-bts>.btn:first-child{grid-column:1/-1}.sv-bts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.sv-bts>.btn{width:100%;min-height:44px}.sv-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sv-dois>.btn{width:100%}
 .sv-quadro{display:grid;gap:10px;min-width:0;border-top:1px solid var(--line);padding-top:10px}
 .sv-ajs{display:grid}.sv-aj{border-top:1px solid var(--line)}.sv-aj:first-child{border-top:0}
 .sv-aj>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px}
@@ -1390,8 +1391,7 @@ function navMontar(){
   if (NAV==="A"){
     const n = document.createElement("nav"); n.className = "nav3"; n.setAttribute("aria-label","Seções");
     n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
-      <a href="#documento" data-v="documento ajustes escala"><span class="ico" aria-hidden="true">▤</span>Escala</a>
-      <a href="#missoes" data-v="missoes"><span class="ico" aria-hidden="true">⚑</span>Missões</a>
+      <a href="#escalas" data-v="escalas escala-of documento ajustes escala missoes"><span class="ico" aria-hidden="true">▤</span>Escala</a>
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
       <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Servidores do serviço interno</a>
       <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
@@ -1739,7 +1739,7 @@ function qmFolha(d, q, ed){
 }
 function vMissoes(){
   const d = ui.qmData || hoje(), w = parse(d).getDay(), {q, salvo, de} = qmBase(d), P = qmProntos(q).length;
-  let h = `<div class="pagehead"><h1>Missões · ${DIAS_C[w]}, ${fmtLongo(d)}</h1>
+  let h = `<div><a class="btn ghost sm" href="#escalas">‹ Todas as escalas</a></div><div class="pagehead"><h1>Missões · ${DIAS_C[w]}, ${fmtLongo(d)}</h1>
     <div class="datenav"><button class="btn ghost" data-qm-act="dia" data-n="-1" aria-label="Dia anterior">‹</button>
     <label class="dn-date"><input type="date" value="${d}" data-qm-dia aria-label="Escolher data"></label>
     <button class="btn ghost" data-qm-act="dia" data-n="1" aria-label="Próximo dia">›</button>
@@ -2686,8 +2686,9 @@ document.addEventListener("submit", async ev=>{
 });
 
 function vServico(){
-  const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje();
-  let h = `<div class="pagehead"><div><h1>Servidores do serviço interno</h1></div></div>`;
+  const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje(), soOf = ui.view==="escala-of";
+  let h = soOf ? `<div><a class="btn ghost sm" href="#escalas">‹ Todas as escalas</a></div><div class="pagehead"><div><h1>Escala de Oficial de Dia</h1></div></div>`
+    : `<div class="pagehead"><div><h1>Servidores do serviço interno</h1></div></div>`;
   if (p && p.tipo==="quadro"){
     const q = p.q, dias = q.dias, n = q.nomes.length;
     return h + `<section class="panel destaque"><h2>Conferir: escala dos oficiais <span class="pill info">${esc(p.nome)}</span></h2>
@@ -2763,8 +2764,8 @@ function vServico(){
       ${L.length && c.modo!=="nao" ? `<p class="muted" style="margin:8px 0 4px;font-size:.85rem">Próximos dias (entra sozinho na escala; o que você mudar na escala vale mais):</p>
       <div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}</details>`;
   };
-  const aba = ["of","adj","mon"].includes(ui.servAba) ? ui.servAba : "of";
-  h += `<div class="sv-abas" role="tablist">${[["of","Oficiais"],["adj","Adjuntos"],["mon","Monitores"]].map(([k,t])=>`<button type="button" role="tab" aria-selected="${aba===k}" class="${aba===k?"on":""}" data-sv-aba="${k}">${t}</button>`).join("")}</div>`;
+  const aba = soOf ? "of" : ["adj","mon"].includes(ui.servAba) ? ui.servAba : "adj";
+  if (!soOf) h += `<p class="hint" style="margin:0 0 8px">A escala dos oficiais fica em <a href="#escala-of">Escala › Oficial de Dia</a>.</p><div class="sv-abas" role="tablist">${[["adj","Adjuntos"],["mon","Monitores"]].map(([k,t])=>`<button type="button" role="tab" aria-selected="${aba===k}" class="${aba===k?"on":""}" data-sv-aba="${k}">${t}</button>`).join("")}</div>`;
   if (aba==="adj") return h + `<div class="sv-col">${lista("listaAdj")}${rod("adj")}</div>`;
   if (aba==="mon") return h + `<div class="sv-col">${lista("lista")}${rod("mon")}</div>`;
   const x = qoCtx();
@@ -2861,13 +2862,13 @@ const main = $("#main");
 function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
 function setView(){
   const h = location.hash.replace("#","");
-  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","servico","ajustes","sistema-cfg","mais","missoes"].includes(h) ? h : (NAV ? "inicio" : "escala");
+  ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","servico","ajustes","sistema-cfg","mais","missoes","escalas","escala-of"].includes(h) ? h : (NAV ? "inicio" : "escala");
   navMarcar();
   document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.view===ui.view ? "page":"false"));
   render();
 }
 function render(){
-  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, "sistema-cfg":vSistemaCfg, mais:vMais, missoes:vMissoes}[ui.view];
+  const v = {inicio:vInicio, companhia:vCompanhia, escala:vEscala, documento:vDocumento, alunos:vAlunos, alteracoes:vImp, servico:vServico, ajustes:vAjustes, "sistema-cfg":vSistemaCfg, mais:vMais, missoes:vMissoes, escalas:vEscalas, "escala-of":vServico}[ui.view];
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
@@ -2892,6 +2893,36 @@ function vazioAlunos(){
     <div class="empty"><p>A escala é montada a partir da lista de alunos do CFAP (número e nome de guerra). Envie um PDF, Word ou planilha com a relação, ou cole a lista.</p>
     <a class="btn grande" href="#alunos">Subir lista de alunos</a></div></section>`;
 }
+/* Aba Escala: primeiro escolhe a escala; cada cartão já tem os atalhos (abrir, baixar, gerar). */
+function vEscalas(){
+  const d = hoje(), am = addDias(d, 1), e = S.escalas[d], eAm = S.escalas[am];
+  const st = x => !x ? ["Não gerada","warn"] : x.situacao==="publicada" ? ["Publicada","ok"] : ["Rascunho","info"];
+  const [sH, cH] = st(e), [sA, cA] = st(eAm);
+  const x = qoCtx(), ofH = oficiaisNoDia(d), ofA = oficiaisNoDia(am);
+  const qH = (S.mis.dias||{})[d], qA = (S.mis.dias||{})[am], stq = q => !q ? ["Não gerado","warn"] : q.situacao==="publicada" ? ["Publicado","ok"] : ["Rascunho","info"];
+  const [mH, mcH] = stq(qH), [mA, mcA] = stq(qA);
+  const cartao = (ic, tit, sub, linhas, bts) => `<section class="panel esc-card"><div class="esc-cab"><span class="esc-ic" aria-hidden="true">${ic}</span><div><h2>${tit}</h2><small>${sub}</small></div></div>
+    <div class="esc-linhas">${linhas}</div><div class="esc-bts">${bts}</div></section>`;
+  const linha = (rot, txt, pill) => `<div><span class="muted">${rot}</span> ${txt}${pill ? ` <span class="pill ${pill[1]}">${pill[0]}</span>` : ""}</div>`;
+  return `<div class="pagehead"><h1>Escalas</h1></div><p class="hint" style="margin:-6px 0 12px">Escolha a escala. Os botões de cada uma já fazem o mais usado.</p>
+  <div class="esc-cards">
+  ${cartao("▤", "Serviço interno (alunos)", "uma por dia · o documento oficial",
+    linha("Hoje:", "", [sH, cH]) + linha("Amanhã:", "", [sA, cA]),
+    `<button class="btn" data-esc-act="doc" data-d="${d}">Abrir a de hoje</button><button class="btn ghost" data-esc-act="doc" data-d="${am}">Abrir a de amanhã</button>${e ? `<button class="btn ghost" data-esc-act="doc-pdf" data-d="${d}">⬇ PDF de hoje</button>` : ""}<a class="btn ghost" href="#escala">Todos os dias</a>`)}
+  ${cartao("★", "Oficial de Dia (oficiais)", `uma por mês · ${x.nomeMes}`,
+    linha("Hoje:", `<b>${esc(ofH && ofH.of.join(", ") || "—")}</b>`) + linha("Amanhã:", `<b>${esc(ofA && ofA.of.join(", ") || "—")}</b>`) + linha("Mês:", "", x.feito ? ["Pronta","ok"] : ["Não gerada","warn"]),
+    `<a class="btn" href="#escala-of">${x.feito ? "Abrir e ajustar" : "Abrir e gerar"}</a>${x.feito ? `<button class="btn ghost" data-qo-act="pdf" data-mes="${x.mes}">⬇ PDF do mês</button>` : ""}<button class="btn ghost" data-esc-act="of-ver">Ver e mudar a escala</button>`)}
+  ${cartao("⚑", "Quadro de Missões", "um por dia · GU " + qmGu(d) + " hoje",
+    linha("Hoje:", "", [mH, mcH]) + linha("Amanhã:", "", [mA, mcA]),
+    `<button class="btn" data-esc-act="mis" data-d="${d}">Abrir o de hoje</button><button class="btn ghost" data-esc-act="mis" data-d="${am}">Abrir o de amanhã</button>${qH ? `<button class="btn ghost" data-esc-act="mis-pdf" data-d="${d}">⬇ PDF de hoje</button>` : ""}`)}
+  </div>`;
+}
+document.addEventListener("click", ev=>{ const b = ev.target.closest && ev.target.closest("[data-esc-act]"); if (!b) return; const a = b.dataset.escAct, d = b.dataset.d;
+  if (a==="doc"){ ui.data = d; location.hash = "documento"; return; }
+  if (a==="doc-pdf"){ baixarPDF(d); return; }
+  if (a==="of-ver"){ ui.qoVer = true; ui.qoMes = null; location.hash = "escala-of"; return; }
+  if (a==="mis"){ ui.qmData = d; location.hash = "missoes"; return; }
+  if (a==="mis-pdf"){ qmBaixar(d); return; } });
 function vEscala(){
   if (!S.pronto.alunos) return `<section class="panel"><p class="muted" style="margin:0">Carregando…</p></section>`;
   if (!S.ativos.length) return vazioAlunos();
