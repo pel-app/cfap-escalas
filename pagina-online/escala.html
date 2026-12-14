@@ -100,6 +100,17 @@ main.wrap{padding-block:22px 48px;display:flex;flex-direction:column;gap:18px}
 .field label{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
 .field input,.field select,.field textarea{padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:0;width:100%}
 .field textarea{resize:vertical}
+.neg-dica{margin:-4px 0 10px;font-size:.85rem;color:var(--muted)}
+.neg-cx{position:relative;display:grid}
+.neg-cx > .neg-ver,.neg-cx > input,.neg-cx > textarea{grid-area:1/1}
+.neg-ver{box-sizing:border-box;border:solid transparent;border-radius:6px;background:var(--surface);color:var(--fg);overflow:hidden;pointer-events:none;white-space:pre;display:flex;align-items:center}
+.neg-ver.ta{white-space:pre-wrap;overflow-wrap:break-word;display:block}
+.neg-ver b{font-weight:inherit;text-shadow:.5px 0 0 currentColor,-.3px 0 0 currentColor}
+.neg-ver i{font-style:normal;opacity:.4}
+.neg-cx > input,.neg-cx > textarea{position:relative;background:transparent!important;color:transparent!important;-webkit-text-fill-color:transparent;caret-color:var(--fg)}
+.neg-cx > textarea{resize:none;overflow:hidden}
+.neg-cx > input::placeholder,.neg-cx > textarea::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted)}
+.neg-cx > input:disabled,.neg-cx > textarea:disabled{opacity:1}
 .drop{border:2px dashed var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:var(--surface2)}
 .drop.over{border-color:var(--accent)}
 .empty{color:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
@@ -1136,10 +1147,13 @@ async function geracaoAutomatica(){
 /* ===================== PDF no modelo oficial ===================== */
 // Mesmo padrão dos arquivos assinados no gov.br (sem acentos): ESCALA DE SERVICO INTERNO CFP 2026.27 - 06.12.26 (DOMINGO).pdf
 const DIAS_ARQ = ["DOMINGO","SEGUNDA-FEIRA","TERCA-FEIRA","QUARTA-FEIRA","QUINTA-FEIRA","SEXTA-FEIRA","SABADO"];
-function turmaCurta(d){ const m = String((S.cfg && S.cfg.turma) || "").match(/(\d{4})\s*\/\s*(\d{2,4})/); return m ? `${m[1]}.${m[2].slice(-2)}` : `${d.getFullYear()}.${String(d.getFullYear()+1).slice(2)}`; }
+function turmaCurta(d){ const m = semNeg((S.cfg && S.cfg.turma) || "").match(/(\d{4})\s*\/\s*(\d{2,4})/); return m ? `${m[1]}.${m[2].slice(-2)}` : `${d.getFullYear()}.${String(d.getFullYear()+1).slice(2)}`; }
 function nomeArquivo(data){ const d=parse(data); return `ESCALA DE SERVICO INTERNO CFP ${turmaCurta(d)} - ${pad(d.getDate())}.${pad(d.getMonth()+1)}.${String(d.getFullYear()).slice(2)} (${DIAS_ARQ[d.getDay()]}).pdf`; }
 // *palavra* = palavra em negrito (Configurações da escala: cabeçalho, quem assina, cargo)
 function partesNeg(t, base){ const out = []; String(t||"").split(/(\*[^*\n]+\*)/).forEach(s=>{ if (!s) return; const m = /^\*([^*\n]+)\*$/.exec(s); out.push(m ? {t:m[1], b:true} : {t:s, b:!!base}); }); return out; }
+const RX_NEG = /\*[^*\n]+\*/, semNeg = t => String(t||"").replace(/\*([^*\n]+)\*/g, "$1");
+// célula da grade com *palavra*: o resto sai normal e a palavra em negrito
+function htmlNegCel(t){ return partesNeg(t, false).map(x=>`<span style="font-weight:${x.b?700:400}">${esc(x.t)}</span>`).join(""); }
 function htmlNeg(t, base){ return partesNeg(t, base).map(x=>x.b && !base ? `<b>${esc(x.t)}</b>` : !x.b && base ? `<span style="font-weight:400">${esc(x.t)}</span>` : esc(x.t)).join(""); }
 function pdfTextoNeg(doc, t, xc, y, base){ const ps = partesNeg(t, base), w = ps.map(x=>{ doc.setFont("helvetica", x.b?"bold":"normal"); return doc.getTextWidth(x.t); });
   let x = xc - w.reduce((a,b)=>a+b,0)/2; ps.forEach((p,i)=>{ doc.setFont("helvetica", p.b?"bold":"normal"); doc.text(p.t, x, y); x += w[i]; }); doc.setFont("helvetica","normal"); }
@@ -1182,8 +1196,8 @@ function montarPDF(e, escala){
             halign:"center", valign:"middle", lineColor:[0,0,0], lineWidth:0.4*PT, textColor:[0,0,0], overflow:"linebreak", minCellHeight:0},
     columnStyles:Object.fromEntries(FG.larg.map((x,i)=>[i, {cellWidth: x/100*LARG}])),
     // célula de várias linhas com alinhamento diferente por linha (ex.: só “OFICIAL DE DIA” à esquerda)
-    willDrawCell: dt => { const r = dt.cell.raw; if (dt.section==="body" && r && r.linhasAl){ dt.cell.linhasTxt = dt.cell.text; dt.cell.text = []; } },
-    didDrawCell: dt => { const c = dt.cell, r = c.raw; if (dt.section!=="body" || !r || !r.linhasAl || !c.linhasTxt) return; pdfLinhasAlinhadas(doc, c, r); }
+    willDrawCell: dt => { const r = dt.cell.raw; if (dt.section==="body" && r && (r.linhasAl || r.neg)){ dt.cell.linhasTxt = dt.cell.text; dt.cell.text = []; } },
+    didDrawCell: dt => { const c = dt.cell, r = c.raw; if (dt.section!=="body" || !r || !c.linhasTxt) return; if (r.neg) pdfCelNeg(doc, c, r); else if (r.linhasAl) pdfLinhasAlinhadas(doc, c, r); }
   });
   // ---- assinatura dentro da moldura
   const fimTab = doc.lastAutoTable.finalY;
@@ -1196,7 +1210,7 @@ function montarPDF(e, escala){
   doc.rect(X0, Y0, LARG, Y1 - Y0);                       // moldura em volta de tudo
   doc.line(X0, fimTab, X0, Y1); doc.line(X0+LARG, fimTab, X0+LARG, Y1);
   if ((doc.getNumberOfPages() > 1 || Y1 > 287) && k > 0.5) return montarPDF(e, k - 0.05); // sempre numa página
-  doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: cfg.escalante || "CFAP"});
+  doc.setProperties({title: nomeArquivo(e.data).replace(".pdf",""), author: semNeg(cfg.escalante) || "CFAP"});
   return doc.output("blob");
 }
 /* ===================== versão pública (link sem login) ===================== */
@@ -3077,6 +3091,7 @@ function render(){
   let html = "";
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
+  negIniciar();
   document.querySelectorAll(".ed-med,.ed-guia").forEach(x=>x.remove());
   navContar();
   avisosAtualizar();
@@ -3399,13 +3414,13 @@ function vAjustes(){
   const c = S.cfg, dis = podeEscrever ? "" : " disabled";
   return `<div class="pagehead"><h1>Configurações da escala</h1><a class="btn ghost" href="#documento">‹ Voltar para a escala</a></div>
   
-  <section class="panel"><h2>Documento da escala</h2><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-    <div class="field" style="grid-column:1/-1"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito; *palavra* = negrito)</label><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div>
-    <div class="field"><label for="c-tit">Título</label><input id="c-tit" value="${esc(c.titulo)}" data-cfg="titulo"${dis}></div>
-    <div class="field"><label for="c-tur">Turma</label><input id="c-tur" value="${esc(c.turma)}" data-cfg="turma"${dis}></div>
-    <div class="field"><label for="c-esc">Escalante</label><input id="c-esc" value="${esc(c.escalante)}" placeholder="SD PM NOME" data-cfg="escalante"${dis}></div>
-    <div class="field"><label for="c-ass">Quem assina (*palavra* = negrito)</label><input id="c-ass" value="${esc(c.assinante)}" placeholder="NOME COMPLETO - CAP QOPM RG ..." data-cfg="assinante"${dis}></div>
-    <div class="field"><label for="c-car">Cargo de quem assina (*palavra* = negrito)</label><input id="c-car" value="${esc(c.cargo)}" data-cfg="cargo"${dis}></div>
+  <section class="panel"><h2>Documento da escala</h2><p class="neg-dica">Palavra entre *asteriscos* sai em <b>negrito</b>.</p><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="field" style="grid-column:1/-1"><label for="c-cab">Cabeçalho (uma linha por linha; a última sai em negrito)</label><div class="neg-cx"><div class="neg-ver" aria-hidden="true"></div><textarea id="c-cab" rows="4" data-cfg="cabecalho"${dis}>${esc(c.cabecalho)}</textarea></div></div>
+    <div class="field"><label for="c-tit">Título</label><div class="neg-cx"><div class="neg-ver" aria-hidden="true"></div><input id="c-tit" value="${esc(c.titulo)}" data-cfg="titulo"${dis}></div></div>
+    <div class="field"><label for="c-tur">Turma</label><div class="neg-cx"><div class="neg-ver" aria-hidden="true"></div><input id="c-tur" value="${esc(c.turma)}" data-cfg="turma"${dis}></div></div>
+    <div class="field"><label for="c-esc">Escalante</label><div class="neg-cx"><div class="neg-ver" aria-hidden="true"></div><input id="c-esc" value="${esc(c.escalante)}" placeholder="SD PM NOME" data-cfg="escalante"${dis}></div></div>
+    <div class="field"><label for="c-ass">Quem assina</label><div class="neg-cx"><div class="neg-ver" aria-hidden="true"></div><input id="c-ass" value="${esc(c.assinante)}" placeholder="NOME COMPLETO - CAP QOPM RG ..." data-cfg="assinante"${dis}></div></div>
+    <div class="field"><label for="c-car">Cargo de quem assina</label><div class="neg-cx"><div class="neg-ver" aria-hidden="true"></div><input id="c-car" value="${esc(c.cargo)}" data-cfg="cargo"${dis}></div></div>
   </div>
   <div class="cols2">
     <div class="field"><label for="b-esq">Brasão da esquerda (PNG/JPG)</label><input type="file" id="b-esq" accept="image/*" data-chg="brasao" data-lado="esq"${dis}>${S.bras.esq?`<img src="${S.bras.esq}" alt="Brasão da esquerda" style="height:56px;width:auto;margin-top:6px">`:""}</div>
@@ -3645,6 +3660,17 @@ document.addEventListener("click", async ev=>{
   render();
 });
 let tCfg = null;
+// campos com *palavra*: o negrito aparece dentro do próprio campo (camada por trás, mesma largura de letra)
+function negVer(el){ const v = el.previousElementSibling; if (!v || !v.classList.contains("neg-ver")) return;
+  const cs = getComputedStyle(el), ta = el.tagName==="TEXTAREA";
+  v.classList.toggle("ta", ta);
+  ["font","letterSpacing","paddingTop","paddingRight","paddingBottom","paddingLeft","lineHeight","textAlign","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth"].forEach(p=>v.style[p] = cs[p]);
+  if (ta){ el.style.height = "auto"; el.style.height = (el.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + "px"; }
+  v.innerHTML = String(el.value).split(/(\*[^*\n]+\*)/).map(s=>{ const m = /^\*([^*\n]+)\*$/.exec(s); return m ? `<i>*</i><b>${esc(m[1])}</b><i>*</i>` : esc(s); }).join("") + (ta ? "\n " : "");
+  v.scrollLeft = el.scrollLeft; v.scrollTop = el.scrollTop; }
+function negIniciar(){ document.querySelectorAll(".neg-cx > input, .neg-cx > textarea").forEach(el=>{ negVer(el);
+  if (!el.dataset.negOk){ el.dataset.negOk = 1; ["input","scroll","keyup","select","focus"].forEach(t=>el.addEventListener(t, ()=>negVer(el))); } }); }
+window.addEventListener("resize", ()=>document.querySelectorAll(".neg-cx > input, .neg-cx > textarea").forEach(negVer));
 document.addEventListener("input", ev=>{
   const el = ev.target;
   if (el.dataset.cfg && el.type !== "checkbox"){ S.cfg[el.dataset.cfg] = el.type==="number" ? +el.value : el.value; reindex(); clearTimeout(tCfg); tCfg = setTimeout(()=>salvarCfg().catch(()=>{}), 800); }
@@ -3968,6 +3994,23 @@ function nomeGrupo(g){
   return t ? (t.length>48 ? t.slice(0,46)+"…" : t) : "Seção acrescentada";
 }
 const rgbHex = h => [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+// célula com *palavra*: quebra por palavras medindo cada pedaço na fonte certa
+function pdfCelNeg(doc, c, r){
+  const st = c.styles, fs = st.fontSize, pl = c.padding("left"), pr = c.padding("right"), larg = c.width - pl - pr;
+  doc.setFontSize(fs); doc.setTextColor(...st.textColor);
+  const larg1 = (t,b) => { doc.setFont("helvetica", b?"bold":"normal"); return doc.getTextWidth(t); };
+  const linhas = [];
+  String(r.neg).split("\n").forEach((ln, i)=>{ const al = (r.linhasAl && r.linhasAl[i]) || st.halign;
+    const pals = []; partesNeg(ln, false).forEach(p=>p.t.split(/( +)/).forEach(w=>{ if (w) pals.push({t:w, b:p.b, w:larg1(w,p.b)}); }));
+    let cur = [], wc = 0; const fecha = () => { while (cur.length && !cur[cur.length-1].t.trim()){ wc -= cur.pop().w; } linhas.push({ps:cur, w:wc, al}); cur = []; wc = 0; };
+    pals.forEach(p=>{ if (!cur.length && !p.t.trim()) return; if (cur.length && wc + p.w > larg + 0.01 && p.t.trim()) fecha(); cur.push(p); wc += p.w; });
+    fecha(); });
+  const lh = fs / doc.internal.scaleFactor * doc.getLineHeightFactor(), tot = linhas.length * lh;
+  let y = st.valign==="top" ? c.y + c.padding("top") : st.valign==="bottom" ? c.y + c.height - c.padding("bottom") - tot : c.y + (c.height - tot)/2;
+  linhas.forEach(L=>{ let x = L.al==="center" ? c.x + (c.width - L.w)/2 : L.al==="right" ? c.x + c.width - pr - L.w : c.x + pl;
+    L.ps.forEach(p=>{ doc.setFont("helvetica", p.b?"bold":"normal"); doc.text(p.t, x, y, {baseline:"top"}); x += p.w; }); y += lh; });
+  doc.setFont("helvetica","normal");
+}
 function pdfLinhasAlinhadas(doc, c, r){
   const st = c.styles, fs = st.fontSize, pl = c.padding("left"), pr = c.padding("right"), larg = c.width - pl - pr;
   doc.setFont("helvetica", st.fontStyle); doc.setFontSize(fs); doc.setTextColor(...st.textColor);
@@ -3982,7 +4025,8 @@ function pdfLinhasAlinhadas(doc, c, r){
 }
 function corpoPDF(G, FG, k){
   const PT = 25.4/72;
-  return G.map(l=>l.cel.map(c=>({content: c.pend ? "" : c.t, colSpan:FG.span(c), rowSpan:c.rs,
+  return G.map(l=>l.cel.map(c=>({content: c.pend ? "" : semNeg(c.t), colSpan:FG.span(c), rowSpan:c.rs,
+    neg: !c.pend && RX_NEG.test(String(c.t||"")) ? String(c.t) : null,
     linhasAl: c.linhasAl && String(c.t).includes("\n") ? c.linhasAl : null,
     styles: {fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k, halign: c.alinhar, valign: c.valign,
       ...(l.alt && c.rs===1 ? {minCellHeight: l.alt*PT*k} : {}),
@@ -4124,8 +4168,8 @@ async function edSalvar(estrutural){
 }
 function edMudou(){ ed.alterado = true; edAviso("Salvando em instantes…"); clearTimeout(ed.timer); ed.timer = setTimeout(()=>edSalvar(false), 900); }
 function edConteudo(c){   // várias linhas: um bloco por linha, para alinhar cada uma separado
-  const t = String(c.t==null ? "" : c.t); if (!t.includes("\n")) return esc(t);
-  return t.split("\n").map((ln,i)=>`<div class="ed-ln" data-ln="${i}"${c.linhasAl && c.linhasAl[i] ? ` style="text-align:${c.linhasAl[i]}"` : ""}>${ln ? esc(ln) : "<br>"}</div>`).join("");
+  const t = String(c.t==null ? "" : c.t), neg = RX_NEG.test(t), fx = s => neg ? htmlNegCel(s) : esc(s); if (!t.includes("\n")) return fx(t);
+  return t.split("\n").map((ln,i)=>`<div class="ed-ln" data-ln="${i}"${c.linhasAl && c.linhasAl[i] ? ` style="text-align:${c.linhasAl[i]}"` : ""}>${ln ? fx(ln) : "<br>"}</div>`).join("");
 }
 // texto selecionado dentro de uma célula de várias linhas: guarda quais linhas (para alinhar só elas)
 document.addEventListener("selectionchange", ()=>{
@@ -4189,10 +4233,10 @@ function edEditar(td, inicial){
   const c = edCel(td);
   if (c.tipo==="aluno") return edAbrirTroca(c);
   if (!edEditavel(c)) return;
-  const original = td.innerText; let cancelado = false, tecla = null;
+  const comNeg = RX_NEG.test(String(c.t||"")), original = comNeg ? String(c.t) : td.innerText; let cancelado = false, tecla = null;
   const soTraco = c.pend || (c.tipo==="extra" && /^[-—]$/.test(original.trim())), html0 = td.innerHTML;   // célula "vazia": vem limpa para escrever
   td.contentEditable = "true"; td.classList.add("ed-editando");
-  if (inicial != null) td.textContent = inicial; else if (soTraco) td.textContent = "";
+  if (inicial != null) td.textContent = inicial; else if (soTraco) td.textContent = ""; else if (comNeg) td.innerHTML = String(c.t).split("\n").map(esc).join("<br>");   // mostra os *asteriscos* para mudar
   td.focus();
   const r = document.createRange(); r.selectNodeContents(td); if (inicial != null) r.collapse(false);
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
