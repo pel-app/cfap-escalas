@@ -313,6 +313,7 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .barra .trilho{height:10px;border-radius:5px;background:var(--surface2);overflow:hidden}
 .barra .trilho span{display:block;height:100%;background:var(--accent);border-radius:5px}
 .barra .q{text-align:right;font-family:var(--font-m)}
+.db-alt14 .barra{grid-template-columns:minmax(0,17em) minmax(0,1fr) 2.5em;line-height:1.25}.db-alt14 .barra small{color:var(--muted)}.db-alt14 .barra.zero{opacity:.55}@media (max-width:640px){.db-alt14 .barra{grid-template-columns:minmax(0,12em) minmax(0,1fr) 2em;font-size:.84rem}}
 .semana7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 @media (max-width:700px){ .semana7{grid-template-columns:repeat(2,minmax(0,1fr))} }
 .semana7 a{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface);text-decoration:none;color:var(--fg);display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -2130,22 +2131,25 @@ function vInicio(){
         ${sa ? `<span class="ev sai">Afastamentos ${sa}</span>` : ""}${vo ? `<span class="ev volta">Retornos ${vo}</span>` : ""}</span></a>`; }).join("")}
   </div></section>`;
   h += `<div class="db-linha db-linha1">`;
-  // ---- alterações: 14 dias + por tipo
-  const dias14 = Array.from({length:14}, (_,k)=>addDias(d,k-13)), q14 = dias14.map(x=>cobre(x).length);
-  const mx = Math.max(4, ...q14), top = Math.ceil(mx/4)*4, W = 420, H = 120, L = 28, R = 12, T = 14, B = 22;
-  const X = k => L + k*(W-L-R)/13, Y = v => T + (1 - v/top)*(H-T-B);
-  const pts = q14.map((v,k)=>`${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
-  const porTipo = {}; altH.forEach(i=>{ porTipo[i.tipo] = (porTipo[i.tipo]||0)+1; });
-  const tipos = Object.entries(porTipo).sort((a,b)=>b[1]-a[1]).slice(0,4), mT = Math.max(1, ...tipos.map(t=>t[1]));
-  h += `<section class="panel db-alt14"><div class="ph"><h2>Alterações · 14 dias</h2><a class="btn ghost sm" href="#alteracoes">Ver todas</a></div>
-    <svg class="db-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alunos com alteração por dia, de ${fmt(dias14[0])} a ${fmt(d)}: ${q14.join(", ")}">
+  // ---- alterações do último mês (30 dias) + por tipo do SICFAP (pedido do usuário)
+  const ND = 30, diasM = Array.from({length:ND}, (_,k)=>addDias(d,k-ND+1)), qM = diasM.map(x=>cobre(x).length);
+  const mx = Math.max(4, ...qM), top = Math.ceil(mx/4)*4, W = 420, H = 120, L = 28, R = 12, T = 14, B = 22;
+  const X = k => L + k*(W-L-R)/(ND-1), Y = v => T + (1 - v/top)*(H-T-B);
+  const pts = qM.map((v,k)=>`${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const doMes = S.imp.filter(i=>i.ini<=d && i.fim>=diasM[0]), porTipo = {};
+  doMes.forEach(i=>{ const t = (TIPOS_IMP.find(x=>x.t===i.tipo) || TIPOS_IMP.find(x=>x.t===tipoDoTexto(i.tipo)) || {}).t || "outros"; porTipo[t] = (porTipo[t]||0)+1; });
+  const tipos = [...TIPOS_IMP.map(x=>[x.t, x.nome.replace(/^[^—]*—\s*/,"").replace(/\s*\(.*\)$/,""), porTipo[x.t]||0]), ...(porTipo.outros ? [["Outros","nomes antigos", porTipo.outros]] : [])];
+  const mT = Math.max(1, ...tipos.map(t=>t[2])), meio = Math.floor((ND-1)/2);
+  h += `<section class="panel db-alt14"><div class="ph"><h2>Alterações · último mês</h2><a class="btn ghost sm" href="#alteracoes">Ver todas</a></div>
+    <svg class="db-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alunos com alteração por dia, de ${fmt(diasM[0])} a ${fmt(d)}">
       <g class="grade">${[0, top/2, top].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-6}" y="${Y(v)+3}" text-anchor="end">${v}</text>`).join("")}</g>
-      <g class="eixo"><text x="${X(0)}" y="${H-5}">${fmt(dias14[0])}</text><text x="${X(13)}" y="${H-5}" text-anchor="end">hoje</text></g>
+      <g class="eixo"><text x="${X(0)}" y="${H-5}">${fmt(diasM[0])}</text><text x="${X(meio)}" y="${H-5}" text-anchor="middle">${fmt(diasM[meio])}</text><text x="${X(ND-1)}" y="${H-5}" text-anchor="end">hoje</text></g>
       <polyline points="${pts}"/>
-      ${q14.map((v,k)=>`<circle class="pt" cx="${X(k)}" cy="${Y(v)}" r="${k===13?4.5:9}"><title>${fmt(dias14[k])}: ${v} com alteração</title></circle>`).join("")}
-      <text class="rot" x="${X(13)-6}" y="${Y(q14[13])-8}" text-anchor="end">${q14[13]}</text>
+      ${qM.map((v,k)=>`<circle class="pt" cx="${X(k)}" cy="${Y(v)}" r="${k===ND-1?4.5:6}"><title>${fmt(diasM[k])}: ${v} com alteração</title></circle>`).join("")}
+      <text class="rot" x="${X(ND-1)-6}" y="${Y(qM[ND-1])-8}" text-anchor="end">${qM[ND-1]}</text>
     </svg>
-    ${tipos.length ? tipos.map(([t,q])=>`<div class="barra"><span>${esc(t)}</span><span class="trilho"><span style="width:${Math.round(q/mT*100)}%"></span></span><span class="q">${q}</span></div>`).join("") : `<p class="muted" style="margin:0">Nenhuma alteração hoje.</p>`}
+    <p class="muted" style="margin:0;font-size:.82rem">${doMes.length} alteração(ões) de ${fmt(diasM[0])} a ${fmt(d)}, por tipo:</p>
+    ${tipos.map(([t,nm,q])=>`<div class="barra${q?"":" zero"}"><span><b>${esc(t)}</b> <small>${esc(nm)}</small></span><span class="trilho"><span style="width:${Math.round(q/mT*100)}%"></span></span><span class="q">${q}</span></div>`).join("")}
   </section></div>`;
   return h;
 }
