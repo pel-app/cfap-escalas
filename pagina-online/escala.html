@@ -2545,7 +2545,7 @@ function vOfAjustes(x, extra, parte){   // parte "dados" (Servidores › Oficiai
       <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
         <div class="field"><label>Oficial de Dia, seg a sex</label><select data-qo-ini="u">${opt(L, ini.u)}</select></div>
         <div class="field"><label>Oficial de Dia, sáb e dom</label><select data-qo-ini="f">${opt(L, ini.f)}</select></div></div>`)}
-    ${!conf ? "" : extra.map(([k, tit, sub, corpo])=>item(k, tit, sub, corpo)).join("")}
+    ${extra.map(([k, tit, sub, corpo])=>item(k, tit, sub, corpo)).join("")}
   </div></section>`;
 }
 /* PDF da escala dos oficiais, no modelo do documento assinado (dez/2026): A4 em pé, título sublinhado, uma tabela por semana
@@ -2770,10 +2770,10 @@ function vServico(){
   if (aba==="adj") return h + `<div class="sv-col">${lista("listaAdj")}${rod("adj")}</div>`;
   if (aba==="mon") return h + `<div class="sv-col">${lista("lista")}${rod("mon")}</div>`;
   const x = qoCtx();
-  if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [], "dados") : ""}<p class="hint" style="margin:0">A escala dos oficiais (gerar, ver, PDF e configurar) fica em <a href="#escala-of">Escala › Escala de Oficial de Dia</a>.</p></div>`;
+  if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [["listaof", "Lista de oficiais", `${(S.serv.listaOf||[]).length} na lista do rodízio simples`, `<div class="sv-sub">${lista("listaOf")}</div>`]], "dados") : ""}<p class="hint" style="margin:0">A escala dos oficiais (gerar, ver, PDF e configurar) fica em <a href="#escala-of">Escala › Escala de Oficial de Dia</a>.</p></div>`;
   h += `<div class="sv-col">${vOfMes(x)}${vOpsFds(x.c)}`;
   if (podeEscrever) h += vOfAjustes(x, [
-    ["rod", "Rodízio simples do Oficial de Dia", "só vale nos dias sem escala do mês", `<div class="sv-sub">${lista("listaOf")}</div>${rod("of")}`]], "config");
+    ["rod", "Rodízio simples do Oficial de Dia", "só vale nos dias sem escala do mês", `${rod("of")}<p class="hint" style="margin:0">A lista de oficiais fica em <a href="#servico">Servidores › Oficiais</a>.</p>`]], "config");
   return h + `</div>`;
 }
 document.addEventListener("change", async ev=>{
