@@ -628,7 +628,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .qo-tab td[data-qo-act]{cursor:pointer}.qo-tab td.qo-of{background:#8c8c8c;color:#000;font-weight:700}.qo-tab td.qo-fora{background:#33cc33;color:#000;font-weight:700}
 .qo-tab td.qo-ops{background:#1f5f8b;color:#fff;font-weight:700}.qo-tab td.qo-on{outline:3px solid #1c7ed6;outline-offset:-3px}
 .qo-escolha{border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin:6px 0 10px;display:grid;gap:8px}.qo-ops{display:flex;flex-wrap:wrap;gap:6px}
-.qo-mv{white-space:nowrap}.qo-ops-box{display:grid;gap:8px;border-top:1px solid var(--line,#ddd);padding-top:10px}.qo-op.qo-falta select{border-color:#e8590c;box-shadow:0 0 0 2px #ffe8cc}.qo-af select,.qo-af input{max-width:150px}.qo-gerar{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.qo-gerar>*{min-width:0}.qo-gerar summary{overflow-wrap:anywhere}.qo-gerar .btn{white-space:normal;max-width:100%;height:auto}
+.qo-mv{white-space:nowrap}.qo-ops-box{display:grid;gap:8px;border-top:1px solid var(--line,#ddd);padding-top:10px}.qo-op.qo-falta select{border-color:#e8590c;box-shadow:0 0 0 2px #ffe8cc;text-align:center;text-align-last:center}.qo-af select,.qo-af input{max-width:150px}.qo-gerar{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.qo-gerar>*{min-width:0}.qo-gerar summary{overflow-wrap:anywhere}.qo-gerar .btn{white-space:normal;max-width:100%;height:auto}
 .sv-abas{display:flex;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:4px;margin:0 0 12px;position:sticky;top:0;z-index:5}
 .sv-abas button{flex:1;min-width:0;border:0;background:none;padding:10px 4px;border-radius:9px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
 .sv-abas button.on{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -2465,7 +2465,7 @@ function vOpsFds(c){
     const op = l => l.map(n=>`<option${n===at?" selected":""}>${esc(n)}</option>`).join("");
     const gr = c.opsModo==="grade";
     return `<div class="field qo-op${at?"":" qo-falta"}"><label>${DIAS_C[parse(d).getDay()]} ${fmt(d)}${gr ? ` <span class="pill info">${G}</span>` : ""}</label>
-      <select data-qo-ops="${d}"${podeEscrever?"":" disabled"}><option value="">— ninguém —</option>${gr && daGrade.length ? `<optgroup label="Grade ${G}">${op(daGrade)}</optgroup>` : ""}${gr ? (outros.length ? `<optgroup label="Outros livres">${op(outros)}</optgroup>` : "") : op(livres)}</select></div>`; }).join("");
+      <select data-qo-ops="${d}"${podeEscrever?"":" disabled"} aria-label="Oficial de Operações de ${fmt(d)}"><option value="">---</option>${gr && daGrade.length ? `<optgroup label="Grade ${G}">${op(daGrade)}</optgroup>` : ""}${gr ? (outros.length ? `<optgroup label="Outros livres">${op(outros)}</optgroup>` : "") : op(livres)}</select></div>`; }).join("");
   return `<section class="panel"><h2>Oficial de Operações</h2>
     <p class="hint" style="margin:0">${falta ? `<b>${falta} dia${falta>1?"s":""} sem Oficial de Operações</b> — toque em “Gerar de novo” ou escolha abaixo. ` : ""}${c.opsModo==="nao" ? "Escolha o oficial de cada dia." : c.opsModo==="fila" ? "Sai sozinho pela fila de todos os oficiais. Para trocar, escolha outro." : "Sai sozinho pela grade do fim de semana. Para trocar, escolha outro."}</p>
     <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${linhas}</div></section>`;
