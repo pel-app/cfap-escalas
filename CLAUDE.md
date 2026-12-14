@@ -66,7 +66,12 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
 - **Rodízio das funções por pelotão** (pedido do usuário, 14/12/2026; página `FUNC_PEL`, `gerarFuncPel`, `refazerFuncPel`; ainda NÃO no Python):
   **Balizadores** = 8 alunos (4 duplas) de UM pelotão por escala, o pelotão avança a cada escala (`gerarBaliz`); pelotão impedido
-  (tiro, estande… `S.cfg.pelFora` {dia:{pel:motivo}}, marcado na tela do pelotão — o usuário preferiu assim, depois de testar na escala do dia) ou sem 8 livres é pulado e fica PENDENTE
+  (tiro, estande… `S.cfg.pelFora` {dia:{pel:motivo}}, marcado na tela do pelotão — o usuário preferiu assim, depois de testar na escala do dia) OU escrito no documento da escala do dia
+  (pedido do usuário: pelotão em operação/missão/serviço): `pelDoDoc` lê as partes ACRESCENTADAS (`doc.blocos`: título, colunas, linhas, notas) e acha
+  "23º PEL", "23º PELOTÃO", "21º AO 25º PEL" (`pelotoesNoTexto`); `pelForaDe(data)` junta os dois (cache `PF_CACHE`/`PF_VER`; ao gerar usa o doc
+  que a escala vai ter, `GER_DOC`). Pelotão fora = `impedimento` devolve `{pel:1}` para TODOS os alunos dele (sai de todas as funções, Aluno de Dia
+  e Auxiliar inclusive; quem já estava escalado aparece como bloqueio com "Substituir"). Ao salvar o documento (`edSalvar`/`salvarDocDepois` →
+  `docPelotoes`) refaz as 4 funções e avisa. Parte acrescentada "daqui para frente" passa para os dias seguintes = o pelotão continua fora até tirar a linha. ou sem 8 livres é pulado e fica PENDENTE
   (`rod.baliz.pul`), entrando na frente na próxima escala em que puder (`pend:1`). **Hasteamento/Arriamento** = promove a dupla
   que fez a **Dobra** na escala anterior (dispensada da folga só desse serviço); senão 2 seguidos do mesmo pelotão.
   **Dobra** = 2 seguidos do pelotão seguinte ao do hasteamento. **Mestre de Cerimônia** = 1 aluno + 1 aluna do MESMO pelotão,

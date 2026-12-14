@@ -874,7 +874,9 @@ const voltaEm = i => i.tipo==="DE" ? DESL : addDias(i.fim, (bloqueia(i) && temDi
 function impedimento(n, data){
   const de = S.imp.find(i=>i.n===n && i.tipo==="DE" && i.ini<=data); if (de) return de;   // desligado: nunca mais escalado
   const r = S.imp.find(i=>i.n===n && i.ini<=data && data<=i.fim && bloqueia(i)); if (r) return r;
-  const f = S.imp.find(i=>i.n===n && i.fim<data && data<voltaEm(i) && bloqueia(i)); return f ? {...f, folga:true} : undefined;
+  const f = S.imp.find(i=>i.n===n && i.fim<data && data<voltaEm(i) && bloqueia(i)); if (f) return {...f, folga:true};
+  const pf = typeof pelForaDe==="function" && pelForaDe(data)[pelDe(n)];
+  return pf ? {n, tipo:`${pelDe(n)}º PEL — ${pf.motivo}`, det:"", ini:data, fim:data, pel:1} : undefined;
 }
 // (motivos: DM, fora do CFAP, licença, férias, missão, baixa, luto/núpcias, outro)
 
@@ -1015,7 +1017,39 @@ function escolherBloco(f, data, usados, qtd){
      em cada pelotão (a das alunas gira mais rápido).
    - Uma função por dia; quem tirou serviço ontem descansa (exceto a dupla da Dobra que sobe para o Hasteamento). */
 const FUNC_PEL = ["baliz","hast","dobra","mestre"];
-const pelImpedido = (p, data) => ((S.cfg.pelFora||{})[data]||{})[p] != null;
+// Pelotão fora da escala no dia: marcado na tela do pelotão (S.cfg.pelFora) OU escrito numa parte acrescentada
+// do documento da escala do dia (ex.: "OPERAÇÃO … | 23º PELOTÃO") — pedido do usuário: está em operação/missão/serviço
+let PF_VER = 0, GER_DOC = null; const PF_CACHE = new Map();
+function pelotoesNoTexto(t){
+  t = String(t||""); if (!/PEL/i.test(t)) return [];
+  const out = new Set(), add = (a,b) => { a = +a; b = b==null ? a : +b; if (b < a) [a,b] = [b,a]; if (b - a > 40) return; for (let x=a; x<=b; x++) out.add(x); };
+  for (const m of t.matchAll(/(\d{1,2})\s*[º°ª]\s*(?:(?:AO|A|ATÉ|ATE|-)\s*(\d{1,2})\s*[º°ª])?/gi)) add(m[1], m[2]);
+  for (const m of t.matchAll(/(?<![\d:])(\d{1,2})\s*(?=PEL)/gi)) add(m[1]);
+  return [...out];
+}
+function pelDoDoc(doc){
+  const out = {}, validos = new Set(S.ativos.map(a=>pelDe(a.n)));
+  (doc && doc.blocos || []).forEach(b=>{
+    const tit = String(b.titulo||"").replace(/\*/g,"").trim();
+    const linhas = [b.colunas, ...String(b.linhas||"").split("\n"), ...String(b.notas||"").split("\n")].filter(Boolean);
+    linhas.forEach(l=>{ const cel = String(l).split("|").map(c=>c.replace(/\/\//g," ").replace(/\*/g,"").trim()).filter(c=>c && !["<<","<>","-"].includes(c));
+      const ps = pelotoesNoTexto(cel.join(" ")).filter(x=>validos.has(x)); if (!ps.length) return;
+      const mot = (tit || cel.find(c=>!pelotoesNoTexto(c).length) || cel[0]).slice(0,60);
+      ps.forEach(x=>{ if (!out[x]) out[x] = mot; }); });
+  });
+  return out;
+}
+function pelForaDe(data){
+  if (GER_DOC && GER_DOC.data===data && GER_DOC.r) return GER_DOC.r;
+  const c = PF_CACHE.get(data); if (c && c.v===PF_VER && !(GER_DOC && GER_DOC.data===data)) return c.r;
+  const e = S.escalas[data], doc = GER_DOC && GER_DOC.data===data ? GER_DOC.doc : e ? e.doc : docHerdado(data, modeloPadrao(data));
+  const dd = pelDoDoc(doc), r = {};
+  Object.entries(dd).forEach(([x,m])=>{ r[x] = {motivo:m, doc:1}; });
+  Object.entries((S.cfg.pelFora||{})[data]||{}).forEach(([x,m])=>{ r[x] = {motivo:m}; });
+  if (GER_DOC && GER_DOC.data===data) GER_DOC.r = r; else PF_CACHE.set(data, {v:PF_VER, r});
+  return r;
+}
+const pelImpedido = (p, data) => !!pelForaDe(data)[p];
 const ehAluna = n => (aluno(n)||{}).s==="F";
 function escalasAntes(data){ return datasAntes(data).map(d=>S.escalas[d]).filter(Boolean); }
 // pelotão da última escala (fora as de pendência) — o rodízio normal segue a partir dele
@@ -1136,6 +1170,10 @@ function gerarManutencao(data){
 }
 function gerarEscala(data, modelo){
   modelo = modelo || modeloPadrao(data);
+  { const ant = S.escalas[data] || {}; GER_DOC = {data, doc: ant.modelo===modelo && ant.doc ? ant.doc : docHerdado(data, modelo)}; }
+  try { return gerarEscala0(data, modelo); } finally { GER_DOC = null; }
+}
+function gerarEscala0(data, modelo){
   const M = MODELOS[modelo], usados = new Set(), vagas = [];
   const ontem = servicosDe(addDias(data,-1));
   const ordem = M.funcoes.slice().sort((a,b)=>(FUNCOES[b].ciclo?1:0)-(FUNCOES[a].ciclo?1:0)); // sem repetição primeiro
@@ -1186,7 +1224,7 @@ function gerarEscala(data, modelo){
           disp: modelo==="util" ? dispositivoDo(data) : null, geradaEm:new Date().toISOString()};
 }
 // Por que o aluno não pode (ou só pode com aviso) entrar nesta vaga
-function textoImp(imp){ return imp.folga ? `Dia a mais depois de ${imp.tipo} (terminou ${fmt(imp.fim)}; pode a partir de ${fmt(voltaEm(imp))})` : `${imp.tipo}${imp.det ? " — "+imp.det : ""} até ${fmt(imp.fim)} (pode a partir de ${fmt(voltaEm(imp))})`; }
+function textoImp(imp){ if (imp.pel) return `Pelotão fora da escala neste dia: ${imp.tipo}`; return imp.folga ? `Dia a mais depois de ${imp.tipo} (terminou ${fmt(imp.fim)}; pode a partir de ${fmt(voltaEm(imp))})` : `${imp.tipo}${imp.det ? " — "+imp.det : ""} até ${fmt(imp.fim)} (pode a partir de ${fmt(voltaEm(imp))})`; }
 function motivo(n, e, vObj){
   const a = aluno(n);
   if (!a) return {nivel:"bloqueio", texto:"Não cadastrado"};
@@ -1228,7 +1266,7 @@ function problemas(e){
 
 /* ===================== gravação ===================== */
 async function salvarEscala(e){
-  S.escalas[e.data] = e;
+  S.escalas[e.data] = e; PF_VER++;
   if (db) await db.collection("escalas").doc(e.data).set(copia(e));
 }
 async function salvarAlunos(){
@@ -1273,7 +1311,7 @@ function rodMonitores(d){
 }
 function servDia(d){ const o = (S.serv.oficiais||{})[d] || {}, r = (o.oficial && o.adjunto) ? {} : rodOficial(d), m = (S.serv.monitores||{})[d];
   return {oficial: o.oficial || r.oficial || "", adjunto: o.adjunto || r.adjunto || "", monitores: (m && m.length) ? m : rodMonitores(d)}; }
-async function salvarCfg(){ reindex(); if (db) await db.doc("cfap/config").set(S.cfg); }
+async function salvarCfg(){ PF_VER++; reindex(); if (db) await db.doc("cfap/config").set(S.cfg); }
 
 // geração automática: hoje e os próximos dias sempre prontos (nunca altera dia já gerado)
 let gerandoAuto = false;
@@ -2364,13 +2402,14 @@ function vCompanhia(){
       ${P.xn ? `<small>${esc(nomeAl(P.xn))}</small>` : ""}</section>`;
     // dias em que o pelotão não pode (tiro, estande…): fica fora de Balizadores, Hasteamento, Dobra e Cerimonialista (pedido do usuário)
     const pf = Object.entries(S.cfg.pelFora||{}).filter(([x,o])=>x>=d && o && o[p]!=null).sort();
+    const pfDoc = Object.keys(S.escalas).filter(x=>x>=d && !(((S.cfg.pelFora||{})[x]||{})[p]!=null)).sort().map(x=>[x, pelDoDoc(S.escalas[x].doc)[p]]).filter(([,m])=>m);
     g += `<section class="panel"><div class="ph"><h2>Pelotão impedido (tiro, estande…)</h2></div>
-      <p class="muted" style="margin:0;font-size:.85rem">Nesses dias não entra em Balizadores, Hasteamento, Dobra e Cerimonialista. Nos Balizadores, entra na frente na escala seguinte.</p>
+      <p class="muted" style="margin:0;font-size:.85rem">Nesses dias o pelotão não sai na escala. Também fica fora quando é escrito numa parte acrescentada ao documento da escala (operação, missão, serviço).</p>
       ${podeEscrever ? `<div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end">
         <div class="field"><label for="pf-d">Dia</label><input type="date" id="pf-d" value="${addDias(d,1)}"></div>
         <div class="field"><label for="pf-m">Motivo</label><input id="pf-m" placeholder="ex.: tiro no estande" maxlength="60"></div>
         <button class="btn" data-act="pf-add" data-p="${p}">Marcar</button></div>` : ""}
-      ${pf.length ? `<ul class="db-pel-alts">${pf.map(([x,o])=>`<li><b>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</b> · ${esc(o[p]||"impedido")}${podeEscrever ? ` <button class="btn ghost sm danger" data-act="pf-rm" data-p="${p}" data-d="${x}" data-confirm aria-label="Tirar o impedimento de ${fmt(x)}">✕ Tirar</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">Nenhum dia marcado.</p>`}</section>`;
+      ${pf.length || pfDoc.length ? `<ul class="db-pel-alts">${pfDoc.map(([x,m])=>`<li><b>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</b> · ${esc(m)} <span class="pill info">no documento da escala</span></li>`).join("")}${pf.map(([x,o])=>`<li><b>${DIAS_C[parse(x).getDay()]} ${fmt(x)}</b> · ${esc(o[p]||"impedido")}${podeEscrever ? ` <button class="btn ghost sm danger" data-act="pf-rm" data-p="${p}" data-d="${x}" data-confirm aria-label="Tirar o impedimento de ${fmt(x)}">✕ Tirar</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">Nenhum dia marcado.</p>`}</section>`;
     return g;
   }
   h += `<section class="panel"><div class="ph"><h2>Pelotões</h2><span class="muted" style="font-size:.82rem">toque no pelotão</span></div><div class="db-pels">
@@ -3686,7 +3725,23 @@ function vSistemaCfg(){
 /* ===================== ações ===================== */
 function docDe(e){ if (!e.doc) e.doc = {}; return e.doc; }
 let tDoc = null;
-function salvarDocDepois(e){ e.situacao = "rascunho"; clearTimeout(tDoc); tDoc = setTimeout(()=>salvarEscala(e).catch(()=>{}), 700); }
+const PF_SIG = new Map();
+// pelotão escrito no documento (operação/missão/serviço) sai da escala do dia: refaz Balizadores, Hasteamento, Dobra e Mestre
+async function docPelotoes(e, avisar){
+  PF_VER++;
+  const agora = pelDoDoc(e.doc), sig = JSON.stringify(Object.keys(agora).sort()), ant = PF_SIG.get(e.data);
+  const choca = (e.vagas||[]).some(v=>v.n && FUNC_PEL.includes(v.f) && pelImpedido(pelDe(v.n), e.data));
+  PF_SIG.set(e.data, sig);
+  if (!(choca || (ant != null && ant !== sig))) return false;
+  const n = await refazerFuncPel(e.data).catch(()=>0), ps = Object.keys(agora).map(x=>x+"º").join(", ");
+  const outros = (e.vagas||[]).filter(v=>v.n && !FUNC_PEL.includes(v.f) && pelImpedido(pelDe(v.n), e.data)).length;
+  avisar(ps ? `${ps} ${Object.keys(agora).length>1 ? "pelotões" : "pelotão"} fora da escala de ${fmt(e.data)} (${[...new Set(Object.values(agora))].join("; ")}).${n ? " Balizadores, Hasteamento, Dobra e Cerimonialista refeitos." : ""}${outros ? " Aluno de Dia/Auxiliar desse pelotão: troque na escala." : ""}` : `Nenhum pelotão fora pelo documento em ${fmt(e.data)}.${n ? " Funções refeitas." : ""}`);
+  return true;
+}
+function salvarDocDepois(e){ e.situacao = "rascunho"; PF_VER++; clearTimeout(tDoc); tDoc = setTimeout(async ()=>{
+  await salvarEscala(e).catch(()=>{});
+  if (await docPelotoes(e, t=>flash(t))) render();
+}, 700); }
 function acharVaga(e, ds){ return e.vagas.find(x=>x.f===ds.f && (x.cia||"")===(ds.cia||"") && x.v===+ds.v && x.t===ds.t); }
 async function definirVaga(e, v, n){
   if (n){
@@ -4405,6 +4460,7 @@ async function edSalvar(estrutural){
     const outras = alcance==="frente" ? await aplicarAdiante(e) : [];
     edAviso("✓ Salvo" + (alcance==="frente" ? " — vale daqui para frente" : " — só neste dia") + (outras.length ? `. Aplicado também em ${outras.map(fmt).join(", ")}` : "") + ".");
     edToast("✓ " + (feito ? feito.replace(/^✓\s*/, "") + " Salvo." : "Salvo."));
+    if (await docPelotoes(e, t=>{ edToast("✓ " + t); })) estrutural = true;
   } catch(err){ edAviso("Não foi possível salvar. Confira a conexão e tente de novo.", true); edToast("⚠ Não foi possível salvar. Confira a internet e tente de novo.", true); }
   ed.alterado = false;
   if (estrutural) render();
@@ -5330,7 +5386,7 @@ setView();
   db.doc("cfap/historicoOf").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.histOf = copia(Array.isArray(v.lista) ? v.lista : []); S.histIdx = copia(Array.isArray(v.meses) ? v.meses : []); renderSeguro(); }, ()=>{});
   db.doc("cfap/xerifes").onSnapshot(s=>{ const v = (s.exists && s.data()) || {}; S.xer = {dias: v.dias||{}}; renderSeguro(); }, ()=>{});
   db.doc("cfap/brasoes").onSnapshot(s=>{ S.bras = copia((s.exists && s.data()) || {}); }, ()=>{});
-  db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
+  db.collection("escalas").onSnapshot(s=>{ const m = {}; s.docs.forEach(x=>{ m[x.id] = copia(x.data()); }); S.escalas = m; PF_VER++; S.pronto.escalas = true; renderSeguro(); geracaoAutomatica(); }, ()=>{ S.pronto.escalas = true; });
 })();
 })();
 </script>
