@@ -625,6 +625,14 @@ button.db-kpi{font:inherit;text-align:left;cursor:pointer;width:100%}
 .db-kpi .val small.db-kpi-q{font-size:.6em;color:#fff;margin-left:4px}
 .db-kpi-nm{display:block;line-height:1.3}.db-hero .db-kpi-nm b{color:#fff;font-weight:600}
 @media (min-width:1001px){.db-kpis .db-kpi-b[data-k="mon"]{order:1}}
+.db-kpi-b[data-k="mon"] .val{white-space:nowrap}@media (min-width:1001px){.db-hero .db-kpi-b[data-k="mon"] .val{font-size:2rem}}
+.db-ov-fundo{position:fixed;inset:0;background:rgba(10,14,30,.45);z-index:80}
+.db-ov{position:fixed;z-index:81;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,calc(100vw - 24px));max-height:86vh;overflow:auto;background:var(--surface);color:var(--fg);border-radius:14px;border-top:5px solid var(--accent);box-shadow:0 12px 40px rgba(0,0,0,.3);padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.db-ov-cab,.db-ov-pe{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.db-ov-pe{border-top:1px solid var(--line);padding-top:10px;font-size:.88rem;color:var(--muted)}.db-ov-pe b{color:var(--fg)}
+.db-ov-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.db-ov-t{margin:0 0 6px;font-family:var(--font-b);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}.db-ov-t.ok{color:var(--ok)}.db-ov-t.fora{color:var(--crit)}
+.db-ov-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}.db-ov-l li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.9rem}.db-ov-l li span{color:var(--muted);text-align:right}
+@media (max-width:640px){.db-ov{top:auto;bottom:0;left:0;right:0;transform:none;width:auto;max-height:85vh;border-radius:14px 14px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
 .db-kpi-seta{font-size:.7em;opacity:.8}
 .db-ver{border-top:3px solid var(--accent)}.db-ver-bts{display:flex;gap:6px;align-items:center}
 .db-linha1{grid-template-columns:minmax(0,1fr)}
@@ -1991,8 +1999,9 @@ function vInicio(){
   // monitores da grade do dia: presentes / todos da lista do Quadro de Missões (férias e faltas não contam)
   const monTot = (qmH.mons||[]).filter(m=>m.nome).length, monFer = (qmH.mons||[]).filter(m=>m.nome && m.ferias).length;
   const kpi = (lbl, val, sub, cls, href, extra) => `<a class="db-kpi ${cls||""}" href="${href}">${extra||""}<span class="lbl">${lbl}</span><span class="val">${val}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</a>`;
-  const ver = ui.dbVer || "";
-  const kpiB = (k, lbl, val, sub, cls) => `<button type="button" class="db-kpi db-kpi-b ${cls||""}${ver===k?" on":""}" data-act="db-ver" data-k="${k}" aria-expanded="${ver===k}"><span class="lbl">${lbl} <span class="db-kpi-seta" aria-hidden="true">${ver===k?"▲":"▼"}</span></span><span class="val">${val}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</button>`;
+  const ver = ["of","mon","adj"].includes(ui.dbVer) ? ui.dbVer : "";
+  // tocar no cartão abre uma janela com quem está presente e quem não está, com o motivo (pedido do usuário)
+  const kpiB = (k, lbl, val, sub, cls) => `<button type="button" class="db-kpi db-kpi-b ${cls||""}" data-act="db-ver" data-k="${k}" aria-haspopup="dialog"><span class="lbl">${lbl}</span><span class="val">${val}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</button>`;
   h += `<section class="db-hero">${topo}<div class="db-kpis">
     ${kpi("Efetivo hoje", `${noCfap}<small> / ${total}</small>`, "alunos no CFAP hoje", "anel", "#alunos", `<span class="db-anelbox">${anelSvg(pct)}<b>${pct}%</b></span>`)}
     ${kpi("Alterações hoje", altAtivas.length, altAtivas.length ? `ativas no efetivo · ${novasH} nova${novasH===1?"":"s"} hoje` : "nenhuma alteração ativa", altAtivas.length ? "warn" : "", "#alteracoes")}
@@ -2008,15 +2017,33 @@ function vInicio(){
   const ofsH = ofq ? `<div class="db-ofs db-ofs-g">${[["exp","No expediente"],["secao","A cargo da seção"]].filter(([k])=>ofq[k].length)
         .map(([k,rot])=>`<div class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b><ul>${ofq[k].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>` : "";   // só em tela grande
   if (ver) {
-    const fora = ofq && ["folga","ferias","afast","outro"].some(k=>ofq[k].length) ? `<div class="db-ofs">${[["folga","Folga"],["ferias","Férias"],["afast","Licença / afastado"],["outro","Outros"]].filter(([k])=>ofq[k].length)
-        .map(([k,rot])=>`<span class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b> ${esc(ofq[k].map(x=>x.replace(/^\d\s*º?\s*TEN\s+/,"")).join(", "))}</span>`).join("")}</div>` : "";
-    const corpo = ver==="of" ? `<div class="db-esc-gs">${grupo("Oficial de Dia", ofH ? [ofH] : [], "—", ofsH)}${ofq && ofq.ops.length ? grupo("Oficial de Operações", ofq.ops, "—") : ""}</div>${fora}
-        <p class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b></p>`
-      : ver==="adj" ? `<div class="db-esc-gs">${grupo("Adjunto", svH.adjunto ? [svH.adjunto] : [], "—")}</div><p class="db-sb db-esc-am">Amanhã: Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></p>`
-      : `<div class="db-esc-gs">${grupo(monQ.length ? `Monitores · GU ${esc(qmH.gu)} (${monQ.length})` : `Monitores${monsH.length ? ` (${monsH.length})` : ""}`, monsH, "—")}</div>`;
-    const tit = {of:"Oficiais de hoje", adj:"Adjunto de hoje", mon:"Monitores de hoje"}[ver] || "Escalados hoje";
-    const link = ver==="mon" ? `<a class="btn ghost sm" href="${monQ.length ? "#missoes" : "#servico"}">${monQ.length ? "Quadro de Missões" : "Monitores"}</a>` : `<a class="btn ghost sm" href="#escala-of">Escala dos oficiais</a>`;
-    h += `<section class="panel db-esc db-ver"><div class="ph"><h2>${tit}</h2><span class="db-ver-bts">${link}<button type="button" class="btn ghost sm" data-act="db-ver" data-k="${ver}" aria-label="Fechar">✕</button></span></div>${corpo}</section>`;
+    const st = nome => (oc[nome]||{}).s, motivoP = x => { const m = /^(.*?)\s*\((.*)\)\s*$/.exec(x); return m ? [m[1], m[2]] : [x, ""]; };
+    const pres = [], fora = [];   // [nome, função ou motivo]
+    const poe = (nome, funcao) => { const s = st(nome), o = oc[nome] || {};
+      if (s==="faltou") fora.push([nome, "Faltou"]); else if (s==="subst") fora.push([nome, "Substituído" + (o.por ? " por " + o.por : "")]); else pres.push([nome, funcao]); };
+    let tit = "", link = "", rodape = "";
+    if (ver==="of") { tit = "Oficiais hoje";
+      if (ofH) poe(ofH, "Oficial de Dia");
+      if (ofq) { ofq.ops.forEach(x=>poe(motivoP(x)[0], "Oficial de Operações")); ofq.exp.forEach(x=>poe(x, "Expediente")); ofq.secao.forEach(x=>poe(x, "A cargo da seção"));
+        ofq.outro.forEach(x=>{ const [n,m] = motivoP(x); poe(n, m || "Outros"); });
+        ofq.folga.forEach(x=>fora.push([x, "Folga"])); ofq.ferias.forEach(x=>fora.push([x, "Férias"]));
+        ofq.afast.forEach(x=>{ const [n,m] = motivoP(x); fora.push([n, m || "Licença / afastado"]); }); }
+      link = `<a class="btn ghost sm" href="#escala-of">Escala dos oficiais</a>`;
+      rodape = `Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b>`; }
+    else if (ver==="mon") { tit = `Monitores hoje · GU ${esc(qmH.gu || qmGu(d))}`;
+      if (monQ.length) { (qmH.mons||[]).filter(m=>m.nome).forEach(m=>{ if (m.ferias) fora.push([m.nome, "Férias"]); else poe(m.nome, "Monitor"); }); }
+      else monsH.forEach(n=>poe(n, "Monitor"));
+      link = `<a class="btn ghost sm" href="${monQ.length ? "#missoes" : "#servico"}">${monQ.length ? "Quadro de Missões" : "Monitores"}</a>`; }
+    else { tit = "Adjunto hoje";
+      if (svH.adjunto) poe(svH.adjunto, "Adjunto");
+      link = `<a class="btn ghost sm" href="#servico" data-sv-aba="adj">Adjuntos</a>`;
+      rodape = `Amanhã: Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b>`; }
+    const lista = (l, vz) => l.length ? `<ul class="db-ov-l">${l.map(([n,f])=>`<li><b>${esc(n)}</b><span>${esc(f)}</span></li>`).join("")}</ul>` : `<p class="db-vz">${vz}</p>`;
+    h += `<div class="db-ov-fundo" data-act="db-ver" data-k=""></div><section class="db-ov" role="dialog" aria-modal="true" aria-label="${tit}">
+      <div class="db-ov-cab"><h2>${tit}</h2><button type="button" class="btn ghost sm" data-act="db-ver" data-k="" aria-label="Fechar">✕</button></div>
+      <div class="db-ov-cols"><div><h3 class="db-ov-t ok">Presentes (${pres.length})</h3>${lista(pres, ver==="adj" ? "Sem adjunto na escala de hoje." : "Ninguém.")}</div>
+      <div><h3 class="db-ov-t fora">Não estão (${fora.length})</h3>${lista(fora, "Todos presentes.")}</div></div>
+      <div class="db-ov-pe">${rodape ? `<span>${rodape}</span>` : "<span></span>"}${link}</div></section>`;
   }
   h += `<div class="db-linha db-linha1">`;
   // ---- alterações: 14 dias + por tipo
@@ -3033,6 +3060,7 @@ document.addEventListener("click", async ev=>{
 const main = $("#main");
 function flash(text, cls){ ui.flash = {text, cls:cls||""}; }
 function setView(){
+  ui.dbVer = "";   // a janela do Início fecha ao trocar de tela
   const h = location.hash.replace("#","");
   ui.view = ["inicio","companhia","escala","documento","alunos","alteracoes","servico","ajustes","sistema-cfg","mais","missoes","escalas","escala-of"].includes(h) ? h : (NAV ? "inicio" : "escala");
   navMarcar();
