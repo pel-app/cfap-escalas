@@ -1397,7 +1397,7 @@ function navMontar(){
     n.innerHTML = `<div class="wrap"><a href="#inicio" data-v="inicio companhia"><span class="ico" aria-hidden="true">⌂</span>Início</a>
       <a href="#escalas" data-v="escalas escala-of documento ajustes escala missoes"><span class="ico" aria-hidden="true">▤</span>Escala</a>
       <a href="#alteracoes" data-v="alteracoes"><span class="ico" aria-hidden="true">✚</span>Alterações<span class="conta"></span></a>
-      <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Servidores do serviço interno</a>
+      <a class="so-pc" href="#servico" data-v="servico"><span class="ico" aria-hidden="true">🗂</span>Servidores</a>
       <a class="so-pc" href="#alunos" data-v="alunos"><span class="ico" aria-hidden="true">👥</span>Alunos</a>
       <a class="so-cel" href="#mais" data-v="mais servico alunos"><span class="ico" aria-hidden="true">☰</span>Mais</a></div>`;
     document.querySelector(".tabs").after(n);
@@ -1422,7 +1422,7 @@ function itensMenu(tudo){
   return (tudo ? it("#inicio","⌂","Início","Resumo de tudo o que acontece no CFAP hoje") + it("#documento","▤","Escala do dia","O documento oficial, pronto para conferir e baixar")
               + it("#alteracoes","✚","Alterações", n ? `${n} aluno(s) com alteração hoje` : "Faltas, DM, dispensas, fora do CFAP…") : "")
     + (NAV==="A" ? "" : it("#escala","📅","Todas as escalas","Dias gerados, rascunhos e publicadas; trocar aluno"))
-    + it("#servico","🗂","Servidores do serviço interno","Quem pode ser escalado no serviço interno: oficiais, adjuntos e monitores")
+    + it("#servico","🗂","Servidores","Quem pode ser escalado no serviço interno: oficiais, adjuntos e monitores")
     + it("#alunos","👥","Alunos", `${S.ativos.length} cadastrados · subir documento com a lista`)
     + (NAV==="A" ? "" : it("#ajustes","⚙","Configurações","Assinatura, escalante, dispositivo, brasões, cópia dos dados"));
 }
@@ -2535,6 +2535,7 @@ function vOfMes(x){
     <div class="sv-bts">${feito ? `<button class="btn" data-qo-act="ver">${ui.qoVer || ui.qoSel ? "Fechar a escala do mês" : "Ver e mudar a escala"}</button>
       <button class="btn ghost" data-qo-act="pdf" data-mes="${mes}">⬇ Baixar PDF</button>` : ""}${gerar}
       <button class="btn ghost" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar a lista de escalas" : `Ver todas as escalas${histMesesLista().length ? ` (${histMesesLista().length})` : ""}`}</button>
+      ${feito && podeEscrever ? `<button class="btn ghost danger" data-qo-act="apagar" data-mes="${mes}">🗑 Apagar a escala</button>` : ""}
       ${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost" data-qo-act="desfazer">↩ Desfazer</button>` : ""}</div>
     ${ui.qoHistVer ? vHistOf() : ""}
     ${feito && (ui.qoVer || ui.qoSel) ? `<div class="sv-quadro">${vQuadroMes(c)}</div>` : ""}
@@ -2683,6 +2684,19 @@ async function qoClique(b){
   if (act==="dep-seguir" && ui.qoDepois){ const D = ui.qoDepois; qoFoto(); c.fixos[D.d] = {nome: D.novo, modo:"troca"}; qoGuardarCfg(c); const r = qoRefazer(D.d); ui.qoDepois = null;
     await qoSalvar(`Sequência continuada: ${qoCurto(D.novo)} conta como já tirado. Refeito de ${fmt(addDias(D.d,1))} a ${fmt(r.fim)}.`); render(); return; }
   if (act==="desfazer"){ const a = (ui.qoHist||[]).pop(); if (a){ Object.assign(S.serv, JSON.parse(a)); try { await salvarServ(); flash("Desfeito."); } catch(_){ flash("Não foi possível desfazer. Tente de novo.", "crit"); } } render(); return; }
+  if (act==="apagar"){   // apaga a escala do mês (2 toques; "Desfazer" traz de volta)
+    if (!b.hasAttribute("data-armed")){ const t = b.textContent; b.setAttribute("data-armed",""); b.textContent = "Toque de novo para apagar";
+      setTimeout(()=>{ if (b.isConnected){ b.removeAttribute("data-armed"); b.textContent = t; } }, 4000); return; }
+    const mes = b.dataset.mes, p = qoPeriodo(mes), QO = S.serv.quadroOf || {}, md = QO.mesDe || {};
+    const de = qoCtx().de, dias = Object.keys(QO.dias || {}).filter(d=>d >= de && d <= p.fim && (!md[d] || md[d]===mes)); if (!dias.length) return;   // os mesmos dias que "Gerar de novo" refaz
+    qoFoto(); const nd = {...QO.dias}, nm = {...md}, of = {...(S.serv.oficiais || {})};
+    dias.forEach(d=>{ const x = nd[d] || {}, k = Object.keys(x).find(k=>sitOf(x[k])==="of"), o = of[d];
+      if (o && k && o.oficial===k){ const n = {...o}; delete n.oficial; if (Object.keys(n).length) of[d] = n; else delete of[d]; }
+      delete nd[d]; delete nm[d]; });
+    S.serv.quadroOf = {...QO, dias: nd, mesDe: nm}; S.serv.oficiais = of;
+    c.fixos = {...c.fixos}; c.fixosOps = {...c.fixosOps}; c.estados = {...c.estados}; dias.forEach(d=>{ delete c.fixos[d]; delete c.fixosOps[d]; delete c.estados[d]; }); qoGuardarCfg(c);
+    ui.qoVer = false; ui.qoSel = null; ui.qoDepois = null;
+    await qoSalvar(`Escala de ${QO_MESES[+mes.slice(5,7)-1]} apagada. Se foi sem querer, toque em “Desfazer”.`); render(); return; }
   if (act==="gerar"){
     if (b.hasAttribute("data-armar") && !b.hasAttribute("data-armed")){ const t = b.textContent; b.setAttribute("data-armed",""); b.textContent = "Toque de novo para trocar os dias que já existem";
       setTimeout(()=>{ if (b.isConnected){ b.removeAttribute("data-armed"); b.textContent = t; } }, 4000); return; }
@@ -2750,7 +2764,7 @@ document.addEventListener("submit", async ev=>{
 function vServico(){
   const dis = podeEscrever ? "" : " disabled", p = ui.servPrevia, base = hoje(), soOf = ui.view==="escala-of";
   let h = soOf ? `<div><a class="btn ghost sm" href="#escalas">‹ Todas as escalas</a></div><div class="pagehead"><div><h1>Escala de Oficial de Dia</h1></div></div>`
-    : `<div class="pagehead"><div><h1>Servidores do serviço interno</h1></div></div>`;
+    : `<div class="pagehead"><div><h1>Servidores</h1></div></div>`;
   if (p && p.tipo==="quadro"){
     const q = p.q, dias = q.dias, n = q.nomes.length;
     return h + `<section class="panel destaque"><h2>Conferir: escala dos oficiais <span class="pill info">${esc(p.nome)}</span></h2>
