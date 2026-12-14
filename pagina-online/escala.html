@@ -2084,10 +2084,9 @@ function vInicio(){
   const auxCia = n => { const c = S.cias.find(c=>pelDe(n)>=c.de && pelDe(n)<=c.ate); return `${pelDe(n)}º pel${c ? " · " + esc(c.nome) : ""}`; };
   const auxNm = n => n ? esc(nomeAl(n)) : "—";
   const auxBloco = (tit, x) => { const a = auxDe(x), im = a.t && impedimento(a.t, x);
-    return `<a class="db-kpi db-aux-k${im ? " warn" : ""}" href="#documento" data-act="ir" data-d="${x}"><span class="lbl">${tit} · ${DIAS_C[parse(x).getDay()]} ${fmt(x)}</span>
-      ${a.ok ? `<span class="val">${auxNm(a.t)}</span><span class="sub">${a.t ? auxCia(a.t) : ""}${im ? ` · <b>${esc(im.tipo)}</b>` : ""}</span>
-        <span class="sub">Sobreaviso: <b>${auxNm(a.s)}</b>${a.s ? ` · ${auxCia(a.s)}` : ""}</span>` : `<span class="val">—</span><span class="sub">escala não gerada</span>`}</a>`; };
-  h = h.replace("<!--AUX-->", `<div class="db-aux-h"><span class="db-aux-tit">Auxiliar ao Oficial de Dia</span><div class="db-aux">${auxBloco("Hoje", d)}${auxBloco("Amanhã", am)}</div></div>`);   // dentro do painel (pedido do usuário)
+    return `<a class="db-kpi db-aux-k${im ? " warn" : ""}" href="#documento" data-act="ir" data-d="${x}"><span class="lbl">${tit}</span>
+      ${a.ok ? `<span class="val">${auxNm(a.t)}</span><span class="sub">${a.t ? auxCia(a.t) : ""}${im ? ` · <b>${esc(im.tipo)}</b>` : ""}</span>` : `<span class="val">—</span><span class="sub">escala não gerada</span>`}</a>`; };
+  h = h.replace("<!--AUX-->", `<div class="db-aux">${auxBloco("Auxiliar ao Oficial de Dia", d)}${auxBloco(`Auxiliar amanhã · ${DIAS_C[parse(am).getDay()]} ${fmt(am)}`, am)}</div>`);   // dentro do painel (pedido do usuário)
   // ---- companhias (toque abre a tela da companhia)
   h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted so-cel-txt" style="font-size:.82rem">arraste para o lado</span></div><div class="db-cias">
     ${S.cias.map(c=>{ const r = resumoCia(c, d), pctA = r.al.length ? r.alt.length/r.al.length : 0;
@@ -3139,7 +3138,7 @@ function render(){
   avisosAtualizar();
   ciasPontos();
   rotularTabelas();
-  $("#estado").textContent = ui.publico ? "Versão pública · somente consulta" : db ? (podeEscrever ? `${S.ativos.length} alunos · dados compartilhados` : `${S.ativos.length} alunos · somente consulta`) : "Modo local (sem salvar)";
+  $("#estado").textContent = ui.publico ? "Versão pública · somente consulta" : db ? (podeEscrever ? "" : "Somente consulta") : "Modo local (sem salvar)";
 }
 function rotularTabelas(){
   document.querySelectorAll("main table.tbl").forEach(t=>{
