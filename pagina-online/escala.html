@@ -2522,11 +2522,11 @@ function vOfMes(x){
 // aba Oficiais, último quadro: ajustes (cada um abre ao tocar)
 function vRodOps(c){
   const dis = podeEscrever ? "" : " disabled", m = c.opsModo;
-  const op = (v, t, d) => `<label class="rod-op${m===v ? " on" : ""}"><input type="radio" name="rod-ops-modo" value="${v}" data-qo-opsmodo${m===v ? " checked" : ""}${dis}><span><b>${t}</b><small>${d}</small></span></label>`;
+  const op = (v, t, d) => `<label class="rod-op${m===v ? " on" : ""}"><input type="radio" name="rod-ops-modo" value="${v}" data-qo-opsmodo${m===v ? " checked" : ""}${dis}><span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span></label>`;
   return `<div class="rod-ops" role="radiogroup" aria-label="Como escalar o Oficial de Operações">
     ${op("grade", "Por grade, com o rodízio da grade ALFA e o rodízio da grade BRAVO", "Sábado e domingo, um por dia. Cada fim de semana é de uma grade (ALFA e BRAVO se revezam); dentro da grade, do mais antigo para o mais moderno. Pula quem está afastado ou de Oficial de Dia no fim de semana. É como a escala é gerada hoje.")}
     ${op("fila", "Todos os oficiais num rodízio só", "Sábado e domingo, um por dia, do mais antigo para o mais moderno, sem separar por grade. Pula quem está afastado ou de Oficial de Dia no fim de semana.")}
-    ${op("nao", "Não usar (escolher à mão)", "Nada sai sozinho: de hoje em diante todos os fins de semana ficam com “---”, e você escolhe o oficial na caixinha de cada dia, em “Oficial de Operações”, logo acima.")}</div>
+    ${op("nao", "Não usar (escolher à mão)", "")}</div>
   <p class="hint" style="margin:0">Ao mudar, a escala já feita é refeita de hoje em diante; os fins de semana que já passaram ficam como estão. A escolha feita à mão num dia sempre continua. As grades ficam em <a href="#servico">Servidores › Oficiais › Antiguidade e grades</a>.</p>`;
 }
 // regras da escala dos oficiais (as mesmas de qoGerar, confirmadas com a escala assinada de dez/2026) e os próximos dias da escala gerada
@@ -2796,7 +2796,7 @@ function vServico(){
     const aviso = !L.length ? `<p class="muted" style="margin:0">Envie a lista para ver o rodízio.</p>`
       : (!of && c.modo==="grade" && !temGrade) ? `<p class="hint" style="margin:0">Ninguém da lista tem grade A ou B. Mande a lista com a grade de cada um (ex.: “GRADE A”).</p>` : "";
     if (q==="of" && soOf){   // escolha em cartões, cada um explicando o que faz
-      const op = (v, t, d) => `<label class="rod-op${c.modo===v ? " on" : ""}"><input type="radio" name="rod-of-modo" value="${v}" data-rod="of.modo"${c.modo===v ? " checked" : ""}${dis}><span><b>${t}</b><small>${d}</small></span></label>`;
+      const op = (v, t, d) => `<label class="rod-op${c.modo===v ? " on" : ""}"><input type="radio" name="rod-of-modo" value="${v}" data-rod="of.modo"${c.modo===v ? " checked" : ""}${dis}><span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span></label>`;
       const ops = `<div class="rod-ops" role="radiogroup" aria-label="Como escalar o Oficial de Dia">
         ${op("regra", "Por antiguidade, com o rodízio dos dias úteis e o rodízio de fim de semana", "Rodízio dos dias úteis (seg a sex): do mais antigo para o mais moderno. Rodízio de fim de semana (sáb e dom): do mais moderno para o mais antigo. Folga no dia seguinte; pula quem está de férias, licença ou de Operações. É como a escala é gerada hoje.")}
         ${op("ordem", "Um por dia, na ordem da lista", "Todo dia entra o próximo da Lista de oficiais, sem folga e sem rodízio separado de fim de semana.")}
