@@ -132,7 +132,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   `S.serv.geraOf` = ordem de antiguidade, grades, férias/licenças, estado das filas por dia). Regras confirmadas pelo usuário
   (escala assinada de dez/2026): seg–sex uma fila (mais antigo→mais moderno), sáb/dom OUTRA fila (mais moderno→mais antigo),
   continuam de onde pararam; 1 OF DE DIA por dia; folga no dia seguinte; pula férias/licença/folga/Operações; seg–sex quem foi
-  pulado entra assim que livre; sáb/dom quem foi pulado só fica com o outro dia do MESMO fim de semana. Oficial de Operações (só
+  pulado entra assim que livre; sáb/dom quem foi pulado só fica com o outro dia do MESMO fim de semana. Oficial de Operações (nos dias marcados em `geraOf.opsDias` (0–6; padrão [6,0] = sáb e dom; chips "Dias com Oficial de Operações" no quadro Oficial de Operações, `qoOpsDia`; dia útil usa a grade do sábado da mesma semana, `qoSabDa`; tirar um dia apaga as escolhas à mão dele de hoje em diante) — antes só
   sáb e dom, um por dia) é AUTOMÁTICO de novo (pedido do usuário, depois de ter sido escolhido): uma grade por fim de semana
   (ALFA/BRAVO troca por fim de semana, 05-06/12/2026 = BRAVO), pula afastado ou OF de Dia no fim de semana; bate com a assinada.
   Caixinha por dia (`vOpsFds`/`qoOps`) para TROCAR por outro livre; a troca fica em `geraOf.fixosOps` ("-" = ninguém) e vale ao gerar de novo. Oficial de Dia segue automático no rodízio do documento (usuário confirmou; sem regra de "véspera de férias"). Sem histórico começa como dez/2026 (`QO_INICIO`). Dono de cada dia em
