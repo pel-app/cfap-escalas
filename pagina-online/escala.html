@@ -615,7 +615,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .db-esc-am b{color:var(--t1);font-weight:600}
 @media (max-width:640px){.db-esc-gs{grid-template-columns:repeat(2,minmax(0,1fr))}.db-esc-g:last-child{grid-column:1/-1}}
 @media (max-width:1000px){.s4{grid-column:1/-1}.db-kpi2.s4{grid-column:span 6}.db-kpi2.s4:last-of-type{grid-column:1/-1}}
-.db-ofs-g{display:none!important}@media(min-width:700px){.db-ofs-g{display:flex!important}.db-ofs-p{display:none!important}}
+.db-ofs-g{display:none!important}@media(min-width:700px){.db-ofs-g{display:flex!important;gap:10px!important}}.db-of-g ul{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:2px}.db-of-g li{font-weight:600;color:var(--t1)}
 .db-ofs{display:flex;flex-direction:column;gap:4px;font-size:.84rem;color:var(--t2);border-top:1px solid var(--t-ln);padding-top:8px;margin-top:8px}
 .db-of-g b{color:var(--t1);font-weight:600;margin-right:4px}.db-of-g.ferias b,.db-of-g.afast b{color:var(--verm)}.db-of-g.folga b{color:var(--t-ok)}
 .db-esc-gs{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))!important}
@@ -1974,14 +1974,14 @@ function vInicio(){
   const grupo = (tit, lista, vazio, mais) => `<div class="db-esc-g"><span class="db-sb">${tit}</span>${lista.length ? `<ul>${lista.map(pessoa).join("")}</ul>` : `<span class="db-vz">${vazio}</span>`}${mais || ""}</div>`;
   // os outros oficiais do dia (expediente, folga, férias…) ficam dentro do quadro do Oficial de Dia (pedido do usuário)
   const ofsH = ofq ? `<div class="db-ofs db-ofs-g">${[["exp","No expediente"],["secao","A cargo da seção"],["folga","Folga"],["ferias","Férias"],["afast","Licença / afastado"],["outro","Outros"]].filter(([k])=>ofq[k].length)
-        .map(([k,rot])=>`<span class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b> ${esc(ofq[k].map(x=>x.replace(/^\d\s*º?\s*TEN\s+/,"")).join(", "))}</span>`).join("")}</div>` : "";
+        .map(([k,rot])=>`<div class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b><ul>${ofq[k].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>` : "";   // só em tela grande; no celular não aparece (pedido do usuário)
   const qmH = qmBase(d).q, monQ = qmProntos(qmH).map(m=>m.nome);
   const escalados = `<a class="db-t s12 db-esc" href="${monQ.length ? "#missoes" : "#servico"}"><h2>Escalados hoje <span class="db-sb">· ${DIAS_C[parse(d).getDay()]} ${fmt(d)}</span></h2><div class="db-esc-gs">
       ${grupo("Oficial de Dia", ofH ? [ofH] : [], (S.serv.listaOf||[]).length ? "—" : "lista dos oficiais não enviada", ofsH)}
       ${grupo("Adjunto", svH.adjunto ? [svH.adjunto] : [], (S.serv.listaAdj||[]).length ? "—" : "lista dos adjuntos não enviada")}
       ${ofq && ofq.ops.length ? grupo("Oficial de Operações", ofq.ops, "—") : ""}
       ${monQ.length ? grupo(`Monitores · GU ${esc(qmH.gu)} (${monQ.length})`, monQ, "—") : grupo(`Monitores${svH.monitores.length ? ` (${svH.monitores.length})` : ""}`, svH.monitores, (S.serv.lista||[]).length ? "—" : "lista dos monitores não enviada")}
-    </div>${ofsH.replace("db-ofs db-ofs-g", "db-ofs db-ofs-p")}<span class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b> · Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></span></a>`;
+    </div><span class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b> · Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></span></a>`;
   // ---- 3. semana e companhias
   const sem = `<div class="db-t s6"><h2>Escalas</h2><div class="db-sem"><div class="db-sem-l db-sem-cab" aria-hidden="true"><span>Dia</span><span>Of de Dia</span><span>Situação</span></div>${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? `<span class="db-tag crit">não gerada</span>` : e.situacao==="publicada" ? `<span class="db-tag ok">publicada</span>` : `<span class="db-tag warn">rascunho</span>`;
