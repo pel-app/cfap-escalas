@@ -2195,7 +2195,6 @@ function vCompanhia(){
     <a class="db-kpi anel" href="#alunos"><span class="db-anelbox">${anelSvg(r.pc)}<b>${r.pc}%</b></span><span class="lbl">Efetivo hoje</span><span class="val">${r.al.length-r.alt.length}<small> / ${r.al.length}</small></span><span class="sub">alunos no CFAP hoje</span></a>
     <!--CIAALT-->
     <a class="db-kpi" href="#documento" data-act="ir" data-d="${d}"><span class="lbl">Aluno de Dia hoje</span><span class="val" style="font-size:1.3rem">${r.ad ? r.ad.n : "—"}</span><span class="sub">${r.ad ? esc(nomeAl(r.ad.n)) : S.escalas[d] ? "não escalado" : "escala de hoje não gerada"}</span></a>
-    <span class="db-kpi"><span class="lbl">Xerifes informados</span><span class="val">${pels.filter(p=>(xd[d]||{})[p]).length}<small> / ${pels.length}</small></span><span class="sub">pelotões hoje</span></span>
   </div></section>`;
   // ---- alterações da companhia (hoje e as próximas) e alunos de cada pelotão
   const ativosN = new Set(S.ativos.map(a=>a.n)), naCia = n => { const p = pelDe(n); return p>=c.de && p<=c.ate; };
