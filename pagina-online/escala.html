@@ -730,7 +730,7 @@ const DIAS_C = ["dom","seg","ter","qua","qui","sex","sáb"];
 // funções da escala. ciclo = não repete até todos do grupo cumprirem; bloco = alunos seguidos do mesmo pelotão
 const FUNCOES = {
   // pelotao: um pelotão por dia (6º, 7º, 8º…); dentro do pelotão, continua de onde parou
-  aux:    {nome:"AUXILIAR AO OFICIAL DE DIA", vagas:1, sob:true, ciclo:true, inicio:0.1, pelotao:"decrescente", pelDesce:true},  // o pelotão DESCE a cada dia: 26º → 25º… (assinada 14/12/2026; usuário confirmou)  // todos os pelotões; do mais moderno (maior nº)
+  aux:    {nome:"AUXILIAR AO OFICIAL DE DIA", vagas:1, sob:true, ciclo:true, inicio:0.1, pelotao:"decrescente"},  // o pelotão SOBE a cada dia: 21º → 22º → 23º… (assinadas de 10 a 14/12/2026)  // todos os pelotões; do mais moderno (maior nº)
   adia:   {nome:"ALUNO DE DIA", vagas:1, sob:true, ciclo:true, porCia:true, pelotao:"crescente"},            // pelotões da CIA; do menor nº para o maior
   baliz:  {nome:"BALIZADOR", vagas:8, bloco:true, inicio:0.3},
   hast:   {nome:"HASTEAMENTO/ ARRIAMENTO DO PAVILHÃO NACIONAL", vagas:2, bloco:true, inicio:0.5},
@@ -939,7 +939,9 @@ function ultimoPelotao(f, cia, data){
 }
 function ultimoNoPelotao(f, p, data){
   const ds = datasAntes(data);
-  for (let i=ds.length-1;i>=0;i--){ const v = servicosDe(ds[i]).find(x=>x.f===f && x.t==="tit" && x.n && pelDe(x.n)===p); if (v) return v.n; }
+  // o sobreaviso também conta: ele é o titular do dia seguinte (mesmo quando a escala desse dia não foi registrada)
+  for (let i=ds.length-1;i>=0;i--){ const vs = servicosDe(ds[i]).filter(x=>x.f===f && (x.t==="tit" || x.t==="sob") && x.n && pelDe(x.n)===p);
+    const v = vs.find(x=>x.t==="sob") || vs[0]; if (v) return v.n; }
   return null;
 }
 // lista de cada pelotão já na ordem em que os alunos vão entrar (a partir de onde parou)
@@ -947,7 +949,10 @@ function ultimoNoPelotao(f, p, data){
 // impedido entra na próxima vez que a escala passar pelo pelotão)
 function filaDoPelotao(f, p, data, cont){
   const desc = FUNCOES[f].pelotao==="decrescente"; cont = cont || contagem(f, data);
-  return S.ativos.filter(a=>pelDe(a.n)===p).map(a=>a.n).sort((a,b)=>((cont.get(a)||0)-(cont.get(b)||0)) || (desc ? b-a : a-b));
+  let ns = S.ativos.filter(a=>pelDe(a.n)===p).map(a=>a.n).sort((a,b)=>desc ? b-a : a-b);
+  // continua do número seguinte ao último que cumpriu no pelotão (723 → 724…, dando a volta) — como nas escalas assinadas
+  const ult = ultimoNoPelotao(f, p, data); if (ult!=null){ const i = ns.findIndex(n=>desc ? n<ult : n>ult); if (i>0) ns = girar(ns, i); }
+  return ns.sort((a,b)=>(cont.get(a)||0)-(cont.get(b)||0));
 }
 function escolherPorPelotao(f, cia, data, usados, tipo, qtd, depoisDe){
   const F = FUNCOES[f], ps = F.pelDesce ? pelotoesDe(cia).reverse() : pelotoesDe(cia); if (!ps.length) return [];
@@ -1257,7 +1262,11 @@ function gerarEscala0(data, modelo){
         // (se hoje entrou quem perdeu a vez, o sobreaviso de ontem continua de sobreaviso e assume amanhã)
         const mant = adiados.filter(n=>!usados.has(n) && elegivel(n, data, usados, "sob"));
         mant.forEach(n=>usados.add(n));
-        const base = tit[0] && !dev.has(tit[0]) ? pelDe(tit[0]) : null;
+        let base = tit[0] && !dev.has(tit[0]) ? pelDe(tit[0]) : null;
+        // se o titular de hoje ficou "atrás" no rodízio (ex.: 14/12: titular 26º, sobreaviso 25º), o sobreaviso continua depois do mais adiantado
+        if (base!=null && F.pelotao){ const ps = F.pelDesce ? pelotoesDe(cia).reverse() : pelotoesDe(cia), ult = ultimoPelotao(f, cia, data);
+          const d = ult==null ? 0 : (ps.indexOf(ult) - ps.indexOf(base) + ps.length) % ps.length;
+          if (ps.includes(ult) && ps.includes(base) && d>0 && d<=ps.length/2) base = ult; }
         const sob = mant.concat(F.pelotao ? escolherPorPelotao(f,cia,data,usados,"sob",F.vagas-mant.length, base) : escolherCiclo(f,cia,data,usados,"sob",F.vagas-mant.length));
         for (let i=0;i<F.vagas;i++){ const n = sob[i]||null; if (n) usados.add(n); vagas.push({f, cia:ciaNome, v:i+1, t:"sob", n}); }
       }

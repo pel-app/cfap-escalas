@@ -42,8 +42,12 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   **domingo/feriado** (só Auxiliar e Aluno de Dia, com "CIA CFP").
 - **Aluno de Dia: um pelotão por dia em cada companhia** (5ª CIA: 21º, 22º, 23º, 24º, 25º e volta ao 21º);
   dentro do pelotão, do **menor número para o maior** (2101, depois 2102…), continuando de onde parou.
-- **Auxiliar ao Oficial de Dia: um pelotão por dia, DESCENDO (26º → 25º → 24º…, assinada 14/12/2026; usuário confirmou; `FUNCOES.aux.pelDesce`), passando por todos os pelotões das 5 companhias**, pegando o
+- **Auxiliar ao Oficial de Dia: um pelotão por dia, SUBINDO (21º → 22º → 23º → 24º → 25º → 26º, assinadas de 10 a 14/12/2026 — "prova dos nove"; antes estava descendo por engano), passando por todos os pelotões das 5 companhias**, pegando o
   **mais moderno** (maior número) de cada pelotão; na volta seguinte, o número abaixo.
+  **Dentro do pelotão continua do número seguinte ao último que cumpriu** (Aluno de Dia 723 → 724; Auxiliar 2541 → 2540), dando a volta
+  (`filaDoPelotao` gira a partir de `ultimoNoPelotao`, que conta também o SOBREAVISO — ele é o titular do dia seguinte, mesmo sem a escala
+  desse dia registrada). Titular "atrasado" no rodízio (14/12: tit 26º, sob 25º) → o sobreaviso segue depois do mais adiantado (`base` em gerarEscala0).
+  Escalas assinadas de 10, 11, 12 e 14/12/2026 gravadas na página (`importadaDe`) como histórico; a de 13/12 (domingo) não foi enviada.
 - Nas duas: impedido é pulado e **entra no 1º dia livre, na frente, para cumprir o que perdeu** (vaga marcada `dev`/`perdeu_vez`,
   não mexe no rodízio do pelotão; o sobreaviso de ontem fica de sobreaviso de novo e assume no dia seguinte).
   Demais funções: ordem numérica seguida.
@@ -114,7 +118,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 
 - Lista REAL de alunos na página desde 14/12/2026 (1.045, "Relação de nome de Guerra", 6º–30º pel; cópia dos dados de teste em
   `pagina-online/copias-dados/antes-lista-real-2026-12-14/`). Escala de 14/12 = a ASSINADA (gravada à mão, `importadaDe`). As 5 alterações de teste
-  foram apagadas (usuário autorizou). Alunas ainda NÃO marcadas. O usuário vai mandar as escalas assinadas anteriores para registrar (rodízio continuar do nº certo).
+  foram apagadas (usuário autorizou). Alunas ainda NÃO marcadas. Escalas assinadas de 10, 11 e 12/12 também gravadas (14/12/2026).
 - O link público (atualizado ao tocar "Marcar como publicada"; não há mais botão próprio) ainda não foi feito com dados reais.
 - Sistema Python ainda sem servidor (PostgreSQL, HTTPS, backup — ver README).
 
