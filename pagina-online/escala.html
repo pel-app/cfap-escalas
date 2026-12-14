@@ -2351,7 +2351,7 @@ async function qoSalvar(msg){ try { await salvarServ(); flash(msg); } catch(_){ 
   try { await histRegistrar(msg); } catch(err){ console.error(err); } }
 /* Escalas anteriores: as 12 últimas versões (gerada, atualizada) guardadas em cfap/historicoOf, cada uma com os dias do período
    do mês em forma curta {n:[nomes], d:{dia:[texto de cada nome]}} e os afastamentos do período (para o OBS do PDF). */
-const HIST_MAX = 12;
+const HIST_MAX = 5;   // versões por mês (pedido do usuário)
 function histCod(Q, mes){ const p = qoPeriodo(mes), n = [], d = {};
   for (let x = p.ini; x <= p.fim; x = addDias(x,1)) Object.keys(Q[x]||{}).forEach(k=>{ if (!n.includes(k)) n.push(k); });
   for (let x = p.ini; x <= p.fim; x = addDias(x,1)) if (Q[x]) d[x] = n.map(k=>Q[x][k]||"");
