@@ -2514,7 +2514,7 @@ function vOfMes(x){
   </section>`;
 }
 // aba Oficiais, último quadro: ajustes (cada um abre ao tocar)
-function vOfAjustes(x, extra){
+function vOfAjustes(x, extra, parte){   // parte "dados" (Servidores › Oficiais) ou "config" (Escala › Oficial de Dia)
   const {c, ini} = x, L = c.ordem, opt = (lista, v) => lista.map(n=>`<option${n===v?" selected":""}>${esc(n)}</option>`).join("");
   const aberto = k => ui.servAj===k ? " open" : "";
   const item = (k, tit, sub, corpo) => `<details class="sv-aj" data-aj="${k}"${aberto(k)}><summary><span><b>${tit}</b><small>${sub}</small></span></summary><div class="sv-ajc">${corpo}</div></details>`;
@@ -2526,8 +2526,9 @@ function vOfAjustes(x, extra){
   const ord = L.map((n,i)=>`<tr><td class="num">${i+1}</td><td>${esc(n)}</td><td><select data-qo-grade="${esc(n)}" aria-label="Grade de ${esc(n)}">${[["ALFA","ALFA"],["BRAVO","BRAVO"],["-","—"]].map(([v,t])=>`<option value="${v}"${c.grades[n]===v?" selected":""}>${t}</option>`).join("")}</select></td>
       <td class="qo-mv"><button class="btn ghost sm" data-qo-act="sobe" data-i="${i}" aria-label="Mais antigo"${i?"":" disabled"}>↑</button><button class="btn ghost sm" data-qo-act="desce" data-i="${i}" aria-label="Mais moderno"${i<L.length-1?"":" disabled"}>↓</button><button class="btn ghost sm danger" data-qo-act="of-rm" data-i="${i}" data-confirm aria-label="Tirar ${esc(n)}">✕</button></td></tr>`).join("");
   const nG = G => qoGrade(c, G).length;
-  return `<section class="panel"><h2>Adicionar dados e configurar escala</h2><div class="sv-ajs">
-    ${item("ferias", "Afastamentos", c.afast.length ? `${c.afast.length} lançado${c.afast.length>1?"s":""} (férias, licenças, dispensas…)` : "nenhum lançado (férias, licenças, dispensas…)",
+  const dados = parte!=="config", conf = parte!=="dados";
+  return `<section class="panel"><h2>${dados && conf ? "Adicionar dados e configurar escala" : dados ? "Dados dos oficiais" : "Configurar escala"}</h2><div class="sv-ajs">
+    ${!dados ? "" : item("ferias", "Afastamentos", c.afast.length ? `${c.afast.length} lançado${c.afast.length>1?"s":""} (férias, licenças, dispensas…)` : "nenhum lançado (férias, licenças, dispensas…)",
       `<div class="tblwrap"><table class="tbl compacta qo-af"><thead><tr><th>Oficial</th><th>Tipo</th><th>De</th><th>Até</th><th>Observação</th><th></th></tr></thead><tbody>${af}</tbody></table></div>
       ${!ui.afNovo ? `<div><button class="btn ghost sm" data-qo-act="af-abrir">+ Acrescentar afastamento</button></div>` : `<form class="sv-afnovo" data-qo-afnovo><b>Acrescentar afastamento</b>
         <select name="nome" aria-label="Oficial" required><option value="">— oficial —</option>${opt(L, "")}</select>
@@ -2535,16 +2536,16 @@ function vOfAjustes(x, extra){
         <label>De <input type="date" name="ini" required></label><label>Até <input type="date" name="fim" required></label>
         <label class="sv-afobs">Observação (opcional) <input type="text" name="obs" maxlength="160" placeholder="Ex.: BG nº 203, de 01/12/2026"></label>
         <button class="btn" type="submit">+ Acrescentar</button><button class="btn ghost" type="button" data-qo-act="af-fechar">Cancelar</button></form>`}`)}
-    ${item("antig", "Antiguidade e grades", `${L.length} oficiais · ALFA ${nG("ALFA")} · BRAVO ${nG("BRAVO")}`,
+    ${!dados ? "" : item("antig", "Antiguidade e grades", `${L.length} oficiais · ALFA ${nG("ALFA")} · BRAVO ${nG("BRAVO")}`,
       `<p class="hint" style="margin:0">Do mais antigo (1) para o mais moderno. A grade é a do Oficial de Operações.</p>
       <div class="tblwrap"><table class="tbl compacta"><tbody>${ord}</tbody></table></div>
       <form class="toolbar" data-qo-novo style="margin:0"><input name="n" placeholder="Ex.: 2º TEN FULANO" aria-label="Novo oficial" style="flex:1;min-width:0"><button class="btn ghost sm" type="submit">+ Acrescentar</button></form>`)}
-    ${item("inicio", "Quem começa", `${esc(qoCurto(ini.u)||"—")} (seg a sex) · ${esc(qoCurto(ini.f)||"—")} (sáb e dom)`,
+    ${!conf ? "" : item("inicio", "Quem começa", `${esc(qoCurto(ini.u)||"—")} (seg a sex) · ${esc(qoCurto(ini.f)||"—")} (sáb e dom)`,
       `<p class="hint" style="margin:0">Já vem certo, continuando de onde a escala parou. Só mude se precisar.</p>
       <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
         <div class="field"><label>Oficial de Dia, seg a sex</label><select data-qo-ini="u">${opt(L, ini.u)}</select></div>
         <div class="field"><label>Oficial de Dia, sáb e dom</label><select data-qo-ini="f">${opt(L, ini.f)}</select></div></div>`)}
-    ${extra.map(([k, tit, sub, corpo])=>item(k, tit, sub, corpo)).join("")}
+    ${!conf ? "" : extra.map(([k, tit, sub, corpo])=>item(k, tit, sub, corpo)).join("")}
   </div></section>`;
 }
 /* PDF da escala dos oficiais, no modelo do documento assinado (dez/2026): A4 em pé, título sublinhado, uma tabela por semana
@@ -2764,14 +2765,15 @@ function vServico(){
       ${L.length && c.modo!=="nao" ? `<p class="muted" style="margin:8px 0 4px;font-size:.85rem">Próximos dias (entra sozinho na escala; o que você mudar na escala vale mais):</p>
       <div class="tblwrap"><table class="tbl compacta"><tbody>${prox}</tbody></table></div>` : ""}</details>`;
   };
-  const aba = soOf ? "of" : ["adj","mon"].includes(ui.servAba) ? ui.servAba : "adj";
-  if (!soOf) h += `<p class="hint" style="margin:0 0 8px">A escala dos oficiais fica em <a href="#escala-of">Escala › Oficial de Dia</a>.</p><div class="sv-abas" role="tablist">${[["adj","Adjuntos"],["mon","Monitores"]].map(([k,t])=>`<button type="button" role="tab" aria-selected="${aba===k}" class="${aba===k?"on":""}" data-sv-aba="${k}">${t}</button>`).join("")}</div>`;
+  const aba = soOf ? "of" : ["of","adj","mon"].includes(ui.servAba) ? ui.servAba : "of";
+  if (!soOf) h += `<div class="sv-abas" role="tablist">${[["of","Oficiais"],["adj","Adjuntos"],["mon","Monitores"]].map(([k,t])=>`<button type="button" role="tab" aria-selected="${aba===k}" class="${aba===k?"on":""}" data-sv-aba="${k}">${t}</button>`).join("")}</div>`;
   if (aba==="adj") return h + `<div class="sv-col">${lista("listaAdj")}${rod("adj")}</div>`;
   if (aba==="mon") return h + `<div class="sv-col">${lista("lista")}${rod("mon")}</div>`;
   const x = qoCtx();
+  if (!soOf) return h + `<div class="sv-col">${podeEscrever ? vOfAjustes(x, [], "dados") : ""}<p class="hint" style="margin:0">A escala dos oficiais (gerar, ver, PDF e configurar) fica em <a href="#escala-of">Escala › Escala de Oficial de Dia</a>.</p></div>`;
   h += `<div class="sv-col">${vOfMes(x)}${vOpsFds(x.c)}`;
   if (podeEscrever) h += vOfAjustes(x, [
-    ["rod", "Rodízio simples do Oficial de Dia", "só vale nos dias sem escala do mês", `<div class="sv-sub">${lista("listaOf")}</div>${rod("of")}`]]);
+    ["rod", "Rodízio simples do Oficial de Dia", "só vale nos dias sem escala do mês", `<div class="sv-sub">${lista("listaOf")}</div>${rod("of")}`]], "config");
   return h + `</div>`;
 }
 document.addEventListener("change", async ev=>{
