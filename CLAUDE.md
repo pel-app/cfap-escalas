@@ -121,7 +121,8 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   Oficial de Dia vem de `servDia`. Gera hoje e amanhã sozinho (`qmAuto`); ajuste tocando na linha do documento; PDF em `montarQM`.
 - **Aba Servidores do serviço interno** (pedido do usuário, "Amostra 1"): abas **Oficiais | Adjuntos | Monitores** (`ui.servAba`, `data-sv-aba`).
   Oficiais = quadro do mês (`vOfMes`: mês, pronta, hoje/amanhã, Ver e mudar, Baixar PDF, Gerar de novo) → Oficial de Operações (`vOpsFds`)
-  → Ajustes (`vOfAjustes`, cada item abre ao tocar e fica aberto: férias, antiguidade, quem começa, enviar escala pronta, rodízio simples `listaOf`).
+  → Ajustes (`vOfAjustes`, cada item abre ao tocar e fica aberto: férias, antiguidade, quem começa, enviar escala pronta, rodízio simples `listaOf`). Férias/licenças: formulário "Acrescentar" (oficial, tipo, de, até); lançar, mudar ou tirar (2 toques) REFAZ SOZINHO a escala já feita
+  daquele dia em diante (`qoAposAfast` → `qoRefazer`), sem tocar em "Gerar de novo" (pedido do usuário: "deixe só acrescentar").
 - **Escala mensal dos oficiais (gerada)** — página, Servidores do serviço interno › "Gerar a escala dos oficiais" (`qoGerar`,
   `S.serv.geraOf` = ordem de antiguidade, grades, férias/licenças, estado das filas por dia). Regras confirmadas pelo usuário
   (escala assinada de dez/2026): seg–sex uma fila (mais antigo→mais moderno), sáb/dom OUTRA fila (mais moderno→mais antigo),
