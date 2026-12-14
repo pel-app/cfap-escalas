@@ -2495,7 +2495,6 @@ function vOfMes(x){
       <div class="sv-dois"><button class="btn ghost" data-qo-act="pdf" data-mes="${mes}">⬇ Baixar PDF</button>${gerar}</div>` : gerar}
     <div class="sv-dois">${(ui.qoHist||[]).length && podeEscrever ? `<button class="btn ghost sm" data-qo-act="desfazer">↩ Desfazer</button>` : ""}<button class="btn ghost sm" data-qo-act="hist">🕘 ${ui.qoHistVer ? "Fechar escalas anteriores" : `Escalas anteriores${(S.histOf||[]).length ? ` (${S.histOf.length})` : ""}`}</button></div>
     ${ui.qoHistVer ? vHistOf() : ""}
-    ${feito && temDepois && podeEscrever ? `<p class="hint" style="margin:0">“Gerar de novo” refaz de ${fmt(de).slice(0,5)} a ${fmt(p.fim).slice(0,5)} pela regra.${Object.keys(c.fixos).some(d=>d>=de && d<=p.fim) ? " As trocas feitas à mão continuam." : ""}</p>` : ""}
     ${feito && (ui.qoVer || ui.qoSel) ? `<div class="sv-quadro">${vQuadroMes(c)}</div>` : ""}
   </section>`;
 }
