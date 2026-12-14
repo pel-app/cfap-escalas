@@ -2064,6 +2064,26 @@ function vInicio(){
       <div><h3 class="db-ov-t fora">Não estão (${fora.length})</h3>${lista(fora, "Todos presentes.")}</div></div>
       <div class="db-ov-pe">${rodape ? `<span>${rodape}</span>` : "<span></span>"}${link}</div></section>`;
   }
+  // ---- companhias (toque abre a tela da companhia)
+  h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted so-cel-txt" style="font-size:.82rem">arraste para o lado</span></div><div class="db-cias">
+    ${S.cias.map(c=>{ const r = resumoCia(c, d), pctA = r.al.length ? r.alt.length/r.al.length : 0;
+      return `<a class="db-cia${pctA>=0.08?" alerta":""}" href="#companhia" data-act="cia" data-c="${esc(c.nome)}"><span class="ph"><b>${esc(c.nome)}</b>${pctA>=0.08?'<span class="pill crit">atenção</span>':""}</span>
+        <span class="db-cia-num"><span class="db-anelbox pq">${anelSvg(r.pc, 18, 6)}<b>${r.pc}%</b></span>
+        <span><span class="val">${r.al.length-r.alt.length}<small> / ${r.al.length}</small></span><small class="muted">no CFAP · ${r.alt.length} com alteração</small></span></span>
+        <small class="db-prox"><b>Aluno de Dia hoje</b>${r.ad ? esc(nomeAl(r.ad.n)) : S.escalas[d] ? "—" : "escala de hoje não gerada"}</small>
+        <small class="db-abre">Ver pelotões (${c.ate-c.de+1}) ›</small></a>`; }).join("")}
+  </div></section>`;
+  // ---- semana
+  h += `<section class="panel"><div class="ph"><h2>Semana</h2><a class="btn ghost sm" href="#escalas">Todas as escalas</a></div><div class="db-cal">
+    ${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
+      const st = !e ? '<span class="pill mute">não gerada</span>' : e.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
+      const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>i.fim===addDias(x,-1)).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
+      return `<a class="db-dia${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}${x===d?" · hoje":""}</span><span class="db-dia-c">${st}
+        <span class="ev of${of?"":" vazio"}">${of ? esc(of) : "Of. Dia: —"}</span>
+        <span class="ev">${sv.monitores.length ? esc(sv.monitores.join(", ")) : "Monitores: —"}</span>
+        ${dx ? `<span class="ev">Dispositivo ${dx}</span>` : ""}
+        ${sa ? `<span class="ev sai">Afastamentos ${sa}</span>` : ""}${vo ? `<span class="ev volta">Retornos ${vo}</span>` : ""}</span></a>`; }).join("")}
+  </div></section>`;
   h += `<div class="db-linha db-linha1">`;
   // ---- alterações: 14 dias + por tipo
   const dias14 = Array.from({length:14}, (_,k)=>addDias(d,k-13)), q14 = dias14.map(x=>cobre(x).length);
@@ -2082,26 +2102,6 @@ function vInicio(){
     </svg>
     ${tipos.length ? tipos.map(([t,q])=>`<div class="barra"><span>${esc(t)}</span><span class="trilho"><span style="width:${Math.round(q/mT*100)}%"></span></span><span class="q">${q}</span></div>`).join("") : `<p class="muted" style="margin:0">Nenhuma alteração hoje.</p>`}
   </section></div>`;
-  // ---- semana
-  h += `<section class="panel"><div class="ph"><h2>Semana</h2><a class="btn ghost sm" href="#escalas">Todas as escalas</a></div><div class="db-cal">
-    ${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
-      const st = !e ? '<span class="pill mute">não gerada</span>' : e.situacao==="publicada" ? '<span class="pill ok">publicada</span>' : '<span class="pill warn">rascunho</span>';
-      const sa = S.imp.filter(i=>i.ini===x).length, vo = S.imp.filter(i=>i.fim===addDias(x,-1)).length, dx = e ? dispositivoDaEscala(e) : dispositivoDo(x);
-      return `<a class="db-dia${x===d?" hoje":""}" href="#documento" data-act="ir" data-d="${x}"><span class="d">${DIAS_C[parse(x).getDay()]} ${fmt(x)}${x===d?" · hoje":""}</span><span class="db-dia-c">${st}
-        <span class="ev of${of?"":" vazio"}">${of ? esc(of) : "Of. Dia: —"}</span>
-        <span class="ev">${sv.monitores.length ? esc(sv.monitores.join(", ")) : "Monitores: —"}</span>
-        ${dx ? `<span class="ev">Dispositivo ${dx}</span>` : ""}
-        ${sa ? `<span class="ev sai">Afastamentos ${sa}</span>` : ""}${vo ? `<span class="ev volta">Retornos ${vo}</span>` : ""}</span></a>`; }).join("")}
-  </div></section>`;
-  // ---- companhias (toque abre a tela da companhia)
-  h += `<section class="panel"><div class="ph"><h2>Companhias</h2><span class="muted so-cel-txt" style="font-size:.82rem">arraste para o lado</span></div><div class="db-cias">
-    ${S.cias.map(c=>{ const r = resumoCia(c, d), pctA = r.al.length ? r.alt.length/r.al.length : 0;
-      return `<a class="db-cia${pctA>=0.08?" alerta":""}" href="#companhia" data-act="cia" data-c="${esc(c.nome)}"><span class="ph"><b>${esc(c.nome)}</b>${pctA>=0.08?'<span class="pill crit">atenção</span>':""}</span>
-        <span class="db-cia-num"><span class="db-anelbox pq">${anelSvg(r.pc, 18, 6)}<b>${r.pc}%</b></span>
-        <span><span class="val">${r.al.length-r.alt.length}<small> / ${r.al.length}</small></span><small class="muted">no CFAP · ${r.alt.length} com alteração</small></span></span>
-        <small class="db-prox"><b>Aluno de Dia hoje</b>${r.ad ? esc(nomeAl(r.ad.n)) : S.escalas[d] ? "—" : "escala de hoje não gerada"}</small>
-        <small class="db-abre">Ver pelotões (${c.ate-c.de+1}) ›</small></a>`; }).join("")}
-  </div></section>`;
   return h;
 }
 // leitura dos gráficos: passar o dedo/mouse mostra o valor
