@@ -119,6 +119,13 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - **Quadro de Missões** (monitores; aba **Missões** da página, `cfap/missoes`): um quadro por dia, GU troca todo dia
   (ref 10/12/2026 = BRAVO, 11/12 = ALFA). Dia novo copia o último quadro da mesma GU (extras "só neste dia" não passam);
   Oficial de Dia vem de `servDia`. Gera hoje e amanhã sozinho (`qmAuto`); ajuste tocando na linha do documento; PDF em `montarQM`.
+- **Escala mensal dos oficiais (gerada)** — página, Servidores do serviço interno › "Gerar a escala dos oficiais" (`qoGerar`,
+  `S.serv.geraOf` = ordem de antiguidade, grades, férias/licenças, estado das filas por dia). Regras confirmadas pelo usuário
+  (escala assinada de dez/2026): seg–sex uma fila (mais antigo→mais moderno), sáb/dom OUTRA fila (mais moderno→mais antigo),
+  continuam de onde pararam; 1 OF DE DIA por dia; folga no dia seguinte; pula férias/licença/folga/Operações e quem foi pulado
+  entra assim que livre. Oficial de Operações só sáb e dom (um por dia), grade ALFA/BRAVO troca por fim de semana
+  (05-06/12/2026 = BRAVO), na ordem da própria grade (`qoGrade`). Período = semanas inteiras seg–dom; dias já prontos antes do
+  dia 1º ficam. Tocar no quadradinho muda (`qoMudar` acerta a folga). Grava em `quadroOf.dias` e `serv.oficiais` (entra na escala). Ainda NÃO no Python.
 - `gerar_dia` reserva os sobreavisos de ontem para a própria função (outra função não pode pegá-los antes).
 - **A página verde também roda no Django** (app `pagina`): `/` entrega `pagina-online/escala.html` com a ponte
   `static/pagina/ponte.js` (imita `window.claude.use` db/user/artifact; dados em `pagina.DocPagina`, link público em `/publico/`).
