@@ -2782,8 +2782,8 @@ function vServico(){
     if (q==="of" && soOf){   // escolha em cartões, cada um explicando o que faz
       const op = (v, t, d) => `<label class="rod-op${c.modo===v ? " on" : ""}"><input type="radio" name="rod-of-modo" value="${v}" data-rod="of.modo"${c.modo===v ? " checked" : ""}${dis}><span><b>${t}</b><small>${d}</small></span></label>`;
       const ops = `<div class="rod-ops" role="radiogroup" aria-label="Como escalar o Oficial de Dia">
-        ${op("regra", "Por antiguidade, com fila de dias úteis e de fim de semana", "Seg a sex: do mais antigo para o mais moderno. Sáb e dom: outra fila, do mais moderno para o mais antigo. Folga no dia seguinte; pula quem está de férias, licença ou de Operações. É como a escala é gerada hoje.")}
-        ${op("ordem", "Um por dia, na ordem da lista", "Todo dia entra o próximo da Lista de oficiais, sem folga e sem fila separada de fim de semana.")}
+        ${op("regra", "Por antiguidade, com o rodízio dos dias úteis e o rodízio de fim de semana", "Rodízio dos dias úteis (seg a sex): do mais antigo para o mais moderno. Rodízio de fim de semana (sáb e dom): do mais moderno para o mais antigo. Folga no dia seguinte; pula quem está de férias, licença ou de Operações. É como a escala é gerada hoje.")}
+        ${op("ordem", "Um por dia, na ordem da lista", "Todo dia entra o próximo da Lista de oficiais, sem folga e sem rodízio separado de fim de semana.")}
         ${op("nao", "Não usar", "O Oficial de Dia é escolhido à mão em cada escala.")}</div>`;
       if (c.modo==="regra") return `<div class="rod">${ops}${vRegrasOf()}</div>`;
       if (c.modo==="nao") return `<div class="rod">${ops}</div>`;
