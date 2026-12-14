@@ -615,7 +615,7 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .db-esc-am b{color:var(--t1);font-weight:600}
 @media (max-width:640px){.db-esc-gs{grid-template-columns:repeat(2,minmax(0,1fr))}.db-esc-g:last-child{grid-column:1/-1}}
 @media (max-width:1000px){.s4{grid-column:1/-1}.db-kpi2.s4{grid-column:span 6}.db-kpi2.s4:last-of-type{grid-column:1/-1}}
-.db-ofs{display:flex;flex-direction:column;gap:4px;font-size:.84rem;color:var(--t2);border-top:1px solid var(--t-ln);padding-top:8px;margin-top:4px}
+.db-ofs{display:flex;flex-direction:column;gap:4px;font-size:.84rem;color:var(--t2);border-top:1px solid var(--t-ln);padding-top:8px;margin-top:8px}
 .db-of-g b{color:var(--t1);font-weight:600;margin-right:4px}.db-of-g.ferias b,.db-of-g.afast b{color:var(--verm)}.db-of-g.folga b{color:var(--t-ok)}
 .db-esc-gs{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))!important}
 #db-tip{position:fixed;z-index:60;pointer-events:none;background:#060a22;color:#fff;border:1px solid #3a4685;border-radius:6px;padding:5px 9px;font-size:.8rem;max-width:min(320px,90vw);box-shadow:0 4px 14px rgba(0,0,0,.4)}
@@ -626,6 +626,9 @@ a.db-t:hover{box-shadow:0 2px 4px rgba(11,31,126,.1),0 8px 22px rgba(11,31,126,.
 .qo-wrap{overflow-x:auto;margin:0 0 10px;-webkit-overflow-scrolling:touch}.qo-tab{font-size:.72rem;border-collapse:collapse;min-width:100%;background:#fff;color:#000}.qo-tab th,.qo-tab td{border:1px solid #444}.qo-tab tbody th{position:sticky;left:0;background:#fff;z-index:1}.qo-tab th,.qo-tab td{padding:3px 4px;text-align:center;white-space:normal;min-width:62px;line-height:1.15}
 .qo-tab tbody th{text-align:left;min-width:96px;font-weight:700}.qo-tab thead th{background:#808080;color:#fff}.qo-tab thead th.qo-fds{background:#e03131;color:#fff}
 .qo-tab td[data-qo-act]{cursor:pointer}.qo-tab td.qo-of{background:#8c8c8c;color:#000;font-weight:700}.qo-tab td.qo-fora{background:#33cc33;color:#000;font-weight:700}
+.qo-c,.qo-leg{display:none}
+@media(max-width:640px){.qo-tab{table-layout:fixed;width:100%;min-width:0;font-size:.62rem}.qo-tab th,.qo-tab td{min-width:0;padding:5px 1px;word-break:break-word}.qo-tab tr>:first-child{min-width:0;width:25%;font-size:.6rem;padding-left:3px;word-break:normal;overflow-wrap:break-word}
+  .qo-tab .qo-l{display:none}.qo-tab .qo-c{display:inline}.qo-leg{display:block;font-size:.72rem;margin:0 0 8px}.qo-tab thead th small{font-size:.55rem}}
 .qo-tab td.qo-ops{background:#1f5f8b;color:#fff;font-weight:700}.qo-tab td.qo-on{outline:3px solid #1c7ed6;outline-offset:-3px}
 .qo-escolha{border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin:6px 0 10px;display:grid;gap:8px}.qo-ops{display:flex;flex-wrap:wrap;gap:6px}
 .qo-mv{white-space:nowrap}.qo-ops-box{display:grid;gap:8px;border-top:1px solid var(--line,#ddd);padding-top:10px}.qo-op.qo-falta select{border-color:#e8590c;box-shadow:0 0 0 2px #ffe8cc;text-align:center;text-align-last:center}.qo-af select,.qo-af input{max-width:150px}.qo-gerar{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.qo-gerar>*{min-width:0}.qo-gerar summary{overflow-wrap:anywhere}.qo-gerar .btn{white-space:normal;max-width:100%;height:auto}
@@ -1967,16 +1970,17 @@ function vInicio(){
   const ofq = oficiaisNoDia(d), ocH = (S.serv.ocorr||{})[d] || {}, svAm = servDia(am), ofAm = (eAm && eAm.oficial) || svAm.oficial;
   const pessoa = nome => { const o = ocH[nome] || {}, st = o.s==="faltou" ? `<span class="db-tag crit">faltou</span>` : o.s==="subst" ? `<span class="db-tag warn">substituído${o.por ? " por " + esc(o.por) : ""}</span>` : "";
     return `<li><b>${esc(nome)}</b>${st}</li>`; };
-  const grupo = (tit, lista, vazio) => `<div class="db-esc-g"><span class="db-sb">${tit}</span>${lista.length ? `<ul>${lista.map(pessoa).join("")}</ul>` : `<span class="db-vz">${vazio}</span>`}</div>`;
+  const grupo = (tit, lista, vazio, mais) => `<div class="db-esc-g"><span class="db-sb">${tit}</span>${lista.length ? `<ul>${lista.map(pessoa).join("")}</ul>` : `<span class="db-vz">${vazio}</span>`}${mais || ""}</div>`;
+  // os outros oficiais do dia (expediente, folga, férias…) ficam dentro do quadro do Oficial de Dia (pedido do usuário)
+  const ofsH = ofq ? `<div class="db-ofs">${[["exp","No expediente"],["secao","A cargo da seção"],["folga","Folga"],["ferias","Férias"],["afast","Licença / afastado"],["outro","Outros"]].filter(([k])=>ofq[k].length)
+        .map(([k,rot])=>`<span class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b> ${esc(ofq[k].map(x=>x.replace(/^\d\s*º?\s*TEN\s+/,"")).join(", "))}</span>`).join("")}</div>` : "";
   const qmH = qmBase(d).q, monQ = qmProntos(qmH).map(m=>m.nome);
   const escalados = `<a class="db-t s12 db-esc" href="${monQ.length ? "#missoes" : "#servico"}"><h2>Escalados hoje <span class="db-sb">· ${DIAS_C[parse(d).getDay()]} ${fmt(d)}</span></h2><div class="db-esc-gs">
-      ${grupo("Oficial de Dia", ofH ? [ofH] : [], (S.serv.listaOf||[]).length ? "—" : "lista dos oficiais não enviada")}
+      ${grupo("Oficial de Dia", ofH ? [ofH] : [], (S.serv.listaOf||[]).length ? "—" : "lista dos oficiais não enviada", ofsH)}
       ${grupo("Adjunto", svH.adjunto ? [svH.adjunto] : [], (S.serv.listaAdj||[]).length ? "—" : "lista dos adjuntos não enviada")}
       ${ofq && ofq.ops.length ? grupo("Oficial de Operações", ofq.ops, "—") : ""}
       ${monQ.length ? grupo(`Monitores · GU ${esc(qmH.gu)} (${monQ.length})`, monQ, "—") : grupo(`Monitores${svH.monitores.length ? ` (${svH.monitores.length})` : ""}`, svH.monitores, (S.serv.lista||[]).length ? "—" : "lista dos monitores não enviada")}
-    </div>${ofq ? `<div class="db-ofs">
-      ${[["exp","No expediente"],["secao","A cargo da seção"],["folga","Folga"],["ferias","Férias"],["afast","Licença / afastado"],["outro","Outros"]].filter(([k])=>ofq[k].length)
-        .map(([k,rot])=>`<span class="db-of-g ${k}"><b>${rot} (${ofq[k].length})</b> ${esc(ofq[k].map(x=>x.replace(/^\d\s*º?\s*TEN\s+/,"")).join(", "))}</span>`).join("")}</div>` : ""}<span class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b> · Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></span></a>`;
+    </div><span class="db-sb db-esc-am">Amanhã: Oficial de Dia <b>${ofAm ? esc(ofAm) : "—"}</b> · Adjunto <b>${svAm.adjunto ? esc(svAm.adjunto) : "—"}</b></span></a>`;
   // ---- 3. semana e companhias
   const sem = `<div class="db-t s6"><h2>Escalas</h2><div class="db-sem"><div class="db-sem-l db-sem-cab" aria-hidden="true"><span>Dia</span><span>Of de Dia</span><span>Situação</span></div>${semana.map(x=>{ const e = S.escalas[x], sv = servDia(x), of = (e && e.oficial) || sv.oficial;
       const st = !e ? `<span class="db-tag crit">não gerada</span>` : e.situacao==="publicada" ? `<span class="db-tag ok">publicada</span>` : `<span class="db-tag warn">rascunho</span>`;
@@ -2255,6 +2259,8 @@ const qoChave = n => String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpp
 const qoSobrenome = n => qoChave(n).replace(/^(\d\s*)?(TEN(ENTE)?|CAP|MAJ|CEL|ASP)\S*\s*(QOPM\s*)?/,"").trim();
 const qoCurto = n => String(n||"").replace(/^\s*\d*\s*[º°]?\s*(TEN(ENTE)?|CAP|MAJ|CEL|ASP)\S*\s*(QOPM\s*)?/i,"").trim() || String(n||"");   // "2º TEN NÓVOA" → "NÓVOA", para mostrar
 const qoTxt = t => String(t||"").replace(/^\s*(ALFA|BRAVO)\s*[–-]\s*(?=OF)/i, "");   // Operações aparece só como "OF DE OPERAÇÕES" (sem a grade)
+const QO_ABREV = {"EXPED.":"EXP","A CARGO DA SEÇÃO":"SEÇ","OF DE DIA":"OF","OF DE OPERAÇÕES":"OPS","FOLGA":"FOL","FÉRIAS":"FÉR","LICENÇA RECOMPENSA":"LIC","LICENÇA":"LIC","DISPENSA":"DISP","CURSO":"CUR","MISSÃO":"MIS"};
+const qoAbrev = t => { const u = qoTxt(t).toUpperCase().trim(); return QO_ABREV[u] || (/OPERA/.test(u) ? "OPS" : u.slice(0,4)); };   // no celular a semana inteira cabe na tela
 const qoFds = d => { const w = parse(d).getDay(); return w===0 || w===6; };
 function qoCfg(){
   const g = S.serv.geraOf || {};
@@ -2489,6 +2495,7 @@ function vOpsFds(c){
     return `<div class="field qo-op${at?"":" qo-falta"}"><label>${DIAS_C[parse(d).getDay()]} ${fmt(d)}${gr ? ` <span class="pill info">${G}</span>` : ""}</label>
       <select data-qo-ops="${d}"${podeEscrever?"":" disabled"} aria-label="Oficial de Operações de ${fmt(d)}"><option value="">---</option>${gr && daGrade.length ? `<optgroup label="Grade ${G}">${op(daGrade)}</optgroup>` : ""}${gr ? (outros.length ? `<optgroup label="Outros livres">${op(outros)}</optgroup>` : "") : op(livres)}</select></div>`; }).join("");
   return `<section class="panel"><h2>Oficial de Operações</h2>
+    ${(c.opsDias||[]).length ? "" : `<p class="flash warn" style="margin:0" role="status"><b>Nenhum dia marcado</b>: a escala sai sem Oficial de Operações. Toque nos dias abaixo (o normal é sáb e dom).</p>`}
     <p class="hint" style="margin:0">${falta ? `<b>${falta} dia${falta>1?"s":""} sem Oficial de Operações</b> — toque em “Gerar de novo” ou escolha abaixo. ` : ""}${c.opsModo==="nao" ? "Escolha o oficial de cada dia." : c.opsModo==="fila" ? "Sai sozinho pela fila de todos os oficiais. Para trocar, escolha outro." : "Sai sozinho pela grade da semana. Para trocar, escolha outro."}</p>
     <p class="qo-opsdl">Dias com Oficial de Operações</p><div class="qo-opsdias" role="group" aria-label="Dias com Oficial de Operações">${[1,2,3,4,5,6,0].map(w=>`<label class="qo-dchip${qoOpsDia(c, addDias("2026-12-06", w))?" on":""}"><input type="checkbox" data-qo-opsdia="${w}"${qoOpsDia(c, addDias("2026-12-06", w))?" checked":""}${podeEscrever?"":" disabled"}>${DIAS_C[w]}</label>`).join("")}</div>
     ${out.length ? `<div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${linhas}</div>` : `<p class="hint" style="margin:0">Nenhum dia marcado.</p>`}</section>`;
@@ -2505,11 +2512,11 @@ function vQuadroMes(c){
   if (!dias.some(d=>Q[d])) return `<p class="muted" style="margin:0">Ainda não tem escala de ${QO_MESES[+mes.slice(5,7)-1]} de ${mes.slice(0,4)}.</p>`;
   const nomes = [...c.ordem]; dias.forEach(d=>Object.keys(Q[d]||{}).forEach(n=>{ if (qoIdx(c, n)<0 && !nomes.includes(n)) nomes.push(n); }));
   const cel = (d, nm) => { const x = Q[d]||{}, k = Object.keys(x).find(k=>k===nm) || Object.keys(x).find(k=>qoIdx(c,k)===c.ordem.indexOf(nm) && c.ordem.includes(nm)) || nm; return [k, x[k]||""]; };
-  let h = "";
+  let h = `<p class="qo-leg muted"><b>EXP</b> expediente · <b>SEÇ</b> a cargo da seção · <b>OF</b> Oficial de Dia · <b>OPS</b> Operações · <b>FOL</b> folga · <b>FÉR</b> férias · <b>LIC</b> licença</p>`;
   for (let s=0; s<dias.length; s+=7){ const sem = dias.slice(s, s+7);
-    h += `<div class="qo-wrap"><table class="qo-tab"><thead><tr><th>Oficiais</th>${sem.map(d=>`<th class="${qoFds(d)?"qo-fds":""}">${fmt(d)}<br><small>${DIAS_C[parse(d).getDay()].toUpperCase()}</small></th>`).join("")}</tr></thead><tbody>
-      ${nomes.map(nm=>`<tr><th>${esc(nm)}</th>${sem.map(d=>{ const [k, t] = cel(d, nm), on = sel.d===d && sel.n===k;
-        return `<td class="${QO_COR(t)}${on?" qo-on":""}"${podeEscrever && Q[d] ? ` data-qo-act="cel" data-d="${d}" data-n="${esc(k)}" tabindex="0" role="button" aria-label="${esc(nm)} em ${fmt(d)}: ${esc(qoTxt(t)||"vazio")}. Toque para mudar"` : ""}>${esc(qoTxt(t))}</td>`; }).join("")}</tr>`).join("")}
+    h += `<div class="qo-wrap"><table class="qo-tab"><thead><tr><th>Oficiais</th>${sem.map(d=>`<th class="${qoFds(d)?"qo-fds":""}">${fmt(d).slice(0,5)}<br><small>${DIAS_C[parse(d).getDay()].toUpperCase()}</small></th>`).join("")}</tr></thead><tbody>
+      ${nomes.map(nm=>`<tr><th><span class="qo-l">${esc(nm)}</span><span class="qo-c">${esc(qoCurto(nm))}</span></th>${sem.map(d=>{ const [k, t] = cel(d, nm), on = sel.d===d && sel.n===k;
+        return `<td class="${QO_COR(t)}${on?" qo-on":""}"${podeEscrever && Q[d] ? ` data-qo-act="cel" data-d="${d}" data-n="${esc(k)}" tabindex="0" role="button" aria-label="${esc(nm)} em ${fmt(d)}: ${esc(qoTxt(t)||"vazio")}. Toque para mudar"` : ""}><span class="qo-l">${esc(qoTxt(t))}</span><span class="qo-c">${esc(t ? qoAbrev(t) : "")}</span></td>`; }).join("")}</tr>`).join("")}
       </tbody></table></div>`;
     if (sel.d && sem.includes(sel.d)){ const t = qoTxt((Q[sel.d]||{})[sel.n] || "");
       h += `<div class="qo-escolha" role="group" aria-label="Mudar ${esc(sel.n)} em ${fmt(sel.d)}"><b>${esc(sel.n)} · ${DIAS_C[parse(sel.d).getDay()]} ${fmt(sel.d)}</b>
