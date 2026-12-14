@@ -55,6 +55,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - **Alterações** (DM, fora do CFAP, licença, férias, missão…) bloqueiam o aluno **do início ao último dia,
   inclusive, e mais UM DIA depois** (dia a mais; se nesse dia lançar nova alteração, continua fora). Ex.: DM 06–08,
   09 é o dia a mais, escalado a partir de 10. O motivo aparece na tela. Escalado com alteração → aviso no Início.
+  **Duas situações** (pedido do usuário, 14/12/2026): "Fora do CFAP (e sem serviço)" ou "No CFAP, mas sem serviço" — as duas tiram da escala (RCO, Aluno de Dia, Auxiliar…), só a primeira tira do efetivo presente. Campo `ef` ("fora"|"serv") na alteração, escolhido ao lançar ("O aluno fica"), na conferência e na lista "Todas"; sem `ef` vale o padrão do tipo (`efPadrao`: **DM = no CFAP sem serviço**, os outros = fora). Página: `EFEITOS`, `efAlt`, `foraCfap`, `pillEf`. Ainda NÃO no Python.
   Página: `DIA_A_MAIS`, `voltaEm`, `impedimento`; Python: `alunos.models.DIA_A_MAIS`, `Planejador.impedimento`, `devedores`.
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
 - Tudo do documento pode ser mudado à mão antes de baixar; sem mudanças, "Gerar e baixar PDF" sai direto.
