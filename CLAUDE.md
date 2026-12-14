@@ -123,9 +123,10 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   `S.serv.geraOf` = ordem de antiguidade, grades, férias/licenças, estado das filas por dia). Regras confirmadas pelo usuário
   (escala assinada de dez/2026): seg–sex uma fila (mais antigo→mais moderno), sáb/dom OUTRA fila (mais moderno→mais antigo),
   continuam de onde pararam; 1 OF DE DIA por dia; folga no dia seguinte; pula férias/licença/folga/Operações; seg–sex quem foi
-  pulado entra assim que livre; sáb/dom quem foi pulado só fica com o outro dia do MESMO fim de semana. Oficial de Operações só
-  sáb e dom (um por dia), grade ALFA/BRAVO troca por fim de semana (05-06/12/2026 = BRAVO), DE TRÁS PARA FRENTE na ordem da
-  própria grade (`qoGrade`) — tirado da escala assinada. Sem histórico começa como dez/2026 (`QO_INICIO`). Dono de cada dia em
+  pulado entra assim que livre; sáb/dom quem foi pulado só fica com o outro dia do MESMO fim de semana. Oficial de Operações (só
+  sáb e dom, um por dia) é ESCOLHIDO por quem escala (pedido do usuário): uma caixinha por dia (`vOpsFds`/`qoOps`), só com
+  quem está livre, grade do fim de semana primeiro (ALFA/BRAVO troca por fim de semana, 05-06/12/2026 = BRAVO); gerar de novo
+  mantém a escolha. Oficial de Dia segue automático no rodízio do documento (usuário confirmou; sem regra de "véspera de férias"). Sem histórico começa como dez/2026 (`QO_INICIO`). Dono de cada dia em
   `quadroOf.mesDe`: "Gerar de novo" refaz o período do mês; dias de outro mês ficam. Dez/2026 bate com a assinada, menos 26/12
   (assinada: NÓVOA no lugar de SOUZA FRANCO, véspera de férias) e o que vem depois. Período = semanas inteiras seg–dom; dias já prontos antes do
   dia 1º ficam. Tocar no quadradinho muda (`qoMudar` acerta a folga). Grava em `quadroOf.dias` e `serv.oficiais` (entra na escala). Ainda NÃO no Python.
