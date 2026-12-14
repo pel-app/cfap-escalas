@@ -313,6 +313,7 @@ body.nav-A .tabs,body.nav-B .tabs{display:none}
 .barra .trilho{height:10px;border-radius:5px;background:var(--surface2);overflow:hidden}
 .barra .trilho span{display:block;height:100%;background:var(--accent);border-radius:5px}
 .barra .q{text-align:right;font-family:var(--font-m)}
+.cia-alt-num{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.cia-alt-num b{font-family:var(--font-d,inherit);font-size:2.4rem;line-height:1}
 .db-alt14 .barra{grid-template-columns:minmax(0,17em) minmax(0,1fr) 2.5em;line-height:1.25}.db-alt14 .barra small{color:var(--muted)}.db-alt14 .barra.zero{opacity:.55}@media (max-width:640px){.db-alt14 .barra{grid-template-columns:minmax(0,12em) minmax(0,1fr) 2em;font-size:.84rem}}
 .semana7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 @media (max-width:700px){ .semana7{grid-template-columns:repeat(2,minmax(0,1fr))} }
@@ -2201,8 +2202,12 @@ function vCompanhia(){
   const tabAlt = lista => `<div class="cia-alts">${lista.map(i=>`<div class="cia-alt"><span class="cia-al"><b>${i.n}</b> ${esc((aluno(i.n)||{}).g||"")} <small class="muted">${pelDe(i.n)}º pel</small></span>
     <span><b>${esc(i.tipo)}</b>${i.det ? ` <small class="muted">${esc(i.det)}</small>` : ""} · ${per(i)}</span><span class="cia-sit">${situ(i)}${bloqueia(i) && i.tipo!=="DE" ? ` <small class="muted">escalado a partir de ${fmt(voltaEm(i))}</small>` : ""}</span></div>`).join("")}</div>`;
   const hojeC = altsCia.filter(i=>i.ini<=d).length, foraC = altsCia.filter(i=>i.ini<=d && d<=i.fim && foraCfap(i)).length;
-  h += `<section class="panel"><div class="ph"><h2>Alterações da ${esc(c.nome)} <span class="muted" style="font-size:.85rem;font-weight:400">${hojeC} hoje (${foraC} fora do CFAP · ${hojeC-foraC} no CFAP) · ${altsCia.length-hojeC} próximas</span></h2><a class="btn ghost sm" href="#alteracoes">Lançar / ver todas</a></div>
-    ${altsCia.length ? tabAlt(altsCia) : `<p class="muted" style="margin:0">Nenhuma alteração na companhia.</p>`}</section>`;
+  // só o número; "Ver alterações" abre todas da companhia (pedido do usuário)
+  const altAb = ui.ciaAltAberta===c.nome;
+  h += `<section class="panel"><div class="ph"><h2>Alterações da ${esc(c.nome)}</h2></div>
+    <div class="cia-alt-num"><b>${altsCia.length}</b><span class="muted">${hojeC} hoje (${foraC} fora do CFAP · ${hojeC-foraC} no CFAP)${altsCia.length-hojeC ? ` · ${altsCia.length-hojeC} próxima${altsCia.length-hojeC===1?"":"s"}` : ""}</span></div>
+    <div class="toolbar">${altsCia.length ? `<button class="btn ${altAb?"ghost":""} sm" data-act="cia-alt" data-c="${esc(c.nome)}" aria-expanded="${altAb}">${altAb ? "Esconder alterações" : `Ver alterações (${altsCia.length})`}</button>` : ""}<a class="btn ghost sm" href="#alteracoes">Lançar alteração</a></div>
+    ${altAb && altsCia.length ? tabAlt(altsCia) : ""}${altsCia.length ? "" : `<p class="muted" style="margin:0">Nenhuma alteração na companhia.</p>`}</section>`;
   h += `<section class="panel"><div class="ph"><h2>Pelotões</h2><span class="muted" style="font-size:.82rem">toque em “Ver alunos”</span></div><div class="db-pels">
     ${pels.map(p=>{ const al = r.al.filter(a=>pelDe(a.n)===p), alt = al.filter(a=>r.fora.has(a.n)), xn = (xd[d]||{})[p], eAd = r.ad && pelDe(r.ad.n)===p;
       const altsP = altsCia.filter(i=>pelDe(i.n)===p), aberto = ui.pelAberto===p, semP = new Set(altsP.filter(i=>i.ini<=d && !r.fora.has(i.n)).map(i=>i.n)).size;
@@ -3619,6 +3624,7 @@ document.addEventListener("click", async ev=>{
     else if (act==="sis-receber"){ const p = ui.sisPrevia; ui.sisPrevia = null; await receberSistema(p);
       flash(`Recebido do sistema do CFAP (${fmt(p.d)}): ${p.alts.length} alteração(ões), ${Object.keys(p.xer).length} xerife(s), oficiais e monitores.`); }
     else if (act==="db-ver"){ ui.dbVer = ui.dbVer===b.dataset.k ? "" : b.dataset.k; }
+    else if (act==="cia-alt"){ ui.ciaAltAberta = ui.ciaAltAberta===b.dataset.c ? null : b.dataset.c; }
     else if (act==="pel"){ ui.pelAberto = ui.pelAberto===+b.dataset.p ? null : +b.dataset.p; }
     else if (act==="cia"){ ui.pelAberto = null; ui.ciaAberta = b.dataset.c; try { localStorage.setItem("cfap-cia", b.dataset.c); } catch(_){} window.scrollTo(0,0); }
     else if (act==="ocorr"){ const d = hoje(), oc = S.serv.ocorr = S.serv.ocorr || {}, o = oc[d] = oc[d] || {}, nome = b.dataset.nome;
