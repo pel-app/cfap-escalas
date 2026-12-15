@@ -886,10 +886,13 @@ function impedimento(n, data){
 function modeloPadrao(data){ const w = parse(data).getDay(); return w===0 ? "domingo" : w===6 ? "sabado" : "util"; }
 function servicosDe(data){ return (S.escalas[data] && S.escalas[data].vagas) || []; }
 function titularEm(n, data){ return servicosDe(data).some(v=>v.n===n && v.t==="tit"); }
-function datasAntes(data){ return Object.keys(S.escalas).filter(d=>d<data).sort(); }
+// A escala só VALE para o rodízio quando é marcada como publicada (pedido do usuário). Rascunho de hoje em diante entra só para os
+// dias seguintes não repetirem os mesmos alunos; rascunho de dia que já passou e não foi publicado não conta.
+function valeNoRodizio(d){ const e = S.escalas[d]; return !!e && (e.situacao==="publicada" || d>=hoje()); }
+function datasAntes(data){ return Object.keys(S.escalas).filter(d=>d<data && valeNoRodizio(d)).sort(); }
 function contagem(f, data){
   const c = new Map();
-  for (const d in S.escalas){ if (d===data) continue;
+  for (const d of datasAntes(data)){   // só os dias ANTES (rascunhos dos dias seguintes não mudam o resultado: gerar de novo dá os mesmos alunos)
     for (const v of servicosDe(d)) if (v.f===f && v.t==="tit" && v.n) c.set(v.n,(c.get(v.n)||0)+1); }
   return c;
 }
@@ -1197,6 +1200,17 @@ function gerarFuncPel(data, funcoes, usados, manut){
 }
 // pelotão marcado como impedido depois de a escala já estar gerada: refaz só essas 4 funções (dias de hoje em diante,
 // escalas em rascunho e sem escolha manual nelas)
+// depois de gerar de novo (ou publicar) um dia, os rascunhos dos dias seguintes são refeitos em cima dele
+// (os publicados e os que têm troca feita à mão ficam como estão)
+async function refazerSeguintes(d){
+  let n = 0;
+  for (const x of Object.keys(S.escalas).filter(y=>y>d && y>=hoje()).sort()){
+    const e = S.escalas[x]; if (!e || e.situacao==="publicada" || (e.vagas||[]).some(v=>v.manual)) continue;
+    const nv = gerarEscala(x, e.modelo); if (JSON.stringify(nv.vagas)===JSON.stringify(e.vagas) && JSON.stringify(nv.manut)===JSON.stringify(e.manut)) continue;
+    await salvarEscala(nv); n++;
+  }
+  return n;
+}
 async function refazerFuncPel(desde){
   let n = 0;
   for (const d of Object.keys(S.escalas).filter(x=>x>=desde && x>=hoje()).sort()){
@@ -3493,7 +3507,7 @@ function vEscala(){
       <button class="btn grande" data-act="pdf">Baixar PDF para enviar no grupo</button>
       ${e.situacao!=="publicada" && podeEscrever ? '<button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill ok">Publicada</span>'}
       ${podeEscrever ? `<select id="r-mod" class="dn-date" aria-label="Modelo">${Object.entries(MODELOS).map(([k,m])=>`<option value="${k}"${k===e.modelo?" selected":""}>${esc(m.nome)}</option>`).join("")}</select>
-      <button class="btn ghost" data-act="refazer" data-confirm>Refazer</button>` : ""}
+      <button class="btn ghost" data-act="refazer" data-confirm>Refazer</button>${e.situacao!=="publicada" ? '<button class="btn ghost danger" data-act="apagar-dia" data-confirm>🗑 Apagar este rascunho</button>' : ""}` : ""}
     </div>
     ${podeEscrever && !ui.publico && e.situacao==="publicada" && !(PUBLICO && PUBLICO.escalas && PUBLICO.escalas[d] && JSON.stringify(PUBLICO.escalas[d].vagas)===JSON.stringify(e.vagas)) ? `<div class="toolbar"><span class="hint">Esta escala ainda não chegou ao link de quem abre sem login.</span><button class="btn ghost sm" data-act="publico">Tentar de novo</button></div>` : ""}
     ${bloq.length ? `<p class="hint"><b style="color:var(--crit)">Atenção: ${bloq.length} aluno(s) indisponível(is) — resolva abaixo antes de enviar.</b></p>` : ""}
@@ -3783,7 +3797,7 @@ function vSistemaCfg(){
   <section class="panel"><h2>Cópia dos dados / sistema próprio</h2>
     
     <div class="toolbar"><button class="btn" data-act="exportar-tudo">Baixar cópia dos dados (.json)</button></div></section>
-  ${podeEscrever?`<section class="panel"><h2>Apagar dados</h2><div class="toolbar"><button class="btn ghost danger" data-act="apagar-alunos" data-confirm>Apagar todos os alunos</button><button class="btn ghost danger" data-act="apagar-escalas" data-confirm>Apagar todas as escalas</button></div></section>`:""}`;
+  ${podeEscrever?`<section class="panel"><h2>Apagar dados</h2><div class="toolbar"><button class="btn ghost danger" data-act="apagar-alunos" data-confirm>Apagar todos os alunos</button><button class="btn ghost danger" data-act="apagar-escalas" data-confirm>Apagar as escalas em rascunho</button></div></section>`:""}`;
 }
 
 /* ===================== ações ===================== */
@@ -3921,6 +3935,7 @@ document.addEventListener("click", async ev=>{
     else if (act==="gerar" || act==="refazer"){
       const mod = ($(act==="gerar"?"#g-mod":"#r-mod")||{}).value;
       const e = gerarEscala(ui.data, mod); await salvarEscala(e);
+      await refazerSeguintes(ui.data);
       const pb = problemas(e);
       flash(pb.length ? `Escala gerada, mas há ${pb.length} vaga(s) sem aluno disponível. Confira abaixo.` : "Escala gerada. Confira e baixe o PDF para enviar no grupo.", pb.length?"warn":"");
     }
@@ -3949,7 +3964,7 @@ document.addEventListener("click", async ev=>{
     else if (act==="manut-rm"){ const e = S.escalas[ui.data]; e.manut.splice(+b.dataset.i,1); ui.editDoc = true; await salvarEscala(e); }
     else if (act==="publicar"){ const e = S.escalas[ui.data]; const bl = problemas(e).filter(p=>p.nivel!=="vaga" ? true : p.v.t==="tit");
       if (bl.length){ flash(`Resolva ${bl.length} pendência(s) antes de publicar.`, "crit"); }
-      else { e.situacao = "publicada"; await salvarEscala(e); flash("Escala marcada como publicada. Atualizando o link público…"); render(); await atualizarPublico(true); return; } }
+      else { e.situacao = "publicada"; await salvarEscala(e); await refazerSeguintes(ui.data); flash("Escala marcada como publicada. Atualizando o link público…"); render(); await atualizarPublico(true); return; } }
     else if (act==="publico"){ flash("Enviando a escala para o link… a página vai recarregar."); render(); await atualizarPublico(false); return; }
     else if (act==="subst"){ await substituir(b.dataset); return; }
     else if (act==="colar"){ const t = ($("#colar")||{}).value||""; const l = extrairAlunos(t);
@@ -4015,7 +4030,13 @@ document.addEventListener("click", async ev=>{
     else if (act==="mon-apagar-tudo"){ const ch = LISTAS[b.dataset.l] ? b.dataset.l : "lista", antes = S.serv[ch] || []; S.serv[ch] = [];
       try { await salvarServ(); flash(`${LISTAS[ch].tit}: apagada.`); } catch(_){ S.serv[ch] = antes; flash("Não foi possível apagar. Tente de novo.", "crit"); } }
     else if (act==="apagar-alunos"){ S.alunos = []; await salvarAlunos(); flash("Todos os alunos foram apagados."); }
-    else if (act==="apagar-escalas"){ const ids = Object.keys(S.escalas); S.escalas = {}; if (db) for (const d of ids) await db.collection("escalas").doc(d).delete(); flash("Todas as escalas foram apagadas."); }
+    else if (act==="apagar-escalas"){   // as PUBLICADAS ficam sempre (são o histórico do rodízio); só os rascunhos são apagados
+      const ids = Object.keys(S.escalas).filter(d=>S.escalas[d].situacao!=="publicada"); ids.forEach(d=>delete S.escalas[d]);
+      if (db) for (const d of ids) await db.collection("escalas").doc(d).delete(); flash(`${ids.length} rascunho(s) apagado(s). As escalas publicadas continuam.`); }
+    else if (act==="apagar-dia"){ const e = S.escalas[ui.data];
+      if (!e || e.situacao==="publicada"){ flash("Escala publicada não se apaga.", "warn"); }
+      else { delete S.escalas[ui.data]; if (db) await db.collection("escalas").doc(ui.data).delete();
+        flash(`Rascunho de ${fmt(ui.data)} apagado. Ao gerar de novo, saem os mesmos alunos (só a escala publicada conta no rodízio).`); } }
   } catch(err){ console.error(err);
     const perm = err && /not_granted|not_writer|permission|denied/i.test(String(err.code||err.message||""));
     flash(perm ? "Seu acesso a esta página é só de leitura: você pode ver e baixar o PDF, mas não alterar a escala. Peça permissão de edição a quem compartilhou."
@@ -4435,7 +4456,7 @@ function vDocumento(){
     : doc.soDia ? '<span class="pill warn">Mudanças só deste dia</span>'
     : doc.definidoEm && temFormato ? '<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>'
     : `<span class="pill ok">Padrão (${esc(MODELOS[e.modelo].nome)})</span>`;
-  h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button>' : '<span class="pill warn">Rascunho</span>'}
+  h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button><button class="btn ghost danger" data-act="apagar-dia" data-confirm>🗑 Apagar rascunho</button>' : '<span class="pill warn">Rascunho</span>'}
     <span style="flex:1"></span><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
   h += painelPDF(d);
   if (podeEscrever){

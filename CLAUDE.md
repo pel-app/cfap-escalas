@@ -53,6 +53,12 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   Demais funções: ordem numérica seguida.
   O número do aluno indica o pelotão (1018 = 10º pelotão). 2ª CIA = 6º–10º pel, 3ª = 11º–15º… 6ª = 26º–30º.
 - **O sobreaviso de hoje é o titular de amanhã.**
+- **Só a escala PUBLICADA vale no rodízio** (pedido do usuário, 15/12/2026): rascunho pode ser apagado e gerado de novo e sai com os MESMOS alunos.
+  `valeNoRodizio(d)` = publicada, ou rascunho de hoje em diante (para os dias seguintes não repetirem); rascunho de dia passado não publicado não conta.
+  `datasAntes`/`contagem` só olham os dias ANTES (rascunhos dos dias seguintes não mudam o resultado). Gerar de novo/Refazer ou publicar um dia
+  refaz os rascunhos seguintes sem troca à mão (`refazerSeguintes`). Botão "🗑 Apagar este rascunho" (2 toques, `apagar-dia`, só rascunho) na
+  escala e no documento; "Apagar as escalas em rascunho" (Configurações) NÃO apaga as publicadas — antes "Apagar todas as escalas" apagou as
+  assinadas de 10–14/12 (foram devolvidas das cópias em `pagina-online/copias-dados/escalas-assinadas/`).
 - **Aluno de Dia e Auxiliar ao Oficial de Dia não repetem** até todos do grupo cumprirem; a escolha
   **manual** pode repetir (fica marcada "escolha manual").
 - **Uma função por dia** por aluno.
