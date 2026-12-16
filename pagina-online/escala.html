@@ -765,9 +765,9 @@ const CONFIG_PADRAO = {
   titulo:"ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", turma:"CFP 2026/2027", escalante:"", assinante:"",
   cargo:"Chefe do Corpo de Alunos - CFAP", companhias:"2ª CIA: 6-10\n3ª CIA: 11-15\n4ª CIA: 16-20\n5ª CIA: 21-25\n6ª CIA: 26-30",
   diasAntecedencia:3, auto:true,
-  // rodízio dos dispositivos de organização da tropa (dias úteis): descendo 3→2→1 (padrão, como nas escalas
-  // assinadas: 30/11 = 3, 01/12 = 2, 02/12 = 1), subindo 1→2→3, fixo por dia da semana ou não usar.
-  dispModo:"descendo", dispRefData:"2026-12-02", dispRefN:1,
+  // rodízio dos dispositivos de organização da tropa (dias úteis): SUBINDO 1→2→3 (padrão desde 16/12/2026, pedido do
+  // usuário: assinadas 11/12 = 1, 14/12 = 2, 15/12 = 3), descendo 3→2→1, fixo por dia da semana ou não usar.
+  dispModo:"subindo", dispRefData:"2026-12-15", dispRefN:3,
   dispFixo1:1, dispFixo2:2, dispFixo3:3, dispFixo4:1, dispFixo5:2,
   dispLocal1:"(PARQUE DA CIDADE)", dispLocal2:"(PARQUE DA CIDADE)", dispLocal3:"(PARQUE DA CIDADE)"
 };
@@ -782,8 +782,8 @@ function dispositivoDo(data){
   const c = S.cfg, w = parse(data).getDay();
   if (w===0 || w===6 || c.dispModo==="nenhum") return null;
   if (c.dispModo==="fixo") return +c["dispFixo"+w] || null;
-  const ref = /^\d{4}-\d{2}-\d{2}$/.test(c.dispRefData||"") ? c.dispRefData : "2026-12-02", n0 = (+c.dispRefN || 1) - 1;
-  const k = diasUteisEntre(ref, data) * (c.dispModo==="descendo" ? -1 : 1);
+  const ref = /^\d{4}-\d{2}-\d{2}$/.test(c.dispRefData||"") ? c.dispRefData : "2026-12-15", n0 = (+c.dispRefN || 3) - 1;
+  const k = diasUteisEntre(ref, data) * (c.dispModo==="subindo" ? 1 : -1);
   return ((n0 + k) % 3 + 3) % 3 + 1;
 }
 function dispositivoDaEscala(e){   // gravado na escala ao ser gerada; escalas antigas (de antes do rodízio) eram 3
@@ -1427,10 +1427,10 @@ async function salvarCfg(){ PF_VER++; reindex(); if (db) await db.doc("cfap/conf
 let gerandoAuto = false;
 let acertoDisp = false;
 async function acertarDispositivos(){
-  if (acertoDisp || !podeEscrever || !S.pronto.escalas || +S.cfg.dispVersao >= 2) return;
+  if (acertoDisp || !podeEscrever || !S.pronto.escalas || +S.cfg.dispVersao >= 3) return;
   acertoDisp = true;
   try {
-    S.cfg.dispModo = "descendo"; S.cfg.dispRefData = "2026-12-02"; S.cfg.dispRefN = 1; S.cfg.dispVersao = 2;
+    S.cfg.dispModo = "subindo"; S.cfg.dispRefData = "2026-12-15"; S.cfg.dispRefN = 3; S.cfg.dispVersao = 3;
     await salvarCfg();
     for (const d of Object.keys(S.escalas).filter(x=>x>=hoje()).sort()){
       const e = S.escalas[d];
@@ -3809,9 +3809,9 @@ function vAjustes(){
     
     <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
       <div class="field"><label for="d-modo">Rodízio</label><select id="d-modo" data-cfg="dispModo"${dis}>
-        ${[["descendo","Descendo: 3 → 2 → 1 → 3… (padrão)"],["subindo","Subindo: 1 → 2 → 3 → 1…"],["fixo","Fixo por dia da semana"],["nenhum","Não usar dispositivo"]].map(([v,t])=>`<option value="${v}"${(c.dispModo||"descendo")===v?" selected":""}>${t}</option>`).join("")}</select></div>
+        ${[["subindo","Subindo: 1 → 2 → 3 → 1… (padrão)"],["descendo","Descendo: 3 → 2 → 1 → 3…"],["fixo","Fixo por dia da semana"],["nenhum","Não usar dispositivo"]].map(([v,t])=>`<option value="${v}"${(c.dispModo||"descendo")===v?" selected":""}>${t}</option>`).join("")}</select></div>
       ${c.dispModo==="fixo" ? ["segunda","terça","quarta","quinta","sexta"].map((n,i)=>`<div class="field"><label for="d-f${i+1}">Dispositivo na ${n}</label><select id="d-f${i+1}" data-cfg="dispFixo${i+1}"${dis}>${[1,2,3].map(k=>`<option value="${k}"${+c["dispFixo"+(i+1)]===k?" selected":""}>Dispositivo ${k}</option>`).join("")}</select></div>`).join("")
-      : c.dispModo==="nenhum" ? "" : `<div class="field"><label for="d-ref">Em que dia útil…</label><input type="date" id="d-ref" value="${esc(c.dispRefData||"2026-12-02")}" data-cfg="dispRefData"${dis}></div>
+      : c.dispModo==="nenhum" ? "" : `<div class="field"><label for="d-ref">Em que dia útil…</label><input type="date" id="d-ref" value="${esc(c.dispRefData||"2026-12-15")}" data-cfg="dispRefData"${dis}></div>
       <div class="field"><label for="d-refn">…foi o dispositivo</label><select id="d-refn" data-cfg="dispRefN"${dis}>${[1,2,3].map(k=>`<option value="${k}"${(+c.dispRefN||1)===k?" selected":""}>Dispositivo ${k}</option>`).join("")}</select></div>`}
     </div>
     <p class="hint">Próximos dias úteis: ${(()=>{ const out = []; let d = hoje(); while (out.length < 8){ const w = parse(d).getDay(); if (w!==0 && w!==6) out.push(`${DIAS_C[w]} ${fmt(d)}: ${dispositivoDo(d) ? "Disp. "+dispositivoDo(d) : "—"}`); d = addDias(d,1); } return out.join(" · "); })()}.

@@ -32,7 +32,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 
 - Documento: "ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", no layout dos PDFs oficiais assinados
   (moldura, brasão do Estado à esquerda e da PMPA à direita, cores medidas nos originais, uma página).
-- **Dispositivo de organização da tropa** (só dias úteis): rodízio configurável — **descendo 3→2→1 (padrão;
+- **Dispositivo de organização da tropa** (só dias úteis): rodízio configurável — **SUBINDO 1→2→3 desde 16/12/2026 (padrão, pedido do usuário: assinadas 11/12 = 1, 14/12 = 2, 15/12 = 3; ref `dispRefData` 2026-12-15 = 3, migração `dispVersao` 3); antes era descendo 3→2→1 (
   escalas assinadas 30/11/2026 = 3, 01/12 = 2, 02/12 = 1, 03/12 = 3, 07/12 = 1; sábado, domingo e feriado
   SEM dispositivo e NÃO contam no rodízio — confirmado pelo usuário com as escalas assinadas de 30/11 a 07/12)**, subindo, fixo por dia da semana ou não usar.
   Sai como **destaque vermelho sobre amarelo na linha do HORÁRIO** ("DISPOSITIVO 2 DE ORGANIZAÇÃO DA TROPA"),
@@ -47,7 +47,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   **Dentro do pelotão continua do número seguinte ao último que cumpriu** (Aluno de Dia 723 → 724; Auxiliar 2541 → 2540), dando a volta
   (`filaDoPelotao` gira a partir de `ultimoNoPelotao`, que conta também o SOBREAVISO — ele é o titular do dia seguinte, mesmo sem a escala
   desse dia registrada). Titular "atrasado" no rodízio (14/12: tit 26º, sob 25º) → o sobreaviso segue depois do mais adiantado (`base` em gerarEscala0).
-  Escalas assinadas de 10, 11, 12 e 14/12/2026 gravadas na página (`importadaDe`) como histórico; a de 13/12 (domingo) não foi enviada.
+  Escalas assinadas de 10, 11, 12, 14 e 15/12/2026 gravadas na página (a de 15/12 substituiu a gerada pelo sistema; cópia da anterior em `pagina-online/copias-dados/antes-assinada-15-12/`) (`importadaDe`) como histórico; a de 13/12 (domingo) não foi enviada.
 - Nas duas: impedido é pulado e **entra no 1º dia livre, na frente, para cumprir o que perdeu** (vaga marcada `dev`/`perdeu_vez`,
   não mexe no rodízio do pelotão; o sobreaviso de ontem fica de sobreaviso de novo e assume no dia seguinte).
   Demais funções: ordem numérica seguida.

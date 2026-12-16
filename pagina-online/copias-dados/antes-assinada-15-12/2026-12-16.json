@@ -1,0 +1,234 @@
+{
+  "adjunto": "",
+  "data": "2026-12-16",
+  "disp": 3,
+  "doc": {},
+  "geradaEm": "2026-12-15T23:53:08.424Z",
+  "manut": [
+    {
+      "local": "REFEITÓRIO",
+      "p": 9
+    },
+    {
+      "local": "ANEXO I",
+      "p": 10
+    },
+    {
+      "local": "ANEXO I",
+      "p": 11
+    },
+    {
+      "local": "ANEXO II",
+      "p": 12
+    },
+    {
+      "local": "MATERIAL DO PALANQUE",
+      "p": 13
+    }
+  ],
+  "modelo": "util",
+  "oficial": "",
+  "rod": {
+    "baliz": {
+      "p": 11,
+      "pul": []
+    },
+    "dobra": {
+      "p": 11
+    },
+    "hast": {
+      "p": 12,
+      "sobe": 2
+    },
+    "mestre": {
+      "p": 13,
+      "palanque": 1,
+      "semSexo": 1
+    }
+  },
+  "situacao": "rascunho",
+  "vagas": [
+    {
+      "cia": null,
+      "f": "aux",
+      "n": 2743,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": null,
+      "f": "aux",
+      "n": 2844,
+      "t": "sob",
+      "v": 1
+    },
+    {
+      "cia": null,
+      "f": "baliz",
+      "n": 1101,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": null,
+      "f": "baliz",
+      "n": 1102,
+      "t": "tit",
+      "v": 2
+    },
+    {
+      "cia": null,
+      "f": "baliz",
+      "n": 1103,
+      "t": "tit",
+      "v": 3
+    },
+    {
+      "cia": null,
+      "f": "baliz",
+      "n": 1104,
+      "t": "tit",
+      "v": 4
+    },
+    {
+      "cia": null,
+      "f": "baliz",
+      "n": 1105,
+      "t": "tit",
+      "v": 5
+    },
+    {
+      "cia": null,
+      "f": "baliz",
+      "n": 1106,
+      "t": "tit",
+      "v": 6
+    },
+    {
+      "cia": null,
+      "f": "baliz",
+      "n": 1107,
+      "t": "tit",
+      "v": 7
+    },
+    {
+      "cia": null,
+      "f": "baliz",
+      "n": 1108,
+      "t": "tit",
+      "v": 8
+    },
+    {
+      "cia": "2ª CIA",
+      "f": "adia",
+      "n": 724,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": "2ª CIA",
+      "f": "adia",
+      "n": 823,
+      "t": "sob",
+      "v": 1
+    },
+    {
+      "cia": "3ª CIA",
+      "f": "adia",
+      "n": 1321,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": "3ª CIA",
+      "f": "adia",
+      "n": 1423,
+      "t": "sob",
+      "v": 1
+    },
+    {
+      "cia": "4ª CIA",
+      "f": "adia",
+      "n": 1729,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": "4ª CIA",
+      "f": "adia",
+      "n": 1801,
+      "t": "sob",
+      "v": 1
+    },
+    {
+      "cia": "5ª CIA",
+      "f": "adia",
+      "n": 2101,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": "5ª CIA",
+      "f": "adia",
+      "n": 2223,
+      "t": "sob",
+      "v": 1
+    },
+    {
+      "cia": "6ª CIA",
+      "f": "adia",
+      "n": 3001,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": "6ª CIA",
+      "f": "adia",
+      "n": 2623,
+      "t": "sob",
+      "v": 1
+    },
+    {
+      "cia": null,
+      "f": "hast",
+      "n": 1201,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": null,
+      "f": "hast",
+      "n": 1202,
+      "t": "tit",
+      "v": 2
+    },
+    {
+      "cia": null,
+      "f": "dobra",
+      "n": 1109,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": null,
+      "f": "dobra",
+      "n": 1110,
+      "t": "tit",
+      "v": 2
+    },
+    {
+      "cia": null,
+      "f": "mestre",
+      "n": 1310,
+      "t": "tit",
+      "v": 1
+    },
+    {
+      "cia": null,
+      "f": "mestre",
+      "n": 1326,
+      "t": "tit",
+      "v": 2
+    }
+  ]
+}
