@@ -4389,11 +4389,34 @@ function montarGrade(e){
       if (c.sub){ const cum = c.sub.f.slice(0, c.sub.i).reduce((a,v)=>a+v,0), w = c.x1 - c.x0; c.X0 = c.x0; c.X1 = c.x1;
         c.x0 = c.X0 + w*cum; c.x1 = c.sub.i===c.sub.n-1 ? c.X1 : c.X0 + w*(cum + c.sub.f[c.sub.i]); } });
     const a = +((d.alturas||{})[l.k]); if (a >= 4 && a <= 150) l.alt = a; });
+  juntarPorBorda(res);
   return res;
 }
 // célula existente que pode ser dividida (as linhas de ponta a ponta usam “divisoes”, as seções acrescentadas têm as suas colunas)
 // lados da célula: linha da borda que pode ser apagada (fica um quadro só, como no documento assinado)
 const LADOS_ED = {b:["de baixo","bottom"], t:["de cima","top"], d:["da direita","right"], e:["da esquerda","left"]};
+// linha da borda apagada = as duas células viram UMA célula só (pedido do usuário). Cada lado tem um “dono” (a célula
+// que guarda o risco apagado em estilos[k].sem); sem vizinha do mesmo tamanho, só some o risco.
+function juntarPorBorda(G){
+  const r2 = x => Math.round(x*100)/100, tem = (c, x) => (c.sem||[]).includes(x);
+  const vazio = c => c.pend || !String(c.t||"").trim() || /^[-—]$/.test(String(c.t).trim());
+  const junta = (A, B, lado) => { if (vazio(A) && !vazio(B)){ A.t = B.t; A.pend = false; } else A.pend = A.pend && B.pend;
+    A.lig = [...(A.lig||[]), {k:B.k, lado}, ...(B.lig||[])]; };
+  G.forEach(l=>l.cel.forEach(c=>{ c.lados = {t:c.k, b:c.k, e:c.k, d:c.k}; c.ef = new Set(c.sem||[]); }));
+  // lado a lado (mesma linha, mesma altura)
+  G.forEach(l=>{ if (l.oculta) return; for (let i=0;i<l.cel.length-1;i++){ const A = l.cel[i], B = l.cel[i+1];
+    if ((A.ef.has("d") || tem(B,"e")) && r2(A.x1)===r2(B.x0) && (A.rs||1)===(B.rs||1)){
+      junta(A, B, "d"); A.x1 = B.x1; A.lados.d = B.lados.d; A.ef.delete("d"); if (B.ef.has("d")) A.ef.add("d");
+      l.cel.splice(i+1, 1); i--; } } });
+  // um embaixo do outro (mesma largura)
+  G.forEach((l, ri)=>{ if (l.oculta) return; l.cel.forEach(A=>{ for (;;){
+    const L = G[ri + (A.rs||1)]; if (!L || L.oculta) break;
+    const j = L.cel.findIndex(B=>r2(B.x0)===r2(A.x0) && r2(B.x1)===r2(A.x1)); if (j<0) break; const B = L.cel[j];
+    if (!(A.ef.has("b") || tem(B,"t"))) break;
+    junta(A, B, "b"); A.rs = (A.rs||1) + (B.rs||1); A.lados.b = B.lados.b; A.ef.delete("b"); if (B.ef.has("b")) A.ef.add("b");
+    L.cel.splice(j, 1); } }); });
+  G.forEach(l=>l.cel.forEach(c=>{ c.sem = c.ef.size ? [...c.ef] : null; delete c.ef; }));
+}
 const celDivisivel = c => c && ["fixo","aluno","dados","oficial","observacao"].includes(c.tipo) && !c.dono;
 function fracDivCel(f){
   if (!Array.isArray(f) || f.length<2 || f.length>5 || !f.every(x=>typeof x==="number" && x>0)) return null;
@@ -4758,16 +4781,17 @@ function edFormatar(acao, valor){
 }
 // apaga (ou põe de volta) a linha de um lado das células selecionadas; a vizinha também perde o risco
 function edBorda(x){
-  if (!ed.sel.length || !LADOS_ED[x]){ edAviso("Selecione uma célula primeiro.", true); return; }
+  if (!ed.sel.length || !(LADOS_ED[x] || x==="separar")){ edAviso("Selecione uma célula primeiro.", true); return; }
   edSnapshot();
   const d = docDe(S.escalas[ui.data]); d.estilos = d.estilos || {};
+  const muda = (k, fn) => { const s = d.estilos[k] = d.estilos[k] || {}; const sm = new Set(Array.isArray(s.sem) ? s.sem : []); fn(sm); if (sm.size) s.sem = [...sm]; else delete s.sem; };
+  if (x==="separar"){   // a célula juntada volta a ser as células de antes
+    ed.sel.forEach(td=>{ const c = edCel(td); [c.k, ...(c.lig||[]).map(l=>l.k)].forEach(k=>muda(k, sm=>sm.clear())); });
+    ed.sub = null; ui.edAviso = "Células separadas de novo."; edSalvar(true); return; }
   const tirar = !(edCel(ed.sel[0]).sem||[]).includes(x);
-  ed.sel.forEach(td=>{ const c = edCel(td), s = d.estilos[c.k] = d.estilos[c.k] || {};
-    const sm = new Set(Array.isArray(s.sem) ? s.sem : []); if (tirar) sm.add(x); else sm.delete(x);
-    if (sm.size) s.sem = [...sm]; else delete s.sem; c.sem = sm.size ? [...sm] : null;
-    td.style["border"+{b:"Bottom",t:"Top",d:"Right",e:"Left"}[x]+"Style"] = tirar ? "hidden" : ""; });
+  ed.sel.forEach(td=>{ const c = edCel(td), k = (c.lados && c.lados[x]) || c.k; muda(k, sm=>{ if (tirar) sm.add(x); else sm.delete(x); }); });
   ed.sub = null;
-  ui.edAviso = tirar ? `Linha ${LADOS_ED[x][0]} apagada.` : `Linha ${LADOS_ED[x][0]} de volta.`; edSalvar(true);
+  ui.edAviso = tirar ? `Linha ${LADOS_ED[x][0]} apagada: virou uma célula só.` : `Linha ${LADOS_ED[x][0]} de volta.`; edSalvar(true);
 }
 function edPintar(campo, cor){
   if (!ed.sel.length){ edAviso("Selecione uma ou mais células primeiro.", true); return; }
@@ -5040,7 +5064,8 @@ function edItensMenu(){
     return [["—", "Largura das colunas"], ...(LARG_OPCOES[nLarg]||[]).map((w,i)=>["larg-"+i, "Larguras " + w.join(" + ") + (JSON.stringify(w)===JSON.stringify(w0) ? " (atual)" : ""), 0, edLargHtml(w, JSON.stringify(w)===JSON.stringify(w0))]),
       ["sub-voltar", "← Voltar"]]; }
   if (ed.sub==="bordas") return [["—", "Linhas em volta desta célula"],
-    ...Object.entries(LADOS_ED).map(([x,[nm]])=>["borda:"+x, ((c.sem||[]).includes(x) ? "Pôr de volta a linha " : "Apagar a linha ") + nm]), ["sub-voltar", "← Voltar"]];
+    ...Object.entries(LADOS_ED).map(([x,[nm]])=>["borda:"+x, ((c.sem||[]).includes(x) ? "Pôr de volta a linha " : "Apagar a linha ") + nm]),
+    ...((c.lig||[]).length ? [["borda:separar", "Separar as células de novo"]] : []), ["sub-voltar", "← Voltar"]];
   if (ed.sub==="formatar") return [["—", "Formatar"], ["fmt:negrito", c.negrito ? "Tirar negrito" : "Negrito"], ["fmt:italico", c.italico ? "Tirar itálico" : "Itálico"],
     ["fmt:alinhar:left", "Texto à esquerda"], ["fmt:alinhar:center", "Texto no centro"], ["fmt:alinhar:right", "Texto à direita"], ["fmt:alinhar:justify", "Texto justificado"],
     ["fmt:menor", "Letra menor (A−)"], ["fmt:maior", "Letra maior (A+)"],
@@ -5099,9 +5124,9 @@ const DICA_ED = {
   trocar: ["⇄", "Escolher outro aluno para esta vaga"],
   texto: ["✎", "Toque e digite; ✓ Pronto para terminar"],
   "sub:formatar": ["🎨", "Cor do fundo, cor da letra, negrito, tamanho, alinhar"],
-  "sub:bordas": ["▢", "Tira o risco entre esta célula e a vizinha, para fazer um quadro maior"],
-  "borda:b": ["▁", "Junta à vista com a célula de baixo"], "borda:t": ["▔", "Junta à vista com a célula de cima"],
-  "borda:d": ["▕", "Junta à vista com a célula da direita"], "borda:e": ["▏", "Junta à vista com a célula da esquerda"],
+  "sub:bordas": ["▢", "Tira o risco entre esta célula e a vizinha: viram uma célula só"],
+  "borda:b": ["▁", "Vira uma célula só com a de baixo"], "borda:t": ["▔", "Vira uma célula só com a de cima"],
+  "borda:d": ["▕", "Vira uma célula só com a da direita"], "borda:e": ["▏", "Junta com a célula da esquerda"], "borda:separar": ["⇳", "Volta a ser as células de antes"],
   "juntar-direita": ["⇥", "As duas viram uma célula só"],
   "separar-direita": ["⇹", "Volta a ser duas células lado a lado"],
   juntar: ["⤒", "As duas viram uma célula só"],
