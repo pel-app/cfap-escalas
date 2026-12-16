@@ -1500,6 +1500,7 @@ function montarPDF(e, escala){
   const GV = montarGrade(e).filter(l=>!l.oculta), FG = gradeFina(GV), body = corpoPDF(GV, FG, k);
   doc.setLineHeightFactor(1.25);   // entrelinha do original (letra 5,6 → linha de 7,2 pontos)
 
+  const apagadas = [];   // linhas da borda que a pessoa apagou (para formar um quadro maior): cobertas com a cor da célula
   doc.autoTable({
     startY:y, margin:{left:X0, right:210-X0-LARG}, theme:"grid", body, tableWidth:LARG,
     styles:{font:"helvetica", fontStyle:"bold", fontSize:6.6*k, cellPadding:{top:0.1*PT*k, bottom:0.1*PT*k, left:1.2*PT, right:1.2*PT},
@@ -1507,11 +1508,16 @@ function montarPDF(e, escala){
     columnStyles:Object.fromEntries(FG.larg.map((x,i)=>[i, {cellWidth: x/100*LARG}])),
     // célula de várias linhas com alinhamento diferente por linha (ex.: só “OFICIAL DE DIA” à esquerda)
     willDrawCell: dt => { const r = dt.cell.raw; if (dt.section==="body" && r && (r.linhasAl || r.neg)){ dt.cell.linhasTxt = dt.cell.text; dt.cell.text = []; } },
-    didDrawCell: dt => { const c = dt.cell, r = c.raw; if (dt.section!=="body" || !r || !c.linhasTxt) return; if (r.neg) pdfCelNeg(doc, c, r); else if (r.linhasAl) pdfLinhasAlinhadas(doc, c, r); }
+    didDrawCell: dt => { const c = dt.cell, r = c.raw; if (dt.section==="body" && r && r.sem) apagadas.push({x:c.x, y:c.y, w:c.width, h:c.height, sem:r.sem, f:r.fundoSem});
+      if (dt.section!=="body" || !r || !c.linhasTxt) return; if (r.neg) pdfCelNeg(doc, c, r); else if (r.linhasAl) pdfLinhasAlinhadas(doc, c, r); }
   });
+  { const lw = 0.4*PT, m = lw*1.2;   // cobre a linha sem apagar as que cruzam nas pontas
+    apagadas.forEach(a=>{ doc.setFillColor(...rgbHex(a.f));
+      a.sem.forEach(x=>{ if (x==="b") doc.rect(a.x+m, a.y+a.h-m, a.w-2*m, 2*m, "F"); else if (x==="t") doc.rect(a.x+m, a.y-m, a.w-2*m, 2*m, "F");
+        else if (x==="d") doc.rect(a.x+a.w-m, a.y+m, 2*m, a.h-2*m, "F"); else if (x==="e") doc.rect(a.x-m, a.y+m, 2*m, a.h-2*m, "F"); }); }); }
   // ---- assinatura dentro da moldura
   const fimTab = doc.lastAutoTable.finalY;
-  const yAss = fimTab + 24.1*PT*k;   // subido 3 pontos (pedido do usuário): o cargo não encosta na moldura de baixo
+  const yAss = fimTab + 26*PT*k;   // só um pouco acima do original (27,1): o cargo não encosta na moldura de baixo (pedido do usuário)
   doc.setFont("helvetica","normal"); doc.setFontSize(5.6*k); doc.setTextColor(0);
   pdfTextoNeg(doc, cfg.assinante || "________________________________", X0 + LARG/2, yAss, false);
   pdfTextoNeg(doc, cfg.cargo || "", X0 + LARG/2, yAss + 7*PT*k, false);
@@ -4357,6 +4363,7 @@ function montarGrade(e){
       if (s){ if ("fundo" in s) c.fundo = s.fundo || null; if (s.cor) c.cor = s.cor;
         if (ALINHA_ED.includes(s.alinhar)) c.alinhar = s.alinhar; if (VALIGN_ED.includes(s.valign)) c.valign = s.valign;
         if (s.linhas && typeof s.linhas === "object"){ const la = {}; Object.entries(s.linhas).forEach(([i,v])=>{ if (ALINHA_ED.includes(v)) la[i] = v; }); if (Object.keys(la).length) c.linhasAl = la; }
+        if (Array.isArray(s.sem)){ const sm = s.sem.filter(x=>LADOS_ED[x]); if (sm.length) c.sem = sm; }   // linhas da borda apagadas (quadro maior)
         if (s.negrito === false) c.negrito = false; if (s.italico) c.italico = true; if (+s.pt >= 3 && +s.pt <= 14) c.tam = +s.pt; else if (+s.tam >= 4 && +s.tam <= 16) c.tam = Math.round(s.tam*8.4)/10; }
       if (c.tipo==="fixo" && c.k in txt) c.t = txt[c.k];
       if (c.tipo==="dados" && c.k in dia) c.t = dia[c.k];
@@ -4385,6 +4392,8 @@ function montarGrade(e){
   return res;
 }
 // célula existente que pode ser dividida (as linhas de ponta a ponta usam “divisoes”, as seções acrescentadas têm as suas colunas)
+// lados da célula: linha da borda que pode ser apagada (fica um quadro só, como no documento assinado)
+const LADOS_ED = {b:["de baixo","bottom"], t:["de cima","top"], d:["da direita","right"], e:["da esquerda","left"]};
 const celDivisivel = c => c && ["fixo","aluno","dados","oficial","observacao"].includes(c.tipo) && !c.dono;
 function fracDivCel(f){
   if (!Array.isArray(f) || f.length<2 || f.length>5 || !f.every(x=>typeof x==="number" && x>0)) return null;
@@ -4450,7 +4459,7 @@ function pdfLinhasAlinhadas(doc, c, r){
 }
 function corpoPDF(G, FG, k){
   const PT = 25.4/72;
-  return G.map(l=>l.cel.map(c=>({content: c.pend ? "" : semNeg(c.t), colSpan:FG.span(c), rowSpan:c.rs,
+  return G.map(l=>l.cel.map(c=>({content: c.pend ? "" : semNeg(c.t), colSpan:FG.span(c), rowSpan:c.rs, sem: c.sem || null, fundoSem: c.fundo || "FFFFFF",
     neg: !c.pend && RX_NEG.test(String(c.t||"")) ? String(c.t) : null,
     linhasAl: c.linhasAl && String(c.t).includes("\n") ? c.linhasAl : null,
     styles: {fillColor: rgbHex(c.fundo||"FFFFFF"), textColor: rgbHex(c.cor), fontSize: c.tam*k, halign: c.alinhar, valign: c.valign,
@@ -4532,7 +4541,7 @@ function vDocumento(){
     </div>
     <p class="hint ed-dica">${NAV ? "Toque numa parte da folha para mudar. Arraste as <b>bolinhas azuis</b> para mudar largura e altura. <b>Salva sozinho</b> e dá para <b>desfazer</b>.</p><p hidden>" : ""}Clique numa célula: aparece um <b>menu junto dela</b> (apagar, inserir, juntar, mover…), que fica na tela até tocar no ✕. Para <b>mudar uma parte de lugar</b>, arraste pela alça <b>⠿</b> à esquerda da folha. Comece a digitar para escrever; Ctrl+Z desfaz, Ctrl+Y refaz. <b>Salva sozinho.</b></p>`;
   }
-  const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.44).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}`;
+  const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.44).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${{top:"top",middle:"middle",bottom:"bottom"}[c.valign]};font-weight:${c.negrito?700:400};font-style:${c.italico?"italic":"normal"}${(c.sem||[]).map(x=>`;border-${LADOS_ED[x][1]}-style:hidden`).join("")}`;
   h += `<div class="ed-zoom" id="ed-zoom"><div class="ed-folha" id="ed-folha"><div class="ed-alcas" id="ed-alcas"></div><div class="ed-moldura">
     <div class="ed-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${htmlNeg(l,true)}</b>` : htmlNeg(l)+"<br>").join("")}</div>
@@ -4746,6 +4755,19 @@ function edFormatar(acao, valor){
     else if (acao==="maior" || acao==="menor"){ const t = Math.min(14, Math.max(3, Math.round((c.tam + (acao==="maior" ? 0.5 : -0.5))*10)/10)); s.pt = t; delete s.tam; c.tam = t; td.style.fontSize = (t*1.44).toFixed(1)+"px"; }
   });
   edBarra(); edMudou();
+}
+// apaga (ou põe de volta) a linha de um lado das células selecionadas; a vizinha também perde o risco
+function edBorda(x){
+  if (!ed.sel.length || !LADOS_ED[x]){ edAviso("Selecione uma célula primeiro.", true); return; }
+  edSnapshot();
+  const d = docDe(S.escalas[ui.data]); d.estilos = d.estilos || {};
+  const tirar = !(edCel(ed.sel[0]).sem||[]).includes(x);
+  ed.sel.forEach(td=>{ const c = edCel(td), s = d.estilos[c.k] = d.estilos[c.k] || {};
+    const sm = new Set(Array.isArray(s.sem) ? s.sem : []); if (tirar) sm.add(x); else sm.delete(x);
+    if (sm.size) s.sem = [...sm]; else delete s.sem; c.sem = sm.size ? [...sm] : null;
+    td.style["border"+{b:"Bottom",t:"Top",d:"Right",e:"Left"}[x]+"Style"] = tirar ? "hidden" : ""; });
+  ed.sub = null;
+  ui.edAviso = tirar ? `Linha ${LADOS_ED[x][0]} apagada.` : `Linha ${LADOS_ED[x][0]} de volta.`; edSalvar(true);
 }
 function edPintar(campo, cor){
   if (!ed.sel.length){ edAviso("Selecione uma ou mais células primeiro.", true); return; }
@@ -5017,6 +5039,8 @@ function edItensMenu(){
     const w0 = l.dividida || (atual ? atual.map(f=>f[1]-f[0]+1) : null);
     return [["—", "Largura das colunas"], ...(LARG_OPCOES[nLarg]||[]).map((w,i)=>["larg-"+i, "Larguras " + w.join(" + ") + (JSON.stringify(w)===JSON.stringify(w0) ? " (atual)" : ""), 0, edLargHtml(w, JSON.stringify(w)===JSON.stringify(w0))]),
       ["sub-voltar", "← Voltar"]]; }
+  if (ed.sub==="bordas") return [["—", "Linhas em volta desta célula"],
+    ...Object.entries(LADOS_ED).map(([x,[nm]])=>["borda:"+x, ((c.sem||[]).includes(x) ? "Pôr de volta a linha " : "Apagar a linha ") + nm]), ["sub-voltar", "← Voltar"]];
   if (ed.sub==="formatar") return [["—", "Formatar"], ["fmt:negrito", c.negrito ? "Tirar negrito" : "Negrito"], ["fmt:italico", c.italico ? "Tirar itálico" : "Itálico"],
     ["fmt:alinhar:left", "Texto à esquerda"], ["fmt:alinhar:center", "Texto no centro"], ["fmt:alinhar:right", "Texto à direita"], ["fmt:alinhar:justify", "Texto justificado"],
     ["fmt:menor", "Letra menor (A−)"], ["fmt:maior", "Letra maior (A+)"],
@@ -5029,6 +5053,7 @@ function edItensMenu(){
   if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno"]);
   else if (edEditavel(c)) it.push(["texto", "Escrever aqui"]);
   it.push(["sub:formatar", "Cor e letra"]);
+  it.push(["sub:bordas", "Apagar linha da borda"]);
   if (!l.divisivel && (celDivisivel(c) || c.dono)){
     it.push(["sub:dividircel", c.sub ? "Mudar nº de divisões" : "Dividir esta célula"]);
     if (c.sub && c.sub.i<c.sub.n-1) it.push(["dcel-tirar:d", "Tirar divisão à direita"]);
@@ -5074,6 +5099,9 @@ const DICA_ED = {
   trocar: ["⇄", "Escolher outro aluno para esta vaga"],
   texto: ["✎", "Toque e digite; ✓ Pronto para terminar"],
   "sub:formatar": ["🎨", "Cor do fundo, cor da letra, negrito, tamanho, alinhar"],
+  "sub:bordas": ["▢", "Tira o risco entre esta célula e a vizinha, para fazer um quadro maior"],
+  "borda:b": ["▁", "Junta à vista com a célula de baixo"], "borda:t": ["▔", "Junta à vista com a célula de cima"],
+  "borda:d": ["▕", "Junta à vista com a célula da direita"], "borda:e": ["▏", "Junta à vista com a célula da esquerda"],
   "juntar-direita": ["⇥", "As duas viram uma célula só"],
   "separar-direita": ["⇹", "Volta a ser duas células lado a lado"],
   juntar: ["⤒", "As duas viram uma célula só"],
@@ -5209,6 +5237,7 @@ document.addEventListener("click", ev=>{
   if (a==="sub-voltar"){ ed.sub = null; return edMenu(); }
   if (a.startsWith("fundo:") || a.startsWith("letra:")) return edPintar(a.slice(0,5), a.slice(6));
   if (a.startsWith("fmt:")){ const [, f, v] = a.split(":"); return edFormatar(f, v); }
+  if (a.startsWith("borda:")) return edBorda(a.slice(6));
   if (a.startsWith("dcel-tirar:")){ ed.mostrar = true; return acoesEd.tirarDivCel(a.slice(11)); }
   if (a.startsWith("dcel-")){ ed.mostrar = true; return acoesEd.dividirCel(+a.slice(5)); }
   if (a.startsWith("div-tirar:")){ ed.mostrar = true; return acoesEd.tirarDivisao(a.slice(10)); }

@@ -162,7 +162,7 @@ def _desenhar(c, data, escala, secoes, cfg, k):
     tabela.drawOn(c, X0, topo(fim_tab))
 
     # assinatura dentro da moldura
-    y_ass = fim_tab + 24.1 * k  # subido 3 pontos: o cargo não encosta na moldura de baixo
+    y_ass = fim_tab + 26 * k  # só um pouco acima do original (27,1): o cargo não encosta na moldura de baixo
     c.setFont("Helvetica", 5.6 * k)
     c.drawCentredString(centro, topo(y_ass), cfg.assinante_nome or "________________________________")
     c.drawCentredString(centro, topo(y_ass + 7 * k), cfg.assinante_cargo or "")
