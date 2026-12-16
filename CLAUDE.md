@@ -59,8 +59,14 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   refaz os rascunhos seguintes sem troca à mão (`refazerSeguintes`). Botão "🗑 Apagar este rascunho" (2 toques, `apagar-dia`, só rascunho) na
   escala e no documento; "Apagar as escalas em rascunho" (Configurações) NÃO apaga as publicadas — antes "Apagar todas as escalas" apagou as
   assinadas de 10–14/12 (foram devolvidas das cópias em `pagina-online/copias-dados/escalas-assinadas/`).
-- **Aluno de Dia e Auxiliar ao Oficial de Dia não repetem** até todos do grupo cumprirem; a escolha
-  **manual** pode repetir (fica marcada "escolha manual").
+- **Não repetir** (pedido do usuário, 16/12/2026): na geração automática NENHUMA função repete até todos do pelotão/grupo cumprirem
+  (Aluno de Dia/Auxiliar: `contagem`; Balizadores/Hasteamento/Dobra: `seqPelotao` põe quem já fez no fim). A escolha **manual** pode repetir,
+  não é bloqueada, mas avisa "Já foi <função> em dd/mm" (`motivo`, todas as funções). Antes do sistema não há registro: pelotão sem registro
+  (ou atrás) continua da POSIÇÃO ESTIMADA pelos outros pelotões do grupo (mediana; `posEstimada`/`comEstimativa` em `ultimoNoPelotao` e,
+  para Hasteamento/Dobra, `ultimoDaFila`) — ex.: 5ª CIA em 2222/2321/2422/2524 → 21º continua do 2123; Dobra perto de 29–31. Balizadores sem estimativa
+  (as assinadas recomeçam no 01 do pelotão). Ao abrir a página, os rascunhos de hoje em diante são refeitos pelas regras (`geracaoAutomatica` → `refazerSeguintes`).
+- **Manutenção = UMA COMPANHIA POR DIA** (assinadas: 10/12 = 5ª CIA, 11/12 = 6ª, sáb 12/12 = a de sexta), ordem 2ª→6ª; sábado repete a de sexta;
+  os locais giram dentro da companhia a cada volta (`gerarManutencao`). 14/12 foi feita à mão.
 - **Uma função por dia** por aluno.
 - **Alterações** (DM, fora do CFAP, licença, férias, missão…) bloqueiam o aluno **do início ao último dia,
   inclusive, e mais UM DIA depois** (dia a mais; se nesse dia lançar nova alteração, continua fora). Ex.: DM 06–08,
