@@ -1511,7 +1511,7 @@ function montarPDF(e, escala){
   });
   // ---- assinatura dentro da moldura
   const fimTab = doc.lastAutoTable.finalY;
-  const yAss = fimTab + 27.1*PT*k;
+  const yAss = fimTab + 24.1*PT*k;   // subido 3 pontos (pedido do usuário): o cargo não encosta na moldura de baixo
   doc.setFont("helvetica","normal"); doc.setFontSize(5.6*k); doc.setTextColor(0);
   pdfTextoNeg(doc, cfg.assinante || "________________________________", X0 + LARG/2, yAss, false);
   pdfTextoNeg(doc, cfg.cargo || "", X0 + LARG/2, yAss + 7*PT*k, false);
