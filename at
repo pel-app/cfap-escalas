@@ -1,0 +1,4 @@
+#!/bin/sh
+# Atualiza o sistema no servidor com um comando curto (pedido do usuário: no celular o console não deixa colar).
+# Uso: sh at   (dentro da pasta cfap-escalas)   ou   sh cfap-escalas/at   (ao abrir o console)
+cd "$(dirname "$0")" && git pull && python3.13 preparar_servidor.py atualizar
