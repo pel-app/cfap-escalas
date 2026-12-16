@@ -4666,8 +4666,8 @@ function vDocumento(){
     </tbody></table>
     <div class="ed-ass">${htmlNeg(S.cfg.assinante||"________________________________")}<br><small>${htmlNeg(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
-  if (podeEscrever) h += vModelosDoc(e);
-  if (podeEscrever) h += `<div class="toolbar" style="justify-content:center"><button class="btn ghost danger" data-ed="padrao">Voltar ao padrão (tirar tudo o que foi acrescentado)</button></div>
+  // "Voltar ao padrão" fica acima dos modelos (pedido do usuário)
+  if (podeEscrever) h += `<div class="toolbar" style="justify-content:center"><button class="btn ghost danger" data-ed="padrao">Voltar ao padrão (tirar tudo o que foi acrescentado)</button></div>` + vModelosDoc(e) + `
     <dialog class="ed-dialogo" id="ed-troca" aria-labelledby="ed-troca-tit"><form method="dialog" class="ed-troca-cab"><h2 id="ed-troca-tit">Trocar aluno</h2><button class="btn ghost sm" aria-label="Fechar">✕</button></form>
       <div id="ed-troca-vagas" class="toolbar"></div><p class="hint" id="ed-troca-atual"></p>
       <input type="search" id="ed-troca-busca" placeholder="Número ou nome do aluno" aria-label="Buscar aluno" autocomplete="off">
