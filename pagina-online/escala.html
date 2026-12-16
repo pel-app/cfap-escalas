@@ -4027,7 +4027,7 @@ document.addEventListener("click", async ev=>{
     else if (act==="publicar"){ const e = S.escalas[ui.data]; const bl = problemas(e).filter(p=>p.nivel!=="vaga" ? true : p.v.t==="tit");
       if (bl.length){ flash(`Resolva ${bl.length} pendência(s) antes de publicar.`, "crit"); }
       else { e.situacao = "publicada"; await salvarEscala(e); await registrarModelo(e); await refazerSeguintes(ui.data); flash("Escala marcada como publicada. Atualizando o link público…"); render(); await atualizarPublico(true); return; } }
-    else if (act==="mod-usar"){ const m = b.dataset.fixo ? MODELOS_FIXOS.find(x=>x.id===b.dataset.fixo) : (S.cfg.modelosDoc||[])[+b.dataset.i], e = S.escalas[ui.data]; if (!m || !e) return;
+    else if (act==="mod-usar"){ const m = b.dataset.ultimo ? Object.assign({nome:"da última edição"}, S.cfg.modeloUltimo) : b.dataset.fixo ? MODELOS_FIXOS.find(x=>x.id===b.dataset.fixo) : (S.cfg.modelosDoc||[])[+b.dataset.i], e = S.escalas[ui.data]; if (!m || !e) return;
       if (ui.view==="documento") edSnapshot();
       const td = e.doc && e.doc.textosDia; e.doc = Object.assign(copia(m.f), td ? {textosDia: td} : {});
       ui.edAviso = `Modelo ${m.nome ? "“"+m.nome+"”" : "de "+fmt(m.de)} aplicado. Os alunos são os escalados deste dia.`; await edSalvar(true); return; }
@@ -4279,6 +4279,14 @@ function miniModelo(e, f){
       </tbody></table><div class="ed-ass">${htmlNeg(S.cfg.assinante||"________________________________")}<br><small>${htmlNeg(S.cfg.cargo||"")}</small></div></div></div></button>`;
   } catch(_){ return ""; }
 }
+// A última edição do documento fica sempre no alto de "Modelos usados" (pedido do usuário); guarda só se mudou
+async function guardarUltimoModelo(e){
+  if (!e || !podeEscrever) return;
+  const f = formatoDoc(e.doc), u = S.cfg.modeloUltimo;
+  if (u && u.modelo===e.modelo && JSON.stringify(u.f)===JSON.stringify(f) && u.de===e.data) return;
+  S.cfg.modeloUltimo = {f: copia(f), modelo: e.modelo, de: e.data, em: new Date().toISOString()};
+  try { await salvarCfg(); } catch(_){}
+}
 function vModelosDoc(e){
   const L = (Array.isArray(S.cfg.modelosDoc) ? S.cfg.modelosDoc : []).filter(m=>m && m.f);
   const atual = JSON.stringify(formatoDoc(e.doc));
@@ -4291,9 +4299,14 @@ function vModelosDoc(e){
   const fixos = MODELOS_FIXOS.filter(m=>m.modelo===e.modelo).map(m=>{ const usado = JSON.stringify(m.f)===atual;
     return `<li class="mod-it${usado ? " on" : ""}">${miniModelo(e, m.f)}<div class="mod-tx"><div><b>${esc(m.nome)}</b> <span class="pill mute">igual à assinada de ${fmt(m.de)}</span></div></div>
       <div class="mod-bt">${usado ? '<span class="pill ok">Em uso neste dia</span>' : `<button class="btn sm" data-act="mod-usar" data-fixo="${m.id}">Usar neste dia</button>`}</div></li>`; }).join("");
+  const u = S.cfg.modeloUltimo, ult = u && u.f && u.modelo===e.modelo ? (()=>{ const usado = JSON.stringify(u.f)===atual;
+    const hr = u.em ? new Date(u.em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : "";
+    return `<li class="mod-it${usado ? " on" : ""}">${miniModelo(e, u.f)}<div class="mod-tx"><div><b>Última edição</b> <span class="pill info">escala de ${fmt(u.de)}${hr ? " · "+hr : ""}</span></div></div>
+      <div class="mod-bt">${usado ? '<span class="pill ok">Em uso neste dia</span>' : '<button class="btn sm" data-act="mod-usar" data-ultimo="1">Usar neste dia</button>'}</div></li>`; })() : "";
   return `<section class="panel"><div class="ph"><h2>Modelos usados</h2><span class="muted">${L.length} de ${MODELOS_DOC_MAX}</span></div>
+    ${ult ? `<ul class="mod-lista">${ult}</ul>` : ""}
     ${fixos ? `<ul class="mod-lista">${fixos}</ul>` : ""}
-    ${L.length ? `<ul class="mod-lista">${itens}</ul>` : fixos ? "" : '<p class="muted" style="margin:0">Ainda não há modelos. Cada escala baixada em PDF ou publicada fica guardada aqui (até 5).</p>'}</section>`;
+    ${L.length ? `<ul class="mod-lista">${itens}</ul>` : fixos || ult ? "" : '<p class="muted" style="margin:0">Ainda não há modelos. Cada escala baixada em PDF ou publicada fica guardada aqui (até 5).</p>'}</section>`;
 }
 async function aplicarAdiante(e){
   const f = formatoDoc(e.doc), alteradas = [];
@@ -4699,6 +4712,7 @@ async function edSalvar(estrutural){
   edAviso("Salvando…");
   try {
     await salvarEscala(e);
+    guardarUltimoModelo(e);
     const outras = alcance==="frente" ? await aplicarAdiante(e) : [];
     edAviso("✓ Salvo" + (alcance==="frente" ? " — vale daqui para frente" : " — só neste dia") + (outras.length ? `. Aplicado também em ${outras.map(fmt).join(", ")}` : "") + ".");
     edToast("✓ " + (feito ? feito.replace(/^✓\s*/, "") + " Salvo." : "Salvo."));
