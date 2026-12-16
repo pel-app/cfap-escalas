@@ -951,8 +951,16 @@ function posEstimada(f, p, data, desc, ultDe){
 }
 function comEstimativa(f, p, data, desc, ultDe){
   const fl = ordemPel(p, desc), L = ultDe(p), i = L==null ? -1 : fl.indexOf(L), e = posEstimada(f, p, data, desc, ultDe);
-  if (e>i && e<fl.length-1) return fl[e];   // ainda não chegou onde o rodízio está: continua dali
+  if (e>=0 && e<fl.length-1 && (L==null || e>i+ATRAS)) return fl[e];   // bem atrás de onde o rodízio está (ex.: 2101 com os outros em 21–24): continua dali
   return L;
+}
+const ATRAS = 5;   // folga: pelotão até 5 números atrás dos outros segue normal (não pula ninguém)
+// aluno bem atrás da posição do rodízio no pelotão = já cumpriu a função antes do sistema (ex.: 2101 em dez/2026)
+function jaCumpriuAntes(f, n, data){
+  const F = FUNCOES[f]; if (!F || !F.pelotao) return false;
+  const p = pelDe(n), desc = F.pelotao==="decrescente", fl = ordemPel(p, desc), i = fl.indexOf(n);
+  const e = posEstimada(f, p, data, desc, q=>ultimoNoPelotao0(f, q, data));
+  return i>=0 && e>i+ATRAS && e<fl.length-1;
 }
 function ultimoNoPelotao(f, p, data){
   return comEstimativa(f, p, data, FUNCOES[f].pelotao==="decrescente", q=>ultimoNoPelotao0(f, q, data));
@@ -1288,7 +1296,7 @@ function gerarEscala0(data, modelo){
           const s = ontem.find(x=>x.f===f && x.cia===ciaNome && x.v===v && x.t==="sob"); if (s && s.n) adiados.push(s.n); continue; }
         if (F.sob){
           const s = ontem.find(x=>x.f===f && x.cia===ciaNome && x.v===v && x.t==="sob");
-          if (s && s.n && aluno(s.n) && aluno(s.n).a!==0 && !usados.has(s.n) && !impedimento(s.n,data)) n = s.n;
+          if (s && s.n && aluno(s.n) && aluno(s.n).a!==0 && !usados.has(s.n) && !impedimento(s.n,data) && !jaCumpriuAntes(f, s.n, data)) n = s.n;
         }
         if (n) usados.add(n);
         tit.push(n);

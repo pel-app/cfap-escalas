@@ -64,7 +64,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   não é bloqueada, mas avisa "Já foi <função> em dd/mm" (`motivo`, todas as funções). Antes do sistema não há registro: pelotão sem registro
   (ou atrás) continua da POSIÇÃO ESTIMADA pelos outros pelotões do grupo (mediana; `posEstimada`/`comEstimativa` em `ultimoNoPelotao` e,
   para Hasteamento/Dobra, `ultimoDaFila`) — ex.: 5ª CIA em 2222/2321/2422/2524 → 21º continua do 2123; Dobra perto de 29–31. Balizadores sem estimativa
-  (as assinadas recomeçam no 01 do pelotão). Ao abrir a página, os rascunhos de hoje em diante são refeitos pelas regras (`geracaoAutomatica` → `refazerSeguintes`).
+  (as assinadas recomeçam no 01 do pelotão). Folga `ATRAS`=5: pelotão até 5 números atrás dos outros segue normal; mais atrás que isso (ex.: 2101 com o 21º... em 2122) pula para a posição estimada, e o sobreaviso nessa situação NÃO é promovido (`jaCumpriuAntes` em gerarEscala0: 15/12 sob 2101 e 3001 → 16/12 titulares 2122 e 3023). Ao abrir a página, os rascunhos de hoje em diante são refeitos pelas regras (`geracaoAutomatica` → `refazerSeguintes`).
 - **Manutenção = UMA COMPANHIA POR DIA** (assinadas: 10/12 = 5ª CIA, 11/12 = 6ª, sáb 12/12 = a de sexta), ordem 2ª→6ª; sábado repete a de sexta;
   os locais giram dentro da companhia a cada volta (`gerarManutencao`). 14/12 foi feita à mão.
 - **Uma função por dia** por aluno.
