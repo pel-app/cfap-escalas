@@ -485,6 +485,7 @@ a.db-pel.db-pel-cab{text-decoration:none;color:inherit;cursor:pointer}a.db-pel.d
 @media (max-width:799px){#cfg-sis{width:40px;padding:0;justify-content:center}.cfg-sis-txt{display:none}}
 .top .wrap{padding-right:max(64px,env(safe-area-inset-right,0px))}@media (min-width:800px){.top .wrap{padding-right:250px}}
 .mod-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.mod-lista+.mod-lista{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#ddd)}
 .mod-it{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .mod-it.on{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 6%,var(--surface))}
 .mod-tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}.mod-tx small{color:var(--muted)}.mod-bt{display:flex;gap:6px;align-items:center}
@@ -4014,10 +4015,10 @@ document.addEventListener("click", async ev=>{
     else if (act==="publicar"){ const e = S.escalas[ui.data]; const bl = problemas(e).filter(p=>p.nivel!=="vaga" ? true : p.v.t==="tit");
       if (bl.length){ flash(`Resolva ${bl.length} pendência(s) antes de publicar.`, "crit"); }
       else { e.situacao = "publicada"; await salvarEscala(e); await registrarModelo(e); await refazerSeguintes(ui.data); flash("Escala marcada como publicada. Atualizando o link público…"); render(); await atualizarPublico(true); return; } }
-    else if (act==="mod-usar"){ const m = (S.cfg.modelosDoc||[])[+b.dataset.i], e = S.escalas[ui.data]; if (!m || !e) return;
+    else if (act==="mod-usar"){ const m = b.dataset.fixo ? MODELOS_FIXOS.find(x=>x.id===b.dataset.fixo) : (S.cfg.modelosDoc||[])[+b.dataset.i], e = S.escalas[ui.data]; if (!m || !e) return;
       if (ui.view==="documento") edSnapshot();
       const td = e.doc && e.doc.textosDia; e.doc = Object.assign(copia(m.f), td ? {textosDia: td} : {});
-      ui.edAviso = `Modelo de ${fmt(m.de)} aplicado. Os alunos são os escalados deste dia.`; await edSalvar(true); return; }
+      ui.edAviso = `Modelo ${m.nome ? "“"+m.nome+"”" : "de "+fmt(m.de)} aplicado. Os alunos são os escalados deste dia.`; await edSalvar(true); return; }
     else if (act==="mod-tirar"){ const L = (S.cfg.modelosDoc||[]).slice(); L.splice(+b.dataset.i, 1); S.cfg.modelosDoc = L; await salvarCfg(); flash("Modelo tirado da lista."); }
     else if (act==="publico"){ flash("Enviando a escala para o link… a página vai recarregar."); render(); await atualizarPublico(false); return; }
     else if (act==="subst"){ await substituir(b.dataset); return; }
@@ -4226,9 +4227,26 @@ function docHerdado(data, modelo){
 // “Modelos usados” (pedido do usuário): os 5 últimos formatos de documento usados (baixou o PDF ou publicou).
 // Usar um modelo copia só o formato; os alunos continuam os escalados do dia, cada um na sua função.
 const MODELOS_DOC_MAX = 5;
+// Modelos das escalas assinadas (pedido do usuário, 16/12/2026): sempre na lista, iguais aos PDFs oficiais; não saem nem contam nos 5
+const TXT_ASS = [TXT.obs1, TXT.obs2, TXT.palanque, TXT.adia,
+  ["ATRIBUIÇÃO DO AUXILIAR AO OFICIAL DE DIA:","a) Confeccionar o Relatório Circustancial de Ocorrência.","b) Apresentar todas as companhias ao Oficial de Dia às 07h00 e repassar as demais alterações;"],
+  TXT.chefe].map(t=>t.join("\n"));
+const MODELOS_FIXOS = [
+  {id:"estande", nome:"Com estande", de:"2026-12-16", modelo:"util", f:{
+    turma:[["CFP 2026/2027","6º AO 30º PELOTÕES (EXCETO: 8°, 9°, 12°, 13°, 14° E 15° PEL)","06H45MIN ÀS 19H00\n(PARQUE DA CIDADE)"]],
+    textos: TXT_ASS,
+    blocos:[{id:"estande", posicao:"depois_balizamento", titulo:"INSTRUÇÃO DE ARMAMENTO E TIRO POLICIAL - ESTANDE", cor_titulo:"azul", cor_texto_titulo:"preto",
+      colunas:"PELOTÕES | LOCAL | OFICIAL DE SEGURANÇA | HORÁRIO", cor_colunas:"cinza", larguras:[2,1,1,1],
+      linhas:"8°, 9°, 12°, 13°, 14° E 15° PEL | CTSB | 2° TEN PM GALVÃO | 06H30MIN // CONCENTRAÇÃO NO CFAP",
+      notas:"UNIFORME: 5º A MANGA ARRIADA\nEQUIPAMENTO: COLETE BALÍSTICO, CINTO DE GUARNIÇÃO COM COLDRE E PORTA CARREGADOR, ÓCULOS DE PROTEÇÃO E ABAFADOR (PROTETOR) AURICULAR"}]}},
+  {id:"sem", nome:"Sem estande", de:"2026-12-10", modelo:"util", f:{
+    turma:[["CFP 2026/2027","6º AO 30º PELOTÕES","06H45MIN ÀS 19H00\n(PARQUE DA CIDADE)"]],
+    textos: TXT_ASS}}
+];
 async function registrarModelo(e){
   if (!e || !podeEscrever) return;
   const f = formatoDoc(e.doc), j = JSON.stringify(f), L = Array.isArray(S.cfg.modelosDoc) ? S.cfg.modelosDoc.filter(m=>m && m.f) : [];
+  if (MODELOS_FIXOS.some(m=>JSON.stringify(m.f)===j && m.modelo===e.modelo)) return;   // já está fixo na lista
   const i = L.findIndex(m=>JSON.stringify(m.f)===j && m.modelo===e.modelo);
   if (i===0) return;
   const m = i>0 ? L.splice(i,1)[0] : {f: copia(f), modelo: e.modelo};
@@ -4245,8 +4263,12 @@ function vModelosDoc(e){
     return `<li class="mod-it${usado ? " on" : ""}"><div class="mod-tx"><div><b>Modelo de ${fmt(m.de)}</b> <span class="pill mute">${esc((MODELOS[m.modelo]||{}).nome||"")}</span></div><small>${esc(det)}</small></div>
       <div class="mod-bt">${usado ? '<span class="pill ok">Em uso neste dia</span>' : `<button class="btn sm" data-act="mod-usar" data-i="${i}">Usar neste dia</button>`}
       <button class="btn ghost sm danger" data-act="mod-tirar" data-i="${i}" data-confirm aria-label="Tirar este modelo da lista">✕</button></div></li>`; }).join("");
+  const fixos = MODELOS_FIXOS.filter(m=>m.modelo===e.modelo).map(m=>{ const usado = JSON.stringify(m.f)===atual;
+    return `<li class="mod-it${usado ? " on" : ""}"><div class="mod-tx"><div><b>${esc(m.nome)}</b> <span class="pill mute">igual à assinada de ${fmt(m.de)}</span></div></div>
+      <div class="mod-bt">${usado ? '<span class="pill ok">Em uso neste dia</span>' : `<button class="btn sm" data-act="mod-usar" data-fixo="${m.id}">Usar neste dia</button>`}</div></li>`; }).join("");
   return `<section class="panel"><div class="ph"><h2>Modelos usados</h2><span class="muted">${L.length} de ${MODELOS_DOC_MAX}</span></div>
-    ${L.length ? `<ul class="mod-lista">${itens}</ul>` : '<p class="muted" style="margin:0">Ainda não há modelos. Cada escala baixada em PDF ou publicada fica guardada aqui (até 5).</p>'}</section>`;
+    ${fixos ? `<ul class="mod-lista">${fixos}</ul>` : ""}
+    ${L.length ? `<ul class="mod-lista">${itens}</ul>` : fixos ? "" : '<p class="muted" style="margin:0">Ainda não há modelos. Cada escala baixada em PDF ou publicada fica guardada aqui (até 5).</p>'}</section>`;
 }
 async function aplicarAdiante(e){
   const f = formatoDoc(e.doc), alteradas = [];
