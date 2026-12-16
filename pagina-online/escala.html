@@ -1251,7 +1251,7 @@ function gerarFuncPel(data, funcoes, usados, manut){
 async function refazerSeguintes(d){
   let n = 0;
   for (const x of Object.keys(S.escalas).filter(y=>y>d && y>=hoje()).sort()){
-    const e = S.escalas[x]; if (!e || e.situacao==="publicada" || (e.vagas||[]).some(v=>v.manual)) continue;
+    const e = S.escalas[x]; if (!e || e.situacao==="publicada" || (e.vagas||[]).some(v=>v.manual || v.mao)) continue;   // troca feita à mão fica
     const nv = gerarEscala(x, e.modelo); if (JSON.stringify(nv.vagas)===JSON.stringify(e.vagas) && JSON.stringify(nv.manut)===JSON.stringify(e.manut)) continue;
     await salvarEscala(nv); n++;
   }
@@ -1262,7 +1262,7 @@ async function refazerFuncPel(desde){
   for (const d of Object.keys(S.escalas).filter(x=>x>=desde && x>=hoje()).sort()){
     const e = S.escalas[d], M = MODELOS[e.modelo] || {}; if (!M.funcoes || e.situacao==="publicada") continue;
     const fs = FUNC_PEL.filter(f=>M.funcoes.includes(f)); if (!fs.length) continue;
-    if ((e.vagas||[]).some(v=>fs.includes(v.f) && v.manual)) continue;
+    if ((e.vagas||[]).some(v=>fs.includes(v.f) && (v.manual || v.mao))) continue;
     const resto = e.vagas.filter(v=>!fs.includes(v.f)), usados = new Set(resto.filter(v=>v.n).map(v=>v.n));
     const g = gerarFuncPel(d, fs, usados, e.manut);
     const ord = M.funcoes; e.vagas = [...resto, ...g.vagas].sort((a,b)=>ord.indexOf(a.f)-ord.indexOf(b.f)); e.rod = g.rod;
@@ -3890,7 +3890,7 @@ async function definirVaga(e, v, n){
     v.manual = m.nivel==="aviso"; v.manualMotivo = v.manual ? m.texto : "";
     flash(v.manual ? `${nomeAl(n)} escalado por escolha manual (${m.texto}). Fica marcado na escala.` : `${nomeAl(n)} escalado em ${rotuloVaga(v)}.`, v.manual ? "warn" : "");
   } else { v.manual = false; v.manualMotivo = ""; flash(`${rotuloVaga(v)}: vaga deixada em aberto.`, "warn"); }
-  v.n = n || null;
+  v.n = n || null; v.mao = true;   // escolhido à mão (mesmo “verde”): a geração automática não desfaz mais (erro relatado em 17/12/2026)
   e.situacao = "rascunho";
   await salvarEscala(e);
   return true;
