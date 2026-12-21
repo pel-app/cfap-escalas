@@ -30,7 +30,12 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 
 ## Destino futuro: Cloudflare institucional (decisão do usuário, 21/12/2026)
 
-- **Dois sistemas separados, os dois da instituição** (pedido do usuário): as **Escalas CFAP** e o **sistema oficial do CFAP** (Área do Aluno, do outro aluno) continuam separados — cada um com seu código e seu banco —, mas os dois ficam na conta institucional, não em contas pessoais.
+- **Dois sistemas independentes** (explicado pelo usuário, 21/12/2026):
+  1. **Sistema do CFAP** (do outro aluno): onde os alunos registram as alterações; perfis de aluno, xerife, Aluno de Dia, Auxiliar ao Oficial de Dia…
+  2. **Escalas CFAP** (deste repositório, do usuário).
+  Única ligação: o sistema do CFAP **alimenta** as Escalas por API (alterações) e terá um **botão que leva** às Escalas. Cada um com seu código e seu banco.
+- **Só o usuário edita o código das Escalas.** O repositório fica PRIVADO (usuário vai mudar, 21/12/2026). Hoje está em contas pessoais;
+  quando estiver tudo pronto, passar para contas/e-mail/domínio **institucionais** (como o outro aluno está fazendo), sem dados pessoais do usuário.
 - O sistema será **institucional e independente** (sem contas pessoais nem Claude). Destino previsto: a **conta
   institucional da Cloudflare** do CFAP (Workers/Pages + banco **D1**), a mesma do sistema oficial do CFAP (Área do Aluno,
   feito por outro aluno). Supabase não é necessário para as escalas.
