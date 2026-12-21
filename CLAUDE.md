@@ -30,7 +30,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 
 ## Destino futuro: Cloudflare institucional (decisão do usuário, 21/12/2026)
 
-- **Dois sistemas separados, os dois para a instituição** (pedido do usuário): as Escalas CFAP e o PEL (`pel-app.github.io`) NÃO se misturam (não pôr código nem dados de um no repositório do outro).
+- **Dois sistemas separados, os dois da instituição** (pedido do usuário): as **Escalas CFAP** e o **sistema oficial do CFAP** (Área do Aluno, do outro aluno) continuam separados — cada um com seu código e seu banco —, mas os dois ficam na conta institucional, não em contas pessoais.
 - O sistema será **institucional e independente** (sem contas pessoais nem Claude). Destino previsto: a **conta
   institucional da Cloudflare** do CFAP (Workers/Pages + banco **D1**), a mesma do sistema oficial do CFAP (Área do Aluno,
   feito por outro aluno). Supabase não é necessário para as escalas.
