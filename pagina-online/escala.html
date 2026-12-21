@@ -4388,10 +4388,8 @@ function montarGrade(e){
     L("baliz_hdr", "balizamento", [C("FUNÇÃO",0,1,{fundo:CIN2}), C("ALUNOS",2,3,{fundo:CIN2}), C("HORÁRIO",4,4,{fundo:CIN2})]);
     const b = vs.filter(x=>x.f==="baliz").sort((a,c)=>a.v-c.v), n = Math.ceil(b.length/2);
     for (let i=0;i<n;i++){
-      // um quadro só "BALIZADORES" (pedido do capitão, 22/12/2026: escala mais limpa, não 4 linhas "BALIZADOR")
-      const cel = [aluno(b[2*i],2,`baliz_${i}:2`), b[2*i+1] ? aluno(b[2*i+1],3,`baliz_${i}:3`) : C("",3)];
-      if (i===0){ const nb = String(I.nomes.baliz||"").trim(); cel.unshift(C(/^BALIZADOR$/i.test(nb) ? nb+"ES" : nb,0,1,{rs:n, k:"baliz_fn:0"}));
-        cel.push(C(I.baliz,4,4,{tam:5.6, rs:n, k:"baliz_hor:4"})); }
+      const cel = [C(I.nomes.baliz,0,1), aluno(b[2*i],2,`baliz_${i}:2`), b[2*i+1] ? aluno(b[2*i+1],3,`baliz_${i}:3`) : C("",3)];
+      if (i===0) cel.push(C(I.baliz,4,4,{tam:5.6, rs:n, k:"baliz_hor:4"}));
       L(`baliz_${i}`, "balizamento", cel);
     }
   }
