@@ -28,6 +28,21 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
    `escalas/regras.py:candidatos`). Ainda não está instalado num computador do CFAP. Testes: `python manage.py test`.
    **Não adicione dependência de serviço externo** (CDN, fontes da internet, APIs pagas).
 
+## Destino futuro: Cloudflare institucional (decisão do usuário, 21/12/2026)
+
+- O sistema será **institucional e independente** (sem contas pessoais nem Claude). Destino previsto: a **conta
+  institucional da Cloudflare** do CFAP (Workers/Pages + banco **D1**), a mesma do sistema oficial do CFAP (Área do Aluno,
+  feito por outro aluno). Supabase não é necessário para as escalas.
+- Migrar **só depois** que o domínio institucional estiver funcionando. **Por enquanto NÃO ligar ao sistema do outro aluno.**
+  Modelo combinado: sistemas separados que conversam por API (CFAP → alterações, `LIGAR-SISTEMA-CFAP.md`;
+  escalas → escala publicada para a Área do Aluno, a fazer).
+- Até lá, o Django continua valendo como está (regra acima). A página migra fácil: `static/pagina/ponte.js` imita
+  `window.claude`; na Cloudflare basta um Worker com D1 fazendo os endpoints de `pagina/api` (dados, gravar, trava,
+  publicar, importar) + a entrada de alterações. As telas do `/painel/` (Python) teriam de ser refeitas ou ficar à parte.
+- **Regra para toda mudança nova na página:** usar só a camada de dados (`db`, `user`, `artifact`, `downloads`),
+  nunca algo exclusivo do claude.ai (IA, conectores, etc.), para a migração continuar possível.
+- Onde podem ficar dados de alunos e servidores: confirmar com a TI da PMPA (LGPD).
+
 ## Regras da escala (combinadas com o usuário — não mude sem ele pedir)
 
 - Documento: "ESCALA DE EXPEDIENTE E SERVIÇO INTERNO CFP", no layout dos PDFs oficiais assinados
