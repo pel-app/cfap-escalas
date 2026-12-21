@@ -39,6 +39,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
 - O sistema será **institucional e independente** (sem contas pessoais nem Claude). Destino previsto: a **conta
   institucional da Cloudflare** do CFAP (Workers/Pages + banco **D1**), a mesma do sistema oficial do CFAP (Área do Aluno,
   feito por outro aluno). Supabase não é necessário para as escalas.
+- Plano do usuário (21/12/2026): **continuar editando agora; depois migrar e SAIR do PythonAnywhere** (ele fica no ar até a migração).
 - Migrar **só depois** que o domínio institucional estiver funcionando. **Por enquanto NÃO ligar ao sistema do outro aluno.**
   A única ligação é CFAP → Escalas (alterações, `LIGAR-SISTEMA-CFAP.md`); as Escalas não mandam nada para lá sem o usuário pedir.
 - Até lá, o Django continua valendo como está (regra acima). A página migra fácil: `static/pagina/ponte.js` imita
