@@ -40,8 +40,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   institucional da Cloudflare** do CFAP (Workers/Pages + banco **D1**), a mesma do sistema oficial do CFAP (Área do Aluno,
   feito por outro aluno). Supabase não é necessário para as escalas.
 - Migrar **só depois** que o domínio institucional estiver funcionando. **Por enquanto NÃO ligar ao sistema do outro aluno.**
-  Modelo combinado: sistemas separados que conversam por API (CFAP → alterações, `LIGAR-SISTEMA-CFAP.md`;
-  escalas → escala publicada para a Área do Aluno, a fazer).
+  A única ligação é CFAP → Escalas (alterações, `LIGAR-SISTEMA-CFAP.md`); as Escalas não mandam nada para lá sem o usuário pedir.
 - Até lá, o Django continua valendo como está (regra acima). A página migra fácil: `static/pagina/ponte.js` imita
   `window.claude`; na Cloudflare basta um Worker com D1 fazendo os endpoints de `pagina/api` (dados, gravar, trava,
   publicar, importar) + a entrada de alterações. As telas do `/painel/` (Python) teriam de ser refeitas ou ficar à parte.
