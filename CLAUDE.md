@@ -102,6 +102,7 @@ Na dúvida entre duas soluções, escolha a que exige menos esforço de quem usa
   SV (Serviço) NÃO é usado. Do SICFAP/API entram só os tipos da regra; SV e desconhecidos são ignorados. No /escala/ (Impedimento) só entram DM, LTSP, F.CFAP e DE (`TIPO_COMPLETO`). Nomes antigos (Férias, Missão, Licença…) são lidos como F.CFAP/LTSP.
 - Ponto de partida dos rodízios: foi criado e TIRADO a pedido do usuário ("só deixa a regra"); não recriar sem ele pedir.
 - Balizadores e duplas das missões: alunos seguidos do mesmo pelotão.
+- **Escala mais limpa** (pedido do capitão, 22/12/2026): BALIZADORES = um quadro só na coluna FUNÇÃO (célula com `rs`, chave `baliz_fn:0`), sem 4 linhas "BALIZADOR". Outras limpezas: perguntar ao usuário.
 - **Rodízio das funções por pelotão** (pedido do usuário, 14/12/2026; página `FUNC_PEL`, `gerarFuncPel`, `refazerFuncPel`; ainda NÃO no Python):
   **Balizadores** = 8 alunos (4 duplas) de UM pelotão por escala, o pelotão avança a cada escala (`gerarBaliz`); pelotão impedido
   (tiro, estande… `S.cfg.pelFora` {dia:{pel:motivo}}, marcado na tela do pelotão — o usuário preferiu assim, depois de testar na escala do dia) OU escrito no documento da escala do dia
