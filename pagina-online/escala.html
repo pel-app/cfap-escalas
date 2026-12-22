@@ -1676,7 +1676,7 @@ function secaoLivreEnxuta(ls, R){
   const b = [...xs].sort((a,z)=>a-z), i = x => b.indexOf(r2(x)), tot = (b[b.length-1]-b[0]) || 100;
   S0.larg = b.slice(1).map((x,j)=>(x-b[j])/tot*100);
   S0.linhas = resto.map(l=>l.cel.map(c=>({t: c.pend ? "" : txt(c), cs: Math.max(1, i(fim(c))-i(c.x0)), rs: c.rs||1, g: R(c), pend: !!c.pend,
-    cab: c.parte==="coluna", nota: c.parte==="nota" || (l.cel.length===1 && b.length>2 && c.esq), neg: c.negrito !== false})));
+    cab: c.parte==="coluna", nota: c.parte==="nota" || (l.cel.length===1 && b.length>2 && c.esq), neg: false})));   // texto normal; negrito só pelo menu (Cor e letra) ou entre *asteriscos* (pedido do usuário)
   return S0;
 }
 // cor e letra escolhidas à mão numa célula (menu "Cor e letra"): só o que a pessoa mudou, o resto fica no padrão da folha enxuta
@@ -1795,7 +1795,7 @@ function exAbrir(el, sub, deNovo){
   const td = exTd(el.dataset.g); if (!td) return;
   const c = edCel(td), [ri] = el.dataset.g.split(",").map(Number), l = ui.edGrade[ri], ln = el.dataset.ln;
   const cs = getComputedStyle(el);
-  exAlvo = {g: el.dataset.g, ln: ln==null ? null : ln, f: el.hasAttribute("data-f"), sub: sub||null, neg: +cs.fontWeight >= 600 || !!el.querySelector("b"), ita: cs.fontStyle==="italic"};
+  exAlvo = {g: el.dataset.g, ln: ln==null ? null : ln, f: el.hasAttribute("data-f"), sub: sub||null, neg: +cs.fontWeight >= 600 || (b0 => !!b0 && b0.textContent.trim()===el.textContent.trim())(el.querySelector("b")), ita: cs.fontStyle==="italic"};
   el.classList.add("ex-on");
   const escreve = !sub && edEditavel(c), val = escreve ? exValor(c, ln) : "";
   const nome = c.tipo==="aluno" ? "Aluno" : c.tipo==="oficial" ? (ln!=null ? (String(c.t).split("\n")[+ln]||"").split(":")[0].trim() : "Oficial") : "Texto";
@@ -1926,6 +1926,9 @@ function montarPDFEnxuta(e, escala){
   // cada parte com contorno preto e grosso (divisas das partes em "negrito", pedido do usuário); as linhas de dentro ficam finas
   const GROSSA = 0.5;
   const tab = o => { const y0 = y, sem = o.semContorno; delete o.semContorno;
+    const wd = o.willDrawCell, dd = o.didDrawCell;   // célula com *asteriscos*: desenha cada pedaço normal/negrito
+    o.willDrawCell = d => { const r = wd ? wd(d) : undefined; if (d.section==="body" && d.cell.raw && d.cell.raw.negTxt) d.cell.text = []; return r; };
+    o.didDrawCell = d => { if (dd) dd(d); if (d.section==="body" && d.cell.raw && d.cell.raw.negTxt) pdfCelNeg(doc, d.cell, {neg: d.cell.raw.negTxt}); };
     doc.autoTable(Object.assign({}, base, {startY:y}, o, {styles:Object.assign({}, base.styles, o.styles||{})})); y = doc.lastAutoTable.finalY;
     if (!sem){ const t = doc.lastAutoTable, x0 = t.settings.margin.left, tw = t.getWidth ? t.getWidth(doc.internal.pageSize.getWidth()) : (o.tableWidth || W);
       doc.setDrawColor(0); doc.setLineWidth(GROSSA); doc.rect(x0, y0, Math.min(tw, o.tableWidth || W), y - y0); } };
@@ -1960,23 +1963,24 @@ function montarPDFEnxuta(e, escala){
   const desenhaHora = d => { const s = d.cell.raw && d.cell.raw.faixa;
     if (s){ doc.setDrawColor(0); doc.setLineWidth(GROSSA); doc.line(d.cell.x, d.cell.y + d.cell.height, d.cell.x + d.cell.width, d.cell.y + d.cell.height); }
     if (s && s.hora) pill(semNeg(s.hora), d.cell.x + d.cell.width - 1.2, d.cell.y + d.cell.height/2, 6.5); };
-  const neg = (t, o) => ({content:semNeg(t), styles:Object.assign({fontStyle:"bold"}, o||{})});
+  const nt = t => RX_NEG.test(String(t||"")) ? String(t) : null;   // texto com *asteriscos*: só essa parte sai em negrito
+  const neg = (t, o) => ({content:semNeg(t), negTxt:nt(t), styles:Object.assign({fontStyle:"bold"}, o||{})});
   const fcol = {fillColor:CIN, fontStyle:"bold", fontSize:fs(5.8)};
   X.secoes.forEach(s=>{ y += 1.4*k;
-    if (s.tipo==="baliz"){ const b = [faixaC(s,2)]; for (let i=0;i<s.nomes.length;i+=2) b.push([{content:semNeg(s.nomes[i]), styles:ES({}, s.nomesG[i])}, {content:semNeg(s.nomes[i+1]||""), styles:ES({}, s.nomesG[i+1])}]);
+    if (s.tipo==="baliz"){ const b = [faixaC(s,2)]; for (let i=0;i<s.nomes.length;i+=2) b.push([{content:semNeg(s.nomes[i]), negTxt:nt(s.nomes[i]), styles:ES({}, s.nomesG[i])}, {content:semNeg(s.nomes[i+1]||""), negTxt:nt(s.nomes[i+1]||""), styles:ES({}, s.nomesG[i+1])}]);
       tab({body:b, didDrawCell:desenhaHora}); }
-    else if (s.tipo==="adia") tab({body:[faixaC(s,4), s.cab.map(c=>th(c)), ...s.linhas.map((r,i)=>{ const G = s.linhasG[i]; return [{content:semNeg(r[0]), styles:ES(fcol, G[0])}, {content:semNeg(r[1]), styles:ES({fontSize:fs(5.9)}, G[1])}, neg(r[2], ES({}, G[2])), {content:semNeg(r[3]||""), styles:ES({}, G[3])}]; })],
+    else if (s.tipo==="adia") tab({body:[faixaC(s,4), s.cab.map(c=>th(c)), ...s.linhas.map((r,i)=>{ const G = s.linhasG[i]; return [{content:semNeg(r[0]), negTxt:nt(r[0]), styles:ES(fcol, G[0])}, {content:semNeg(r[1]), negTxt:nt(r[1]), styles:ES({fontSize:fs(5.9)}, G[1])}, neg(r[2], ES({}, G[2])), {content:semNeg(r[3]||""), negTxt:nt(r[3]||""), styles:ES({}, G[3])}]; })],
       columnStyles:{0:{cellWidth:W*0.235}, 1:{cellWidth:W*0.15}}, didDrawCell:desenhaHora});
-    else if (s.tipo==="missao") tab({body:[faixaC(s,3), [th("MISSÃO"), th("ALUNOS ESCALADOS", {colSpan:2})], ...s.linhas.map((r,i)=>{ const G = s.linhasG[i]; return [{content:semNeg(r[0]), styles:ES(fcol, G[0])}, {content:semNeg(r[1]||""), styles:ES({}, G[1])}, {content:semNeg(r[2]||""), styles:ES({}, G[2])}]; })],
+    else if (s.tipo==="missao") tab({body:[faixaC(s,3), [th("MISSÃO"), th("ALUNOS ESCALADOS", {colSpan:2})], ...s.linhas.map((r,i)=>{ const G = s.linhasG[i]; return [{content:semNeg(r[0]), negTxt:nt(r[0]), styles:ES(fcol, G[0])}, {content:semNeg(r[1]||""), negTxt:nt(r[1]||""), styles:ES({}, G[1])}, {content:semNeg(r[2]||""), negTxt:nt(r[2]||""), styles:ES({}, G[2])}]; })],
       columnStyles:{0:{cellWidth:W*0.36}}, didDrawCell:desenhaHora});
     else if (s.tipo==="manut"){ const n = Math.max(1, s.itens.length);
-      tab({body:[faixaC(s,n), s.itens.map(([l,p],i)=>({content:semNeg(p), rot:l, styles:ES({fontStyle:"bold", fontSize:fs(6.9), cellPadding:{top:fs(5)*PT*1.3+0.5*k, bottom:0.5*k, left:1, right:1}}, s.itensG[i][1])}))],
+      tab({body:[faixaC(s,n), s.itens.map(([l,p],i)=>({content:semNeg(p), negTxt:nt(p), rot:l, styles:ES({fontStyle:"bold", fontSize:fs(6.9), cellPadding:{top:fs(5)*PT*1.3+0.5*k, bottom:0.5*k, left:1, right:1}}, s.itensG[i][1])}))],
         didDrawCell: d => { desenhaHora(d); const l = d.cell.raw && d.cell.raw.rot; if (!l) return; doc.setFont("helvetica","normal"); doc.setFontSize(fs(5)); doc.setTextColor(85);
           doc.text(semNeg(l), d.cell.x + d.cell.width/2, d.cell.y + 0.5*k, {align:"center", baseline:"top"}); doc.setTextColor(0); }}); }
     else { const n = s.larg.length || 1, b = [];
       if (s.titulo) b.push(faixaC(s, n));
       s.linhas.forEach(r=>b.push(r.map(c=>c.cab ? th(c.t, {colSpan:c.cs, rowSpan:c.rs})
-        : {content:semNeg(c.t), colSpan:c.cs, rowSpan:c.rs, styles: ES(c.nota ? {halign:"left", fontSize:fs(5.3)} : c.neg ? {fontStyle:"bold"} : {}, c.g)})));
+        : {content:semNeg(c.t), negTxt:nt(c.t), colSpan:c.cs, rowSpan:c.rs, styles: ES(c.nota ? {halign:"left", fontSize:fs(5.3)} : c.neg ? {fontStyle:"bold"} : {}, c.g)})));
       tab({body:b, columnStyles:Object.fromEntries(s.larg.map((w,i)=>[i, {cellWidth:w/100*W}])), didDrawCell:desenhaHora}); }
   });
   // OBS (amarelo, com a barra na esquerda)
