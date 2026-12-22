@@ -222,7 +222,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed-tam{font-family:var(--font-m);font-size:.8rem;min-width:2.6em;text-align:center;color:var(--muted)}
 .ed-folha{position:relative}
 /* folha enxuta (S.cfg.folha = "enxuta") */
-.ex-zoom{overflow:hidden;padding:4px 0}
+.ex-zoom{overflow:hidden;padding:4px 0;touch-action:pan-x pan-y}.ex-zoom.ex-ampliado{overflow-x:auto}
+.ex-tam{margin:0 auto}.ex-tam .ex-folha{margin:0}
 .ex-folha{width:794px;height:1123px;margin:0 auto;background:#fff;color:#111;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:30px 34px;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
 .ex-folha *{box-sizing:border-box;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ex-mold{border:1.5px solid #000;height:100%;display:flex;flex-direction:column;padding:6px 8px}
@@ -1823,8 +1824,41 @@ function exTiradas(G){
   const nomeL = l => semNeg(String(l.cel.map(c=>c.t).filter(Boolean)[0] || l.k)).replace(/\s+/g," ").slice(0,34);
   return `<div class="toolbar ex-tiradas"><span class="muted">Tirado da folha:</span>${secs.map(g=>`<button class="btn sm ghost" data-act="ex-voltar" data-gr="${esc(g)}">↩ ${esc(nomeGrupo(g))}</button>`).join("")}${lin.map(l=>`<button class="btn sm ghost" data-act="ex-voltar" data-ln="${esc(l.k)}">↩ ${esc(nomeL(l))}</button>`).join("")}</div>`;
 }
-function exAjustar(){ const f = document.getElementById("ex-folha"); if (!f) return; const w = f.parentElement.clientWidth;
-  f.style.zoom = w && w < 794 ? (w/794).toFixed(4) : ""; }
+// a folha cabe na largura da tela; com dois dedos aumenta só a folha (o menu e o resto da página ficam do tamanho normal, como na folha antiga)
+const exEscala = z => Math.min(1, (z.clientWidth-2)/794) * (ui.exZoom||1);
+function exAjustar(){
+  const f = document.getElementById("ex-folha"), z = f && f.closest(".ex-zoom"); if (!z) return;
+  let t = f.parentElement, novo = false;
+  if (!t.classList.contains("ex-tam")){ t = document.createElement("div"); t.className = "ex-tam"; z.insertBefore(t, f); t.appendChild(f); novo = true; }
+  const k = exEscala(z);
+  f.style.zoom = ""; f.style.transformOrigin = "top left"; f.style.transform = k!==1 ? `scale(${k})` : "";
+  t.style.width = Math.ceil(794*k) + "px"; t.style.height = Math.ceil(f.offsetHeight*k) + "px";
+  z.classList.toggle("ex-ampliado", (ui.exZoom||1) > 1.01);
+  if (novo && ui.exSL && (ui.exZoom||1) > 1.01) z.scrollLeft = ui.exSL;   // depois de salvar, continua no mesmo pedaço
+}
+let exPinca = null;
+document.addEventListener("touchstart", ev=>{
+  const z = ev.target.closest && ev.target.closest("#ex-zoom, #ex-menu") && document.getElementById("ex-zoom"); if (!z || ev.touches.length!==2) return;
+  const [a, b] = ev.touches, zr = z.getBoundingClientRect(), m = document.getElementById("ex-menu");
+  exPinca = {d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY) || 1, z0: ui.exZoom||1, k0: exEscala(z),
+    cx: (a.clientX+b.clientX)/2 - zr.left, cy: (a.clientY+b.clientY)/2 - zr.top, sl: z.scrollLeft, mt: m ? m.getBoundingClientRect().top : null};
+}, {passive:true});
+document.addEventListener("touchmove", ev=>{
+  if (!exPinca || ev.touches.length!==2) return;
+  ev.preventDefault();   // não deixa o navegador aproximar a página inteira (o menu ficaria enorme)
+  const z = document.getElementById("ex-zoom"); if (!z) return;
+  const [a, b] = ev.touches, d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY), fit = Math.min(1, (z.clientWidth-2)/794);
+  ui.exZoom = Math.max(1, Math.min(2.5/fit, exPinca.z0 * d / exPinca.d));
+  const k = exEscala(z), r = k / exPinca.k0, y0 = z.getBoundingClientRect().top;
+  exAjustar();
+  z.scrollLeft = (exPinca.sl + exPinca.cx) * r - exPinca.cx;   // o ponto entre os dedos fica no lugar
+  const dy = z.getBoundingClientRect().top + exPinca.cy * r - (y0 + exPinca.cy); if (Math.abs(dy) > 1) scrollBy(0, dy);
+  exPinca.k0 = k; exPinca.sl = z.scrollLeft; exPinca.cy *= r;
+  const m = document.getElementById("ex-menu"); if (m && exPinca.mt != null) m.style.top = (exPinca.mt + scrollY) + "px";   // o menu fica parado na tela
+}, {passive:false});
+document.addEventListener("touchend", ev=>{ if (exPinca && ev.touches.length<2) exPinca = null; });
+document.addEventListener("scroll", ev=>{ if (ev.target && ev.target.id==="ex-zoom") ui.exSL = ev.target.scrollLeft; }, true);
+document.addEventListener("gesturestart", ev=>{ if (ev.target.closest && ev.target.closest("#ex-zoom, #ex-menu")) ev.preventDefault(); });   // iPhone
 window.addEventListener("resize", ()=>exAjustar());
 /* ---- no PDF (A4, uma página, dentro da moldura) ---- */
 function montarPDFEnxuta(e, escala){
@@ -5043,7 +5077,7 @@ function vDocumento(){
         <label class="ed-radio"><input type="radio" name="ed-alcance" value="dia"${doc.soDia?" checked":""}> só em ${fmt(d)}</label>
         <span id="ed-aviso" class="muted" role="status" aria-live="polite">${esc(ui.edAviso||"")}</span></div></div>
       <p class="hint ed-dica">Toque em qualquer parte da folha para mudar. <b>Salva sozinho.</b></p>`;
-    return h + `<div class="ex-zoom">${htmlEnxuta(e, G, {editar: podeEscrever})}</div>` + (podeEscrever ? exTiradas(G) : "") + rodape();
+    return h + `<div class="ex-zoom" id="ex-zoom">${htmlEnxuta(e, G, {editar: podeEscrever})}</div>` + (podeEscrever ? exTiradas(G) : "") + rodape();
   }
   if (podeEscrever){
     h += `<div class="ed-barra" role="toolbar" aria-label="Ferramentas de edição">
