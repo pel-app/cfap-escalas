@@ -234,6 +234,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ex-info div{padding:1px 8px;border-top:1px solid #ddd}.ex-info .l{grid-column:1/3}
 .ex-info .r{color:#666;font-size:7.4px;display:block}.ex-info>div>b{font-size:11.5px}.ex-info>div>b.m{font-size:9.6px}.ex-info>div>b.dt{font-size:14px}
 .ex-info i.hr{font-style:normal;font-size:11.5px;background:#fff;border:1px solid #333;border-radius:3px;padding:0 5px}
+.ex-info div.ex-dsp{background:#FFFF00}.ex-info .ex-dsp>b{color:#f00;font-size:10.5px}
 .ex-disp{margin:5px auto 0;padding:2px 14px;background:#FFFF00;color:#f00;font-weight:700;text-align:center;font-size:9px;width:max-content;border-radius:2px}
 .ex-tb{width:100%;border-collapse:collapse;margin-top:4px;table-layout:auto;border:1.3px solid #333}
 .ex-tb th.ex-t{border-bottom:1.3px solid #333}
@@ -1623,6 +1624,9 @@ function estruturaEnxuta(e, GT){
   tu.slice(1).forEach(x=>X.info.push(Object.assign(qt(x), {largo: true})));
   const pv = []; tu.forEach(x=>{ const p = plano(x.p); if (p && !pv.some(y=>y.v===p)) pv.push({v: p, g: x.gp}); });
   pv.forEach(p=>X.info.push({r:"PELOTÕES", v: p.v, largo: true, g: p.g}));
+  // dispositivo DENTRO do primeiro quadro (pedido do usuário), ao lado dos pelotões, amarelo com letra vermelha
+  if (X.disp){ const ult = X.info[X.info.length-1], d = {r:"ORGANIZAÇÃO DA TROPA", v: X.disp, disp: true, g: X.dispG};
+    if (ult && ult.r==="PELOTÕES" && pv.length===1){ ult.largo = false; X.info.push(d); } else X.info.push(Object.assign(d, {largo: true})); }
   // partes, na ordem da folha
   grupos.forEach(g=>{ const ls = por[g];
     if (g==="balizamento"){
@@ -1708,9 +1712,10 @@ function htmlEnxuta(e, GT, op){
     const cls = q.largo ? ' class="l"' : "", b = q.data ? "dt" : q.hora!=null ? "m" : q.largo ? "m" : "";
     if (q.hora!=null){   // turma: o texto da turma e o horário são duas células diferentes
       h += `<div${cls}><span class="r">${esc(q.r)}</span><b class="${b}"><span${A(q.gt)}>${T(q.v)}</span>${q.v && (q.hora || q.depois) ? " · " : ""}<span${P(q.gh)}>${q.hora ? `<i class="hr">${esc(q.hora)}</i>` : ""}${q.depois ? (q.hora ? " " : "")+esc(q.depois) : ""}${!q.hora && !q.depois && op.editar ? "—" : ""}</span></b></div>`;
-    } else h += `<div${cls}${A(q.g, q.ln)}><span class="r">${esc(q.r)}</span><b class="${b}">${T(q.v)}</b></div>`;
+    } else if (q.disp) h += `<div class="ex-dsp${q.largo ? " l" : ""}"${P(q.g)}><span class="r">${esc(q.r)}</span><b>${esc(q.v)}</b></div>`;
+    else h += `<div${cls}${A(q.g, q.ln)}><span class="r">${esc(q.r)}</span><b class="${b}">${T(q.v)}</b></div>`;
   });
-  h += `</div>${X.disp ? `<div class="ex-disp"${P(X.dispG)}>${esc(X.disp)}</div>` : ""}`;
+  h += `</div>`;
   X.secoes.forEach(s=>{ const G = s.grupo ? ` data-grupo="${esc(s.grupo)}"` : "";
     if (s.tipo==="baliz"){ h += `<table class="ex-tb"${G}>${faixa(s,2)}`; for (let i=0;i<s.nomes.length;i+=2) h += `<tr><td${A(s.nomesG[i])}>${T(s.nomes[i])}</td><td${A(s.nomesG[i+1])}>${T(s.nomes[i+1]||"")}</td></tr>`; h += `</table>`; }
     else if (s.tipo==="adia"){ const cl = ["f","p","",""]; h += `<table class="ex-tb"${G}>${faixa(s,4)}<tr>${s.cab.map((c,j)=>`<th${P(s.cabG[j])}>${esc(semNeg(c))}</th>`).join("")}</tr>`
@@ -1943,7 +1948,7 @@ function montarPDFEnxuta(e, escala){
   // cor e letra escolhidas à mão, por cima do estilo normal da parte (tamanho = normal × fator)
   const ES = (base, g) => { const o = exEst(X, g), r = Object.assign({}, base, exPdfEst(o, rgb, fs)); if (o && o.esc) r.fontSize = (base.fontSize || fs(6.8)) * o.esc; return r; };
   const cInfo = q => ({content: q.hora!=null ? " " : semNeg(q.v), q,
-    styles:Object.assign({halign:"left", fontStyle:"bold", fontSize: fs(q.data ? 10 : q.largo || q.hora!=null ? 6.9 : 8.3), fillColor:CIN, cellPadding:{top:rot+0.6*k, bottom:0.6*k, left:2, right:2}}, q.hora!=null ? {} : ES({fontSize: fs(q.data ? 10 : q.largo ? 6.9 : 8.3)}, q.g))});
+    styles:Object.assign({halign:"left", fontStyle:"bold", fontSize: fs(q.data ? 10 : q.disp ? 7.6 : q.largo || q.hora!=null ? 6.9 : 8.3), fillColor: q.disp ? [255,255,0] : CIN, textColor: q.disp ? [255,0,0] : [0,0,0], cellPadding:{top:rot+0.6*k, bottom:0.6*k, left:2, right:2}}, q.hora!=null ? {} : q.disp ? {} : ES({fontSize: fs(q.data ? 10 : q.largo ? 6.9 : 8.3)}, q.g))});
   tab({body: linhasInfo.map(r=>r.length===1 ? [Object.assign(cInfo(r[0]), {colSpan:2})] : r.map(cInfo)), styles:{lineColor:[205,205,205]},
     columnStyles:{0:{cellWidth:W/2}, 1:{cellWidth:W/2}},
     willDrawCell: d => { if (d.cell.raw && d.cell.raw.q && d.cell.raw.q.hora!=null) d.cell.text = []; },
@@ -1955,7 +1960,7 @@ function montarPDFEnxuta(e, escala){
         if (q.depois){ doc.setFont("helvetica","bold"); doc.setFontSize(fs(6.9)); doc.text((q.hora ? "" : q.v ? " · " : "") + q.depois, x + (q.hora || !q.v ? 0 : 0.6), yc, {baseline:"middle"}); } }
       doc.setTextColor(0); }});
   // dispositivo: faixa pequena no meio
-  if (X.disp){ y += 1.0*k; doc.setFont("helvetica","bold"); doc.setFontSize(fs(6.5)); const w = doc.getTextWidth(X.disp) + 9, h = 4*k;
+  if (false){ y += 1.0*k; doc.setFont("helvetica","bold"); doc.setFontSize(fs(6.5)); const w = doc.getTextWidth(X.disp) + 9, h = 4*k;
     doc.setFillColor(255,255,0); doc.rect(105 - w/2, y, w, h, "F"); doc.setTextColor(255,0,0); doc.text(X.disp, 105, y + h/2, {align:"center", baseline:"middle"}); doc.setTextColor(0); y += h; }
   // partes
   const faixaC = (s, n) => [{content:semNeg(s.titulo), colSpan:n, faixa:s, styles:{halign:"left", fontStyle:"bold", fontSize:fs(8.6), fillColor:rgb(s.fundo||COR.cinza), textColor:rgb(s.corTit||"000000"), cellPadding:{top:0.55*k, bottom:0.55*k, left:2, right:2}}}];
