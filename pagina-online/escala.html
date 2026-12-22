@@ -238,7 +238,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ex-tb{width:100%;border-collapse:collapse;margin-top:5px;table-layout:auto}
 .ex-tb td,.ex-tb th{border:1px solid #bbb;padding:2px 6px;text-align:center;white-space:normal;word-wrap:break-word}
 .ex-tb th{background:#E7E6E6;font-size:7.4px;color:#444}
-.ex-tb th.ex-t{font-size:9.6px;text-align:left}
+.ex-tb th.ex-t{font-size:12px;letter-spacing:.01em;text-align:left}
 .ex-hr{font-weight:700;font-size:9px;float:right;background:#fff;color:#000;border:1px solid #333;border-radius:3px;padding:0 6px;margin:-1px -2px}
 .ex-tb td{font-size:9.4px;font-weight:400}.ex-tb td.f{font-weight:700;background:#E7E6E6;font-size:8px}.ex-tb td.p{font-size:8.2px}.ex-tb td.x{font-size:7.4px;text-align:left}
 .ex-rot{font-size:7px;color:#555}
@@ -1949,7 +1949,7 @@ function montarPDFEnxuta(e, escala){
   if (X.disp){ y += 1.3*k; doc.setFont("helvetica","bold"); doc.setFontSize(fs(6.5)); const w = doc.getTextWidth(X.disp) + 9, h = 4*k;
     doc.setFillColor(255,255,0); doc.rect(105 - w/2, y, w, h, "F"); doc.setTextColor(255,0,0); doc.text(X.disp, 105, y + h/2, {align:"center", baseline:"middle"}); doc.setTextColor(0); y += h; }
   // partes
-  const faixaC = (s, n) => [{content:semNeg(s.titulo), colSpan:n, faixa:s, styles:{halign:"left", fontStyle:"bold", fontSize:fs(6.9), fillColor:rgb(s.fundo||COR.cinza), textColor:rgb(s.corTit||"000000"), cellPadding:{top:0.8*k, bottom:0.8*k, left:2, right:2}}}];
+  const faixaC = (s, n) => [{content:semNeg(s.titulo), colSpan:n, faixa:s, styles:{halign:"left", fontStyle:"bold", fontSize:fs(8.6), fillColor:rgb(s.fundo||COR.cinza), textColor:rgb(s.corTit||"000000"), cellPadding:{top:0.8*k, bottom:0.8*k, left:2, right:2}}}];
   const th = (t, o) => Object.assign({content:semNeg(t), styles:{fillColor:CIN, fontStyle:"bold", fontSize:fs(5.3), textColor:[68,68,68], cellPadding:{top:0.35*k, bottom:0.35*k, left:1, right:1}}}, o||{});
   const desenhaHora = d => { const s = d.cell.raw && d.cell.raw.faixa; if (s && s.hora) pill(semNeg(s.hora), d.cell.x + d.cell.width - 1.2, d.cell.y + d.cell.height/2, 6.5); };
   const neg = (t, o) => ({content:semNeg(t), styles:Object.assign({fontStyle:"bold"}, o||{})});
