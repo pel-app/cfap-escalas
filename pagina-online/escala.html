@@ -246,7 +246,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ex-esc{margin-top:6px;display:flex;border:1px solid #999;width:max-content;min-width:40%}
 .ex-esc .r{background:#E7E6E6;font-size:7.6px;font-weight:700;color:#444;padding:3px 8px;border-right:1px solid #999}.ex-esc>b{font-size:10px;padding:2px 10px}
 .ex-ass{margin-top:auto;text-align:center;font-size:9.5px;padding-bottom:6px}
-.ex-escolha{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ex-ed [data-g]{cursor:pointer;border-radius:2px}
+@media (hover:hover){.ex-ed [data-g]:hover{outline:1px dashed #2b6cb0;outline-offset:1px}}
+.ex-ed .ex-on{outline:2px solid #2b6cb0!important;outline-offset:1px;background-color:rgba(43,108,176,.14)}
+.ed-barra.ex-barra{display:flex;gap:8px 14px;padding:8px 10px}.ex-barra .ed-grupo{flex-wrap:wrap}
+.ex-escreva{color:#c0392b;opacity:.55;font-style:italic;font-weight:400}
+.ex-menu{max-height:70vh;overflow-y:auto}
+.ex-escrever{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:4px 6px 8px}
+.ex-escrever textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);resize:vertical}
+.ex-menu .ex-escrever button.btn{all:revert;font:inherit;font-weight:600;padding:8px 10px;border-radius:6px;border:0;background:var(--accent);color:var(--accent-fg);cursor:pointer}
+.mod-mini .ex-folha{zoom:var(--z);box-shadow:none;margin:0;pointer-events:none}
 .ed-alcas{position:absolute;left:3px;top:0;width:22px;height:100%}
 .ed-alca{position:absolute;left:0;width:21px;display:flex;align-items:center;justify-content:center;padding:0;border:1px dashed #c9ced6;border-radius:4px;background:#f6f8fb;color:#7a8494;cursor:grab;touch-action:none}
 .ed-alca span{font-size:14px;line-height:1}
@@ -1578,114 +1587,241 @@ function montarPDF(e, escala){
    num quadro. Sai da grade da escala (montarGrade), então as mudanças feitas à mão no editor aparecem aqui também.
    Escolha em S.cfg.folha: "enxuta" (padrão) | "atual". */
 const folhaEnxuta = () => !(S.cfg && S.cfg.folha === "atual");   // a enxuta é o padrão (pedido do usuário, 22/12/2026)
-function estruturaEnxuta(e){
-  const G = montarGrade(e).filter(l=>!l.oculta), grupos = [], por = {};
+function estruturaEnxuta(e, GT){
+  // GT = grade inteira (com as linhas tiradas); cada parte guarda a "posição" da célula na grade (g = "linha,célula") para editar na folha
+  GT = GT || montarGrade(e);
+  const M = new Map(); GT.forEach((l,ri)=>l.cel.forEach((c,ci)=>M.set(c, ri+","+ci)));
+  const R = c => c ? (M.get(c)||"") : "";
+  const G = GT.filter(l=>!l.oculta), grupos = [], por = {};
   G.forEach(l=>{ if (!por[l.grupo]){ por[l.grupo] = []; grupos.push(l.grupo); } por[l.grupo].push(l); });
   const linha = k => G.find(l=>l.k===k), cel = (k, i) => { const l = linha(k); return l ? l.cel[i||0] : null; };
   const txt = c => c ? String(c.t||"").trim() : "", plano = t => String(t||"").replace(/\s*\n\s*/g, " ").trim();
-  const X = {titulo: plano(txt(cel("titulo"))), info: [], disp: "", secoes: [], obs: [], attr: [], escalante: ""};
+  const X = {titulo: plano(txt(cel("titulo"))), tituloG: R(cel("titulo")), info: [], disp: "", dispG: "", secoes: [], obs: [], obsG: [], attr: [], escalante: "", escalanteG: ""};
   // topo: "RÓTULO: valor" em cada linha (também quando a pessoa mudou o texto à mão)
   const rv = t => { const i = t.indexOf(":"); return i > 0 ? [t.slice(0,i).trim(), t.slice(i+1).trim()] : ["", t.trim()]; };
-  txt(cel("data")).split("\n").filter(s=>s.trim()).forEach((s,i)=>{ const [r,v] = rv(s);
-    X.info.push({r: /^ADJUNTO/i.test(r) ? "ADJUNTO AO OF. DE DIA" : r, v, data: i===0 && /^DATA$/i.test(r)}); });
-  const ax = txt(cel("aux"));
-  if (ax){ const [a, s] = ax.split(/\s*\/\s*(?=SOBREAVISO\s*:)/i); const [r1,v1] = rv(a); X.info.push({r:r1, v:v1}); if (s){ const [r2,v2] = rv(s); X.info.push({r:r2, v:v2}); } }
+  const cd = cel("data");
+  txt(cd).split("\n").filter(s=>s.trim()).forEach((s,i)=>{ const [r,v] = rv(s), dt = i===0 && /^DATA$/i.test(r);
+    X.info.push({r: /^ADJUNTO/i.test(r) ? "ADJUNTO AO OF. DE DIA" : r, v, data: dt, g: dt ? "" : R(cd), ln: i}); });
+  const ca = cel("aux"), ax = txt(ca);
+  if (ax){ const [a, s] = ax.split(/\s*\/\s*(?=SOBREAVISO\s*:)/i); const [r1,v1] = rv(a); X.info.push({r:r1, v:v1, g:R(ca)}); if (s){ const [r2,v2] = rv(s); X.info.push({r:r2, v:v2, g:R(ca)}); } }
   // turma: TURMA · HORÁRIO (horário numa caixinha) e PELOTÕES
   const tu = [];
   grupos.filter(g=>g==="turma").forEach(g=>por[g].forEach(l=>{
-    if (l.k==="turma_hdr"){ const c = l.cel[0]; if (c && c.fundo && txt(c) && l.cel.length>1) X.disp = plano(txt(c)); return; }
-    const [t,p,h] = l.cel.map(txt); tu.push({t, p, h}); }));
+    if (l.k==="turma_hdr"){ const c = l.cel[0]; if (c && c.fundo && txt(c) && l.cel.length>1){ X.disp = plano(txt(c)); X.dispG = R(c); } return; }
+    const [t,p,h] = l.cel.map(txt); tu.push({t, p, h, gt: R(l.cel[0]), gp: R(l.cel[1]), gh: R(l.cel[2])}); }));
   // data e horário de turma lado a lado, depois Oficial/Adjunto, Auxiliar/Sobreaviso, e os pelotões na largura toda
   const data = X.info.filter(x=>x.data), resto = X.info.filter(x=>!x.data);
   X.info = [];
   // horário na caixinha só quando começa com hora (06H45MIN…); outro texto (APRESENTAÇÃO…) sai normal
   const qt = x => { const [h1, ...hr] = String(x.h||"").split("\n"), hora = /^\s*\d{1,2}\s*H/i.test(h1);
-    return {r: "TURMA · HORÁRIO", v: plano(x.t), hora: hora ? plano(h1) : "", depois: plano((hora ? hr : [h1, ...hr]).join(" "))}; };
+    return {r: "TURMA · HORÁRIO", v: plano(x.t), hora: hora ? plano(h1) : "", depois: plano((hora ? hr : [h1, ...hr]).join(" ")), gt: x.gt, gh: x.gh}; };
   X.info.push(...data); if (tu[0]) X.info.push(qt(tu[0]));
   X.info.push(...resto);
   tu.slice(1).forEach(x=>X.info.push(Object.assign(qt(x), {largo: true})));
-  [...new Set(tu.map(x=>plano(x.p)).filter(Boolean))].forEach(p=>X.info.push({r:"PELOTÕES", v: p, largo: true}));
+  const pv = []; tu.forEach(x=>{ const p = plano(x.p); if (p && !pv.some(y=>y.v===p)) pv.push({v: p, g: x.gp}); });
+  pv.forEach(p=>X.info.push({r:"PELOTÕES", v: p.v, largo: true, g: p.g}));
   // partes, na ordem da folha
-  const horaDe = k => plano(txt(cel(k)));
   grupos.forEach(g=>{ const ls = por[g];
     if (g==="balizamento"){
-      const nomes = []; ls.filter(l=>/^baliz_\d+$/.test(l.k)).forEach(l=>l.cel.filter(c=>c.tipo==="aluno").forEach(c=>nomes.push(txt(c))));
+      const nomes = [], nomesG = []; ls.filter(l=>/^baliz_\d+$/.test(l.k)).forEach(l=>l.cel.filter(c=>c.tipo==="aluno").forEach(c=>{ nomes.push(txt(c)); nomesG.push(R(c)); }));
       const h = (ls.find(l=>l.k==="baliz_0")||{cel:[]}).cel.find(c=>c.k==="baliz_hor:4");
-      X.secoes.push({tipo:"baliz", titulo:"BALIZADORES", fundo:COR.cinza_escuro, hora: plano(txt(h)), nomes});
+      X.secoes.push({tipo:"baliz", grupo:g, titulo:"BALIZADORES", tituloG: R(h), fundo:COR.cinza_escuro, hora: plano(txt(h)), nomes, nomesG});
     } else if (g==="aluno_de_dia"){
-      const hd = (linha("adia_hdr")||{cel:[]}).cel.map(txt).slice(0,4), h = (linha("adia_0")||{cel:[]}).cel.find(c=>c.k==="adia_hor:4");
-      X.secoes.push({tipo:"adia", titulo: plano(txt(cel("adia_hdr",2))) || "ALUNO DE DIA", fundo:COR.vermelho, hora: plano(txt(h)), cab: hd,
-        linhas: ls.filter(l=>/^adia_\d+$/.test(l.k)).map(l=>l.cel.filter(c=>c.c0<4).map(txt))});
+      const lh = linha("adia_hdr")||{cel:[]}, hd = lh.cel.map(txt).slice(0,4), h = (linha("adia_0")||{cel:[]}).cel.find(c=>c.k==="adia_hor:4");
+      const lsA = ls.filter(l=>/^adia_\d+$/.test(l.k)).map(l=>l.cel.filter(c=>c.c0<4));
+      X.secoes.push({tipo:"adia", grupo:g, titulo: plano(txt(cel("adia_hdr",2))) || "ALUNO DE DIA", tituloG: R(h) || R(cel("adia_hdr",2)), fundo:COR.vermelho, hora: plano(txt(h)),
+        cab: hd, cabG: lh.cel.slice(0,4).map(R), linhas: lsA.map(r=>r.map(txt)), linhasG: lsA.map(r=>r.map(R))});
     } else if (g==="missao"){
-      const h = ls.map(l=>l.cel.find(c=>c.k==="missao_hor:4")).find(Boolean);
-      X.secoes.push({tipo:"missao", titulo: plano(txt(cel("missao_hdr"))) || "MISSÃO", fundo:COR.azul_claro, hora: plano(txt(h)),
-        linhas: ls.filter(l=>/^missao_(?!hdr)/.test(l.k)).map(l=>l.cel.filter(c=>c.c0<4).map(txt))});
+      const h = ls.map(l=>l.cel.find(c=>c.k==="missao_hor:4")).find(Boolean), lsM = ls.filter(l=>/^missao_(?!hdr)/.test(l.k)).map(l=>l.cel.filter(c=>c.c0<4));
+      X.secoes.push({tipo:"missao", grupo:g, titulo: plano(txt(cel("missao_hdr"))) || "MISSÃO", tituloG: R(h) || R(cel("missao_hdr")), fundo:COR.azul_claro, hora: plano(txt(h)),
+        linhas: lsM.map(r=>r.map(txt)), linhasG: lsM.map(r=>r.map(R))});
     } else if (g==="manutencao"){
-      X.secoes.push({tipo:"manut", titulo: plano(txt(cel("manut_titulo"))) || "MANUTENÇÃO DO CFAP", fundo:COR.vermelho,
-        itens: ls.filter(l=>/^manut_\d+$/.test(l.k)).map(l=>[plano(txt(l.cel[0])), plano(txt(l.cel[1]))])});
+      const lsN = ls.filter(l=>/^manut_\d+$/.test(l.k));
+      X.secoes.push({tipo:"manut", grupo:g, titulo: plano(txt(cel("manut_titulo"))) || "MANUTENÇÃO DO CFAP", tituloG: R(cel("manut_titulo")), fundo:COR.vermelho,
+        itens: lsN.map(l=>[plano(txt(l.cel[0])), plano(txt(l.cel[1]))]), itensG: lsN.map(l=>[R(l.cel[0]), R(l.cel[1])])});
     } else if (g.startsWith("txt_")){
-      const t = ls.map(l=>txt(l.cel[0])).filter(Boolean);
+      const cs = ls.map(l=>l.cel[0]).filter(c=>txt(c)), t = cs.map(txt);
       if (!t.length) return;
-      if (/^OBS/i.test(t[0]) && ls.length===1) X.obs.push(plano(t[0])); else X.attr.push({t: t[0], ls: t.slice(1)});
+      if (/^OBS/i.test(t[0]) && ls.length===1){ X.obs.push(plano(t[0])); X.obsG.push(R(cs[0])); }
+      else X.attr.push({t: t[0], ls: t.slice(1), g: R(cs[0]), lsG: cs.slice(1).map(R), grupo: g});
     } else if (g.startsWith("x")){
-      X.secoes.push(secaoLivreEnxuta(ls));
+      X.secoes.push(Object.assign(secaoLivreEnxuta(ls, R), {grupo: g}));
     } else if (g==="fim"){
-      ls.forEach(l=>{ const t = txt(l.cel[0]); if (l.k==="escalante") X.escalante = rv(t)[1] || "________________"; else if (t) X.obs.push(plano(t)); });
+      ls.forEach(l=>{ const c = l.cel[0], t = txt(c); if (l.k==="escalante"){ X.escalante = rv(t)[1] || "________________"; X.escalanteG = R(c); } else if (t){ X.obs.push(plano(t)); X.obsG.push(R(c)); } });
     }
   });
   return X;
 }
 // parte acrescentada à mão (ex.: estande): título na faixa (com a cor escolhida), coluna HORÁRIO vai para a caixinha da faixa
-function secaoLivreEnxuta(ls){
+function secaoLivreEnxuta(ls, R){
+  R = R || (()=>"");
   const r2 = x => Math.round(x*100)/100, txt = c => c ? String(c.t||"").trim() : "";
   const tl = ls[0] && ls[0].cel.length===1 && ls[0].cel[0].parte==="titulo" ? ls[0] : null;
-  const S0 = {tipo:"livre", titulo: tl ? txt(tl.cel[0]).replace(/\s*\n\s*/g," ") : "", fundo: tl ? tl.cel[0].fundo : null, corTit: tl ? tl.cel[0].cor : "000000", hora:"", linhas:[]};
+  const S0 = {tipo:"livre", titulo: tl ? txt(tl.cel[0]).replace(/\s*\n\s*/g," ") : "", tituloG: tl ? R(tl.cel[0]) : "", fundo: tl ? tl.cel[0].fundo : null, corTit: tl ? tl.cel[0].cor : "000000", hora:"", horaG:"", linhas:[]};
   let resto = tl ? ls.slice(1) : ls;
   const cab = resto[0] && resto[0].cel.some(c=>c.parte==="coluna") ? resto[0] : null;
   // coluna HORÁRIO: tira da tabela e põe o texto na faixa
   const hc = cab && cab.cel.find(c=>/^HOR[ÁA]RIO$/i.test(txt(c)));
   if (hc && S0.titulo){ const x0 = r2(hc.x0), x1 = r2(hc.x1);
     resto = resto.map(l=>({...l, cel: l.cel.filter(c=>{ const fora = r2(c.x0)===x0 && r2(c.x1)===x1;
-      if (fora && l!==cab && !S0.hora && txt(c)) S0.hora = txt(c).replace(/\s*\n\s*/g," · "); return !fora; })})).filter(l=>l.cel.length);
+      if (fora && l!==cab && !S0.hora && txt(c)){ S0.hora = txt(c).replace(/\s*\n\s*/g," · "); S0.horaG = R(c); } return !fora; })})).filter(l=>l.cel.length);
   }
   // linhas de ponta a ponta (UNIFORME, EQUIPAMENTO…) acabam onde acabam as colunas que ficaram
-  const cols = resto.filter(l=>l.cel.length>1).flatMap(l=>l.cel), R = cols.length ? Math.max(...cols.map(c=>r2(c.x1))) : null;
-  if (R!=null) resto.forEach(l=>l.cel.forEach(c=>{ if (r2(c.x1) > R) c.x1 = R; }));
-  const xs = new Set(); resto.forEach(l=>l.cel.forEach(c=>{ xs.add(r2(c.x0)); xs.add(r2(c.x1)); }));
+  const cols = resto.filter(l=>l.cel.length>1).flatMap(l=>l.cel), R2 = cols.length ? Math.max(...cols.map(c=>r2(c.x1))) : null;
+  const fim = c => R2!=null && r2(c.x1) > R2 ? R2 : c.x1;
+  const xs = new Set(); resto.forEach(l=>l.cel.forEach(c=>{ xs.add(r2(c.x0)); xs.add(r2(fim(c))); }));
   const b = [...xs].sort((a,z)=>a-z), i = x => b.indexOf(r2(x)), tot = (b[b.length-1]-b[0]) || 100;
   S0.larg = b.slice(1).map((x,j)=>(x-b[j])/tot*100);
-  S0.linhas = resto.map(l=>l.cel.map(c=>({t: txt(c), cs: Math.max(1, i(c.x1)-i(c.x0)), rs: c.rs||1,
+  S0.linhas = resto.map(l=>l.cel.map(c=>({t: c.pend ? "" : txt(c), cs: Math.max(1, i(fim(c))-i(c.x0)), rs: c.rs||1, g: R(c), pend: !!c.pend,
     cab: c.parte==="coluna", nota: c.parte==="nota" || (l.cel.length===1 && b.length>2 && c.esq), neg: c.negrito !== false})));
   return S0;
 }
 /* ---- na tela ---- */
-function htmlEnxuta(e){
-  const X = estruturaEnxuta(e), T = t => htmlNeg(t, false), hora = h => h ? `<small class="ex-hr">${esc(semNeg(h))}</small>` : "";
-  const faixa = (s, n) => `<tr><th class="ex-t" colspan="${n}" style="background:#${s.fundo||"E7E6E6"};color:#${s.corTit||"000000"}">${esc(semNeg(s.titulo))}${hora(s.hora)}</th></tr>`;
-  let h = `<div class="ex-folha" id="ex-folha"><div class="ex-mold"><div class="ex-in">
+// op.editar: cada parte tocável leva data-g (posição da célula); op.mini: miniatura (sem id)
+function htmlEnxuta(e, GT, op){
+  op = op || {};
+  const X = estruturaEnxuta(e, GT), T = t => htmlNeg(t, false), hora = h => h ? `<small class="ex-hr">${esc(semNeg(h))}</small>` : "";
+  const A = (g, ln) => op.editar && g ? ` data-g="${g}"${ln!=null ? ` data-ln="${ln}"` : ""}` : "";
+  const faixa = (s, n) => `<tr><th class="ex-t" colspan="${n}"${A(s.tituloG)} style="background:#${s.fundo||"E7E6E6"};color:#${s.corTit||"000000"}">${esc(semNeg(s.titulo))}${hora(s.hora)}</th></tr>`;
+  let h = `<div class="ex-folha${op.editar ? " ex-ed" : ""}"${op.mini ? "" : ' id="ex-folha"'}><div class="ex-mold"><div class="ex-in">
     <div class="ex-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${htmlNeg(l,true)}</b>` : htmlNeg(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
-    <h1 class="ex-h1">${esc(semNeg(X.titulo))}</h1><div class="ex-info">`;
-  X.info.forEach(q=>{ h += `<div${q.largo ? ' class="l"' : ""}><span class="r">${esc(q.r)}</span><b class="${q.data ? "dt" : q.hora!=null ? "m" : q.largo ? "m" : ""}">${T(q.v)}${q.hora ? `${q.v ? " · " : ""}<i class="hr">${esc(q.hora)}</i>` : ""}${q.depois ? (q.hora || !q.v ? " " : " · ")+esc(q.depois) : ""}</b></div>`; });
-  h += `</div>${X.disp ? `<div class="ex-disp">${esc(X.disp)}</div>` : ""}`;
-  X.secoes.forEach(s=>{
-    if (s.tipo==="baliz"){ h += `<table class="ex-tb">${faixa(s,2)}`; for (let i=0;i<s.nomes.length;i+=2) h += `<tr><td>${T(s.nomes[i])}</td><td>${T(s.nomes[i+1]||"")}</td></tr>`; h += `</table>`; }
-    else if (s.tipo==="adia"){ h += `<table class="ex-tb">${faixa(s,4)}<tr>${s.cab.map(c=>`<th>${esc(semNeg(c))}</th>`).join("")}</tr>`
-      + s.linhas.map(r=>`<tr><td class="f">${T(r[0])}</td><td class="p">${T(r[1])}</td><td><b>${T(r[2])}</b></td><td>${T(r[3])}</td></tr>`).join("") + `</table>`; }
-    else if (s.tipo==="missao"){ h += `<table class="ex-tb">${faixa(s,3)}<tr><th style="width:36%">MISSÃO</th><th colspan="2">ALUNOS ESCALADOS</th></tr>`
-      + s.linhas.map(r=>`<tr><td class="f">${T(r[0])}</td><td>${T(r[1]||"")}</td><td>${T(r[2]||"")}</td></tr>`).join("") + `</table>`; }
-    else if (s.tipo==="manut"){ h += `<table class="ex-tb">${faixa(s, Math.max(1,s.itens.length))}<tr>${s.itens.map(([l,p])=>`<td><span class="ex-rot">${esc(semNeg(l))}</span><br><b>${T(p)}</b></td>`).join("")}</tr></table>`; }
-    else { const n = s.larg.length || 1;
-      h += `<table class="ex-tb"><colgroup>${s.larg.map(w=>`<col style="width:${w.toFixed(2)}%">`).join("")}</colgroup>${s.titulo ? faixa(s,n) : ""}`
-        + s.linhas.map(r=>`<tr>${r.map(c=>c.cab ? `<th colspan="${c.cs}" rowspan="${c.rs}">${esc(semNeg(c.t))}</th>`
-          : `<td colspan="${c.cs}" rowspan="${c.rs}"${c.nota ? ' class="x"' : ""}>${c.neg && !c.nota ? "<b>"+T(c.t).replace(/\n/g,"<br>")+"</b>" : T(c.t).replace(/\n/g,"<br>")}</td>`).join("")}</tr>`).join("") + `</table>`; }
+    <h1 class="ex-h1"${A(X.tituloG)}>${esc(semNeg(X.titulo))}</h1><div class="ex-info">`;
+  X.info.forEach(q=>{
+    const cls = q.largo ? ' class="l"' : "", b = q.data ? "dt" : q.hora!=null ? "m" : q.largo ? "m" : "";
+    if (q.hora!=null){   // turma: o texto da turma e o horário são duas células diferentes
+      h += `<div${cls}><span class="r">${esc(q.r)}</span><b class="${b}"><span${A(q.gt)}>${T(q.v)}</span>${q.v && (q.hora || q.depois) ? " · " : ""}<span${A(q.gh)}>${q.hora ? `<i class="hr">${esc(q.hora)}</i>` : ""}${q.depois ? (q.hora ? " " : "")+esc(q.depois) : ""}${!q.hora && !q.depois && op.editar ? "—" : ""}</span></b></div>`;
+    } else h += `<div${cls}${A(q.g, q.ln)}><span class="r">${esc(q.r)}</span><b class="${b}">${T(q.v)}</b></div>`;
   });
-  if (X.obs.length) h += `<div class="ex-obs">${X.obs.map(o=>{ const m = /^(OBS[^:]*:)(.*)$/i.exec(o); return m ? `<b>${esc(m[1])}</b>${esc(semNeg(m[2]))}` : esc(semNeg(o)); }).join("<br>")}</div>`;
-  if (X.attr.length) h += `<div class="ex-attr">${X.attr.map(a=>`<p><b>${esc(semNeg(a.t))}</b>${a.ls.map(l=>esc(semNeg(l))).join("<br>")}</p>`).join("")}</div>`;
-  h += `<div class="ex-esc"><span class="r">ESCALANTE</span><b>${T(X.escalante)}</b></div></div>
+  h += `</div>${X.disp ? `<div class="ex-disp"${A(X.dispG)}>${esc(X.disp)}</div>` : ""}`;
+  X.secoes.forEach(s=>{ const G = s.grupo ? ` data-grupo="${esc(s.grupo)}"` : "";
+    if (s.tipo==="baliz"){ h += `<table class="ex-tb"${G}>${faixa(s,2)}`; for (let i=0;i<s.nomes.length;i+=2) h += `<tr><td${A(s.nomesG[i])}>${T(s.nomes[i])}</td><td${A(s.nomesG[i+1])}>${T(s.nomes[i+1]||"")}</td></tr>`; h += `</table>`; }
+    else if (s.tipo==="adia"){ const cl = ["f","p","",""]; h += `<table class="ex-tb"${G}>${faixa(s,4)}<tr>${s.cab.map((c,j)=>`<th${A(s.cabG[j])}>${esc(semNeg(c))}</th>`).join("")}</tr>`
+      + s.linhas.map((r,i)=>`<tr>${r.map((t,j)=>`<td${cl[j] ? ` class="${cl[j]}"` : ""}${A(s.linhasG[i][j])}>${j===2 ? `<b>${T(t)}</b>` : T(t)}</td>`).join("")}</tr>`).join("") + `</table>`; }
+    else if (s.tipo==="missao"){ h += `<table class="ex-tb"${G}>${faixa(s,3)}<tr><th style="width:36%">MISSÃO</th><th colspan="2">ALUNOS ESCALADOS</th></tr>`
+      + s.linhas.map((r,i)=>`<tr><td class="f"${A(s.linhasG[i][0])}>${T(r[0])}</td><td${A(s.linhasG[i][1])}>${T(r[1]||"")}</td><td${A(s.linhasG[i][2])}>${T(r[2]||"")}</td></tr>`).join("") + `</table>`; }
+    else if (s.tipo==="manut"){ h += `<table class="ex-tb"${G}>${faixa(s, Math.max(1,s.itens.length))}<tr>${s.itens.map(([l,p],i)=>`<td><span class="ex-rot"${A(s.itensG[i][0])}>${esc(semNeg(l))}</span><br><b${A(s.itensG[i][1])}>${T(p)}</b></td>`).join("")}</tr></table>`; }
+    else { const n = s.larg.length || 1;
+      h += `<table class="ex-tb"${G}><colgroup>${s.larg.map(w=>`<col style="width:${w.toFixed(2)}%">`).join("")}</colgroup>${s.titulo || (op.editar && s.tituloG) ? faixa(s,n) : ""}`
+        + s.linhas.map(r=>`<tr>${r.map(c=>{ const tx = c.pend && op.editar ? '<span class="ex-escreva">escreva aqui</span>' : T(c.t).replace(/\n/g,"<br>");
+          return c.cab ? `<th colspan="${c.cs}" rowspan="${c.rs}"${A(c.g)}>${esc(semNeg(c.t))}</th>`
+          : `<td colspan="${c.cs}" rowspan="${c.rs}"${c.nota ? ' class="x"' : ""}${A(c.g)}>${c.neg && !c.nota && !c.pend ? "<b>"+tx+"</b>" : tx}</td>`; }).join("")}</tr>`).join("") + `</table>`; }
+  });
+  if (X.obs.length) h += `<div class="ex-obs">${X.obs.map((o,i)=>{ const m = /^(OBS[^:]*:)(.*)$/i.exec(o); return `<span${A(X.obsG[i])}>${m ? `<b>${esc(m[1])}</b>${esc(semNeg(m[2]))}` : esc(semNeg(o))}</span>`; }).join("<br>")}</div>`;
+  if (X.attr.length) h += `<div class="ex-attr">${X.attr.map(a=>`<p><b${A(a.g)}>${esc(semNeg(a.t))}</b>${a.ls.map((l,i)=>`<span${A(a.lsG[i])}>${esc(semNeg(l))}</span>`).join("<br>")}</p>`).join("")}</div>`;
+  h += `<div class="ex-esc"><span class="r">ESCALANTE</span><b${A(X.escalanteG)}>${T(X.escalante)}</b></div></div>
     <div class="ex-ass">${htmlNeg(S.cfg.assinante||"________________________________")}<br>${htmlNeg(S.cfg.cargo||"")}</div></div></div>`;
   return h;
+}
+/* ---- editar direto na folha enxuta (pedido do usuário, 22/12/2026): tocar numa parte abre o menu ali mesmo,
+   com as mesmas funções do editor de antes (escrever, trocar aluno, linhas, colunas, partes, cores, desfazer) ---- */
+// "célula de mentira" com o que as ações do editor (acoesEd) leem da célula tocada
+function exTd(g){
+  const [ri, ci] = String(g||"").split(",").map(Number), l = ui.edGrade && ui.edGrade[ri]; if (!l || !l.cel[ci]) return null;
+  const tr = {dataset:{grupo:l.grupo, secao:l.secao, linha:l.k, ocultavel: l.ocultavel ? "1" : "0"}, classList:{contains: n => n==="ed-oculta" && !!l.oculta}};
+  return {dataset:{g: ri+","+ci}, closest: s => s==="tr" ? tr : null, classList:{add(){}, remove(){}, toggle(){}, contains(){ return false; }}, style:{}, focus(){}, textContent:"", innerHTML:""};
+}
+let exAlvo = null;
+function exFechar(){ const m = document.getElementById("ex-menu"); if (m) m.remove(); document.querySelectorAll(".ex-folha .ex-on").forEach(x=>x.classList.remove("ex-on")); exAlvo = null; }
+// texto que aparece na caixinha para escrever
+function exValor(c, ln){
+  let t = String(c.t==null ? "" : c.t);
+  if (c.pend || /^[-—]$/.test(t.trim())) return "";
+  if (ln!=null && c.tipo==="oficial"){ const s = t.split("\n")[+ln]||""; return s.slice(s.indexOf(":")+1).trim().replace(/^_+$/,""); }
+  return t;
+}
+function exItens(c, l){
+  const it = [], g = l.grupo, ordem = (ui.edGrade && ui.edGrade.ordemGrupos) || [], k = ordem.indexOf(g), x = c.tipo==="extra";
+  const nLarg = x && c.bloco!=null && edBloco(c.bloco) ? estruturaEd(edBloco(c.bloco)).n : 0, T = t => it.push(["—", t]);
+  edDoDia();
+  if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno"]);
+  if (x && c.parte==="celula"){
+    if (c.j + (c.hs||1) < nLarg && !(c.rs>1)) it.push(["juntar-direita", "Juntar com a da direita"]);
+    if (c.hs>1) it.push(["separar-direita", "Separar (lado)"]);
+    if (c.r>0) it.push(["juntar", "Juntar com a de cima"]);
+    if (c.rs>1) it.push(["separar", "Separar (baixo)"]);
+  }
+  if (x && c.parte==="titulo"){ T("Cor da faixa"); it.push(["#fundo"]); }
+  T("Esta linha");
+  if (!(x && c.parte==="titulo")) it.push(["linha-vazia", "Inserir linha vazia"]);
+  if (x && (c.parte==="celula" || c.parte==="nota")) it.push(["inserir-linha", "Inserir linha igual"]);
+  if (x && c.parte==="celula") it.push(["duplicar-linha", "Duplicar linha"]);
+  if (x && (c.parte==="titulo" || c.parte==="coluna")) it.push(["mais-linha", "Inserir linha"]);
+  if (x && c.parte==="titulo") it.push(["mais-nota", "Inserir linha de texto"]);
+  if ((x && (c.parte==="celula" || c.parte==="nota")) || (!x && l.ocultavel)) it.push(["apagar-linha", "Apagar linha", 1]);
+  if (x && (c.parte==="celula" || c.parte==="coluna") && !c.umaCol){
+    T("Coluna"); it.push(["inserir-coluna", "Inserir coluna"]); if (nLarg>1) it.push(["menos-coluna", "Apagar coluna", 1]); }
+  if (k>=0){
+    T("Parte: " + nomeGrupo(g));
+    if (k>0) it.push(["mover-cima", "Subir"]);
+    if (k<ordem.length-1) it.push(["mover-baixo", "Descer"]);
+    it.push(["nova-secao", "Inserir parte nova abaixo"]);
+    if (g.startsWith("x")) it.push(["guardar", "Guardar para outros dias"], ["apagar-secao", "Apagar esta parte", 1]);
+    else it.push(["tirar-secao", "Tirar esta parte", 1]);
+  }
+  if (ed.hist.length || (ed.refazer||[]).length){ T("Mudanças"); if (ed.hist.length) it.push(["desfazer", "Desfazer"]); if ((ed.refazer||[]).length) it.push(["refazer", "Refazer"]); }
+  return it;
+}
+function exAbrir(el){
+  exFechar(); ed.sel = [];
+  const td = exTd(el.dataset.g); if (!td) return;
+  const c = edCel(td), [ri] = el.dataset.g.split(",").map(Number), l = ui.edGrade[ri], ln = el.dataset.ln;
+  exAlvo = {g: el.dataset.g, ln: ln==null ? null : ln};
+  el.classList.add("ex-on");
+  const escreve = edEditavel(c), val = escreve ? exValor(c, ln) : "";
+  const nome = c.tipo==="aluno" ? "Aluno" : c.tipo==="oficial" ? (ln!=null ? (String(c.t).split("\n")[+ln]||"").split(":")[0].trim() : "Oficial") : "Texto";
+  const m = document.createElement("div"); m.id = "ex-menu"; m.className = "ed-menu ex-menu"; m.setAttribute("role", "menu");
+  m.innerHTML = `<button type="button" class="ed-menu-x" data-ex="fechar" aria-label="Fechar o menu" title="Fechar">✕</button>
+    <div class="ed-menu-tit" style="border-top:0;margin-top:0">${esc(nome)}</div>
+    ${escreve ? `<div class="ex-escrever"><textarea id="ex-texto" rows="${Math.min(6, Math.max(2, val.split("\n").length + 1))}" aria-label="Escreva o texto">${esc(val)}</textarea>
+      <button type="button" class="btn sm" data-ex="salvar">✓ Salvar texto</button></div>` : ""}` +
+    exItens(c, l).map(([a, t, perigo])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
+      : a==="#fundo" ? `<div class="ed-menu-cores">${CORES_ED.map(k=>`<button type="button" role="menuitem" data-ex="fundo:${k[2]}" title="${esc(k[1])}" aria-label="Fundo: ${esc(k[1])}" class="ed-menu-cor" style="background:#${k[2]}"></button>`).join("")}</div>`
+      : `<button type="button" role="menuitem" data-ex="${a}"${perigo ? ' class="perigo"' : ""}${DICA_ED[a] ? ` title="${esc(DICA_ED[a][1])}"` : ""}>${DICA_ED[a] ? `<span class="ed-mi"><span class="ed-mi-ic" aria-hidden="true">${DICA_ED[a][0]}</span><span class="ed-mi-tx">${esc(t)}</span></span>` : esc(t)}</button>`).join("");
+  document.body.appendChild(m);
+  // computador com espaço: ao lado da folha, na altura da parte tocada; celular: logo abaixo da parte tocada
+  const r = el.getBoundingClientRect(), f = $("#ex-folha").getBoundingClientRect(), tela = document.documentElement.clientWidth, mw = 260;
+  if (tela - f.right >= mw + 12){ m.classList.add("ed-menu-lado"); m.style.width = mw + "px"; m.style.left = (f.right + 6 + scrollX) + "px"; m.style.top = (Math.max(r.top, 8) + scrollY) + "px"; }
+  else { m.classList.add("ed-menu-baixo"); const larg = Math.min(tela - 12, 480); m.style.width = larg + "px"; m.style.left = ((tela - larg)/2 + scrollX) + "px"; m.style.top = (r.bottom + 6 + scrollY) + "px"; }
+  const mr = m.getBoundingClientRect(); if (mr.bottom > innerHeight) scrollBy({top: Math.min(mr.bottom - innerHeight + 10, mr.top - 60), behavior: "smooth"});
+  const ta = $("#ex-texto");
+  if (ta){ ta.addEventListener("keydown", ev=>{ ev.stopPropagation(); if (ev.key==="Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); exAcao(m.querySelector('[data-ex="salvar"]')); } if (ev.key==="Escape") exFechar(); });
+    if (matchMedia("(hover:hover)").matches){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
+}
+function exAcao(b){
+  const a = b.dataset.ex; if (a==="fechar") return exFechar();
+  if (b.classList.contains("perigo") && edArmar(b, "⚠ Toque de novo para confirmar")) return;
+  const alvo = exAlvo, td = alvo && exTd(alvo.g); if (!td){ exFechar(); return; }
+  const c = edCel(td);
+  if (a==="salvar"){
+    const v = ($("#ex-texto")||{value:""}).value.replace(/\r/g,"").replace(/\n+$/,"").trim();
+    let t = v;
+    if (alvo.ln!=null && c.tipo==="oficial"){ const ls = String(c.t).split("\n"), i = +alvo.ln; ls[i] = (ls[i]||"").split(":")[0] + ": " + v; t = ls.join("\n"); }
+    exFechar();
+    if (v === exValor(c, alvo.ln).trim()) return;
+    ed.sel = [td]; edSnapshot(); edAplicarTexto(c, t); ed.sel = [];
+    ui.edAviso = "Texto mudado."; return edSalvar(true);
+  }
+  exFechar(); ed.sel = [td]; ed.sub = null;
+  if (a==="trocar") return edAbrirTroca(c);
+  if (a.startsWith("fundo:")){ edPintar("fundo", a.slice(6)); ui.edAviso = "Cor mudada."; return edSalvar(true); }
+  if (acoesEd[a]) return acoesEd[a]();
+}
+document.addEventListener("click", ev=>{
+  if (ui.view!=="documento" || !podeEscrever || !folhaEnxuta()) return;
+  const t = ev.target; if (!t.closest) return;
+  const b = t.closest("#ex-menu [data-ex]"); if (b) return exAcao(b);
+  if (t.closest("#ex-menu")) return;
+  const el = t.closest("#ex-folha.ex-ed [data-g]"); if (el){ ev.preventDefault(); return exAbrir(el); }
+  if (!t.closest("#ed-troca, #ed-toast")) exFechar();
+});
+// partes e linhas tiradas da folha: botão para trazer de volta
+function exTiradas(G){
+  const secs = [...new Set(G.filter(l=>l.oculta && l.secOculta).map(l=>l.grupo))], lin = G.filter(l=>l.oculta && !l.secOculta);
+  if (!secs.length && !lin.length) return "";
+  const nomeL = l => semNeg(String(l.cel.map(c=>c.t).filter(Boolean)[0] || l.k)).replace(/\s+/g," ").slice(0,34);
+  return `<div class="toolbar ex-tiradas"><span class="muted">Tirado da folha:</span>${secs.map(g=>`<button class="btn sm ghost" data-act="ex-voltar" data-gr="${esc(g)}">↩ ${esc(nomeGrupo(g))}</button>`).join("")}${lin.map(l=>`<button class="btn sm ghost" data-act="ex-voltar" data-ln="${esc(l.k)}">↩ ${esc(nomeL(l))}</button>`).join("")}</div>`;
 }
 function exAjustar(){ const f = document.getElementById("ex-folha"); if (!f) return; const w = f.parentElement.clientWidth;
   f.style.zoom = w && w < 794 ? (w/794).toFixed(4) : ""; }
@@ -3744,6 +3880,7 @@ function render(){
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
   negIniciar();
+  exFechar();
   exAjustar();
   document.querySelectorAll(".ed-med,.ed-guia").forEach(x=>x.remove());
   navContar();
@@ -4265,9 +4402,11 @@ document.addEventListener("click", async ev=>{
       if (nv && ui.view==="documento") edToast(`PDF baixado. ${nv} linha${nv>1?"s":""} vazia${nv>1?"s":""} ${nv>1?"saíram":"saiu"} em branco.`);
       return; }
     else if (act==="pdf-compartilhar"){ await compartilharPDF(); return; }
-    else if (act==="folha"){ const v = b.dataset.v==="enxuta" ? "enxuta" : "atual"; if ((S.cfg.folha||"enxuta") !== v){ S.cfg.folha = v; ui.exEditar = false; await salvarCfg();
-      flash(v==="enxuta" ? "Folha enxuta escolhida: o PDF de todas as escalas sai assim. Para voltar, toque em “Atual”." : "Folha atual escolhida: o PDF volta a sair como antes."); } }
-    else if (act==="ex-editar"){ ui.exEditar = !!b.dataset.v; }
+    else if (act==="folha"){ const v = b.dataset.v==="enxuta" ? "enxuta" : "atual"; if ((S.cfg.folha||"enxuta") !== v){ S.cfg.folha = v; exFechar(); await salvarCfg();
+      flash(v==="enxuta" ? "Folha enxuta de volta: a escala e o PDF saem nela." : "Folha antiga escolhida. Para voltar, use “Folha enxuta” em Modelos, embaixo da folha."); } }
+    else if (act==="ex-voltar"){ const ee = S.escalas[ui.data]; if (!ee) return; const dd = docDe(ee); edSnapshot();
+      if (b.dataset.gr) dd.ocultasSec = (dd.ocultasSec||[]).filter(x=>x!==b.dataset.gr); else dd.ocultas = (dd.ocultas||[]).filter(k=>k!==b.dataset.ln);
+      ui.edAviso = "De volta na folha."; await edSalvar(true); return; }
     else if (act==="pdf-fechar"){ ui.pdf = null; }
     else if (act==="gerar-pdf"){ const e = gerarEscala(ui.data, ($("#g-mod")||{}).value);
       try { await salvarEscala(e); } catch(_){ flash("A escala foi gerada, mas não foi salva (sem permissão de edição). O PDF sai mesmo assim.", "warn"); }
@@ -4436,7 +4575,7 @@ const _render = render;
 render = function(){ _render(); edDepoisRender(); if (document.getElementById("pdf-previa") && ui.pdf && ui.pdf.previa) mostrarPreviaPDF(); const dl = document.getElementById("lista-al") || (()=>{ const x = document.createElement("datalist"); x.id = "lista-al"; main.appendChild(x); return x; })();
   if (dl.childElementCount !== S.ativos.length){ dl.innerHTML = ""; const frag = document.createDocumentFragment(); S.ativos.forEach(a=>{ const o = document.createElement("option"); o.value = a.n; o.label = a.g; frag.appendChild(o); }); dl.appendChild(frag); } };
 
-function editando(){ const a = document.activeElement; if (document.querySelector("#ed-troca[open]") || (a && a.isContentEditable)) return true; return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "file" && a.type !== "checkbox"; }
+function editando(){ const a = document.activeElement; if (document.querySelector("#ed-troca[open]") || (a && a.isContentEditable) || (a && a.closest && a.closest("#ex-menu"))) return true; return a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "file" && a.type !== "checkbox"; }
 function renderSeguro(){ if (ui.previa || ui.altPrevia || ui.sisPrevia) return; if (editando()) { ui.pendente = true; return; } render(); }
 document.addEventListener("focusout", ()=>{ setTimeout(()=>{ if (ui.pendente && !editando()){ ui.pendente = false; render(); } }, 250); });
 
@@ -4524,10 +4663,12 @@ async function registrarModelo(e){
   try { await salvarCfg(); } catch(_){}
 }
 // Miniatura da folha com o modelo (pedido do usuário: "coloque ela à vista em mini"); tocar aumenta, tocar de novo diminui
-function miniModelo(e, f){
+function miniModelo(e, f, forma){
   try {
     const td = e.doc && e.doc.textosDia, x = Object.assign({}, e, {doc: Object.assign(copia(f), td ? {textosDia: td} : {})});
     const G = montarGrade(x), FG = gradeFina(G);
+    // miniatura na folha em uso (enxuta), a não ser que peça a outra
+    if (forma ? forma==="enxuta" : folhaEnxuta()) return `<button type="button" class="mod-mini" data-act="mod-ver" aria-label="Ver o modelo maior">${htmlEnxuta(x, G, {mini:true})}</button>`;
     const est = c => `background:#${c.fundo||"FFFFFF"};color:#${c.cor};font-size:${(c.tam*1.44).toFixed(1)}px;text-align:${c.alinhar};vertical-align:${c.valign};font-weight:${c.negrito?700:400}${(c.sem||[]).map(y=>`;border-${LADOS_ED[y][1]}-style:hidden`).join("")}`;
     return `<button type="button" class="mod-mini" data-act="mod-ver" aria-label="Ver o modelo maior"><div class="ed-folha"><div class="ed-moldura">
       <div class="ed-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="">` : "<span></span>"}<div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${htmlNeg(l,true)}</b>` : htmlNeg(l)+"<br>").join("")}</div>${S.bras.dir ? `<img src="${S.bras.dir}" alt="">` : "<span></span>"}</div>
@@ -4560,10 +4701,14 @@ function vModelosDoc(e){
     const hr = u.em ? new Date(u.em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : "";
     return `<li class="mod-it${usado ? " on" : ""}">${miniModelo(e, u.f)}<div class="mod-tx"><div><b>Última edição</b> <span class="pill info">escala de ${fmt(u.de)}${hr ? " · "+hr : ""}</span></div></div>
       <div class="mod-bt">${usado ? '<span class="pill ok">Em uso neste dia</span>' : '<button class="btn sm" data-act="mod-usar" data-ultimo="1">Usar neste dia</button>'}</div></li>`; })() : "";
+  // a folha antiga fica aqui embaixo, para usar se precisar (pedido do usuário, 22/12/2026)
+  const ex = folhaEnxuta(), outra = `<li class="mod-it">${miniModelo(e, e.doc||{}, ex ? "velha" : "enxuta")}<div class="mod-tx"><div><b>${ex ? "Folha antiga" : "Folha enxuta"}</b> <span class="pill mute">${ex ? "formato de antes" : "padrão"}</span></div><small>${ex ? "Mesma escala no formato antigo, com o editor de antes" : "Volta para a folha enxuta"}</small></div>
+      <div class="mod-bt"><button class="btn sm${ex ? " ghost" : ""}" data-act="folha" data-v="${ex ? "atual" : "enxuta"}">Usar esta folha</button></div></li>`;
   return `<section class="panel"><div class="ph"><h2>Modelos usados</h2><span class="muted">${L.length} de ${MODELOS_DOC_MAX}</span></div>
     ${ult ? `<ul class="mod-lista">${ult}</ul>` : ""}
     ${fixos ? `<ul class="mod-lista">${fixos}</ul>` : ""}
-    ${L.length ? `<ul class="mod-lista">${itens}</ul>` : fixos || ult ? "" : '<p class="muted" style="margin:0">Ainda não há modelos. Cada escala baixada em PDF ou publicada fica guardada aqui (até 5).</p>'}</section>`;
+    ${L.length ? `<ul class="mod-lista">${itens}</ul>` : fixos || ult ? "" : '<p class="muted" style="margin:0">Ainda não há modelos. Cada escala baixada em PDF ou publicada fica guardada aqui (até 5).</p>'}
+    <ul class="mod-lista">${outra}</ul></section>`;
 }
 async function aplicarAdiante(e){
   const f = formatoDoc(e.doc), alteradas = [];
@@ -4879,11 +5024,27 @@ function vDocumento(){
     : doc.definidoEm && temFormato ? '<span class="pill warn">Formato definido neste dia, valendo daqui para frente</span>'
     : `<span class="pill ok">Padrão (${esc(MODELOS[e.modelo].nome)})</span>`;
   h += `<div class="toolbar">${estado}${e.situacao==="publicada" ? '<span class="pill ok">Publicada</span>' : NAV && podeEscrever ? '<span class="pill warn">Rascunho</span><button class="btn ghost" data-act="publicar">Marcar como publicada</button><button class="btn ghost danger" data-act="apagar-dia" data-confirm>🗑 Apagar rascunho</button>' : '<span class="pill warn">Rascunho</span>'}
-    <span style="flex:1"></span>${podeEscrever ? `<span class="ex-escolha" role="group" aria-label="Folha"><span class="muted">Folha:</span><button class="btn sm${ex ? " ghost" : ""}" data-act="folha" data-v="atual" aria-pressed="${!ex}">Atual</button><button class="btn sm${ex ? "" : " ghost"}" data-act="folha" data-v="enxuta" aria-pressed="${ex}">Enxuta</button></span>` : ""}<button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
+    <span style="flex:1"></span><button class="btn grande" data-act="pdf" id="ed-baixar">Baixar PDF</button>${NAV ? "" : '<a class="btn ghost" href="#escala">Tela da escala</a>'}</div>`;
   h += painelPDF(d);
-  // folha enxuta: mostra a folha como sai no PDF; "Mudar textos e alunos" abre o editor de sempre (as mudanças aparecem nas duas)
-  if (ex && !ui.exEditar) return h + `<div class="toolbar">${podeEscrever ? '<button class="btn" data-act="ex-editar" data-v="1">✎ Mudar textos e alunos</button>' : ""}</div><div class="ex-zoom">${htmlEnxuta(e)}</div>`;
-  if (ex) h += `<div class="toolbar"><button class="btn" data-act="ex-editar" data-v="">✓ Pronto, ver a folha enxuta</button></div>`;
+  // embaixo da folha: voltar ao padrão, modelos (com a folha antiga) e a janela de trocar aluno
+  const rodape = () => podeEscrever ? `<div class="toolbar" style="justify-content:center"><button class="btn ghost danger" data-ed="padrao">Voltar ao padrão (tirar tudo o que foi acrescentado)</button></div>` + vModelosDoc(e) + `
+    <dialog class="ed-dialogo" id="ed-troca" aria-labelledby="ed-troca-tit"><form method="dialog" class="ed-troca-cab"><h2 id="ed-troca-tit">Trocar aluno</h2><button class="btn ghost sm" aria-label="Fechar">✕</button></form>
+      <div id="ed-troca-vagas" class="toolbar"></div><p class="hint" id="ed-troca-atual"></p>
+      <input type="search" id="ed-troca-busca" placeholder="Número ou nome do aluno" aria-label="Buscar aluno" autocomplete="off">
+      <p class="hint">Verde: pode · Amarelo: pode, fica como escolha manual · Vermelho: não pode.</p><ul class="ed-troca-lista" id="ed-troca-lista"></ul></dialog>` : "";
+  // folha enxuta (padrão): edita direto nela — tocar numa parte abre o menu ali mesmo
+  if (ex){
+    if (podeEscrever) h += `<div class="ed-barra ex-barra" role="toolbar" aria-label="Ferramentas de edição">
+      <div class="ed-grupo"><button type="button" class="btn sm ghost" data-ed="desfazer" title="Ctrl+Z">↶ Desfazer</button><button type="button" class="btn sm ghost" data-ed="refazer" title="Ctrl+Y">↷ Refazer</button>
+        <button type="button" class="btn sm" data-ed="nova-secao">+ Parte nova</button>
+        ${(S.cfg.secoesGuardadas||[]).length ? `<select class="btn sm ghost" id="ed-guardada" aria-label="Inserir seção guardada"><option value="">+ Parte guardada…</option>${S.cfg.secoesGuardadas.map((g,i)=>`<option value="${i}">${esc(g.titulo||"Seção")}</option>`).join("")}</select>` : ""}</div>
+      <div class="ed-grupo ed-alcance"><span class="ed-rot">Vale</span>
+        <label class="ed-radio"><input type="radio" name="ed-alcance" value="frente"${doc.soDia?"":" checked"}> daqui para frente</label>
+        <label class="ed-radio"><input type="radio" name="ed-alcance" value="dia"${doc.soDia?" checked":""}> só em ${fmt(d)}</label>
+        <span id="ed-aviso" class="muted" role="status" aria-live="polite">${esc(ui.edAviso||"")}</span></div></div>
+      <p class="hint ed-dica">Toque em qualquer parte da folha para mudar. <b>Salva sozinho.</b></p>`;
+    return h + `<div class="ex-zoom">${htmlEnxuta(e, G, {editar: podeEscrever})}</div>` + (podeEscrever ? exTiradas(G) : "") + rodape();
+  }
   if (podeEscrever){
     h += `<div class="ed-barra" role="toolbar" aria-label="Ferramentas de edição">
       <div class="ed-grupo"><span class="ed-rot">Célula</span><span id="ed-sel" class="muted ed-selinfo">clique numa célula</span>
@@ -4930,11 +5091,7 @@ function vDocumento(){
     <div class="ed-ass">${htmlNeg(S.cfg.assinante||"________________________________")}<br><small>${htmlNeg(S.cfg.cargo||"")}</small></div>
   </div></div></div>`;
   // "Voltar ao padrão" fica acima dos modelos (pedido do usuário)
-  if (podeEscrever) h += `<div class="toolbar" style="justify-content:center"><button class="btn ghost danger" data-ed="padrao">Voltar ao padrão (tirar tudo o que foi acrescentado)</button></div>` + vModelosDoc(e) + `
-    <dialog class="ed-dialogo" id="ed-troca" aria-labelledby="ed-troca-tit"><form method="dialog" class="ed-troca-cab"><h2 id="ed-troca-tit">Trocar aluno</h2><button class="btn ghost sm" aria-label="Fechar">✕</button></form>
-      <div id="ed-troca-vagas" class="toolbar"></div><p class="hint" id="ed-troca-atual"></p>
-      <input type="search" id="ed-troca-busca" placeholder="Número ou nome do aluno" aria-label="Buscar aluno" autocomplete="off">
-      <p class="hint">Verde: pode · Amarelo: pode, fica como escolha manual · Vermelho: não pode.</p><ul class="ed-troca-lista" id="ed-troca-lista"></ul></dialog>`;
+  h += rodape();
   return h;
 }
 
