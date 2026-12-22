@@ -251,6 +251,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media (hover:hover){.ex-ed [data-g]:hover{outline:1px dashed #2b6cb0;outline-offset:1px}}
 .ex-ed .ex-on{outline:2px solid #2b6cb0!important;outline-offset:1px;background-color:rgba(43,108,176,.14)}
 .ed-barra.ex-barra{display:flex;gap:8px 14px;padding:8px 10px}.ex-barra .ed-grupo{flex-wrap:wrap}
+.ex-folha [data-stn][data-stn] b,.ex-folha [data-stn][data-stn] .hr{font-weight:inherit}.ex-folha [data-stt][data-stt] b,.ex-folha [data-stt][data-stt] .hr{font-size:inherit}
 .ex-escreva{color:#c0392b;opacity:.55;font-style:italic;font-weight:400}
 .ex-menu{max-height:70vh;overflow-y:auto}
 .ex-escrever{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:4px 6px 8px}
@@ -1597,7 +1598,7 @@ function estruturaEnxuta(e, GT){
   G.forEach(l=>{ if (!por[l.grupo]){ por[l.grupo] = []; grupos.push(l.grupo); } por[l.grupo].push(l); });
   const linha = k => G.find(l=>l.k===k), cel = (k, i) => { const l = linha(k); return l ? l.cel[i||0] : null; };
   const txt = c => c ? String(c.t||"").trim() : "", plano = t => String(t||"").replace(/\s*\n\s*/g, " ").trim();
-  const X = {titulo: plano(txt(cel("titulo"))), tituloG: R(cel("titulo")), info: [], disp: "", dispG: "", secoes: [], obs: [], obsG: [], attr: [], escalante: "", escalanteG: ""};
+  const X = {GT, est: (e.doc||{}).estilos||{}, titulo: plano(txt(cel("titulo"))), tituloG: R(cel("titulo")), info: [], disp: "", dispG: "", secoes: [], obs: [], obsG: [], attr: [], escalante: "", escalanteG: ""};
   // topo: "RÓTULO: valor" em cada linha (também quando a pessoa mudou o texto à mão)
   const rv = t => { const i = t.indexOf(":"); return i > 0 ? [t.slice(0,i).trim(), t.slice(i+1).trim()] : ["", t.trim()]; };
   const cd = cel("data");
@@ -1677,40 +1678,53 @@ function secaoLivreEnxuta(ls, R){
     cab: c.parte==="coluna", nota: c.parte==="nota" || (l.cel.length===1 && b.length>2 && c.esq), neg: c.negrito !== false})));
   return S0;
 }
+// cor e letra escolhidas à mão numa célula (menu "Cor e letra"): só o que a pessoa mudou, o resto fica no padrão da folha enxuta
+function exEst(X, g){
+  if (!g) return null; const [ri, ci] = String(g).split(",").map(Number), l = X.GT[ri], c = l && l.cel[ci], s = c && X.est[c.k]; if (!s) return null;
+  const o = {}; if ("fundo" in s) o.fundo = s.fundo || "FFFFFF"; if (s.cor) o.cor = s.cor; if (s.negrito!=null) o.neg = !!s.negrito; if (s.italico!=null) o.ita = !!s.italico;
+  if (s.alinhar) o.al = s.alinhar; if (s.ex && s.ex !== 1) o.esc = s.ex; return Object.keys(o).length ? o : null;
+}
+const exCss = o => [o.fundo && `background-color:#${o.fundo}`, o.cor && `color:#${o.cor}`, o.neg!=null && `font-weight:${o.neg?700:400}`, o.ita!=null && `font-style:${o.ita?"italic":"normal"}`,
+  o.al && `text-align:${o.al}`].filter(Boolean).join(";");
+function exPdfEst(o, rgb, fs){ if (!o) return {}; const r = {};
+  if (o.fundo) r.fillColor = rgb(o.fundo); if (o.cor) r.textColor = rgb(o.cor);
+  if (o.neg!=null || o.ita!=null) r.fontStyle = o.neg && o.ita ? "bolditalic" : o.neg ? "bold" : o.ita ? "italic" : "normal";
+  if (o.al) r.halign = o.al; return r; }
 /* ---- na tela ---- */
 // op.editar: cada parte tocável leva data-g (posição da célula); op.mini: miniatura (sem id)
 function htmlEnxuta(e, GT, op){
   op = op || {};
   const X = estruturaEnxuta(e, GT), T = t => htmlNeg(t, false), hora = h => h ? `<small class="ex-hr">${esc(semNeg(h))}</small>` : "";
-  const A = (g, ln) => op.editar && g ? ` data-g="${g}"${ln!=null ? ` data-ln="${ln}"` : ""}` : "";
-  const faixa = (s, n) => `<tr><th class="ex-t" colspan="${n}"${A(s.tituloG)} style="background:#${s.fundo||"E7E6E6"};color:#${s.corTit||"000000"}">${esc(semNeg(s.titulo))}${hora(s.hora)}</th></tr>`;
+  const P = (g, ln) => op.editar && g ? ` data-g="${g}"${ln!=null ? ` data-ln="${ln}"` : ""}` : "";
+  const A = (g, ln) => { const o = exEst(X, g); return P(g, ln) + (op.editar && g ? " data-f" : "") + (o ? ` style="${exCss(o)}"${o.neg!=null ? " data-stn" : ""}${o.esc ? ` data-stt data-esc="${o.esc}"` : ""}` : ""); };
+  const faixa = (s, n) => `<tr><th class="ex-t" colspan="${n}"${P(s.tituloG)} style="background:#${s.fundo||"E7E6E6"};color:#${s.corTit||"000000"}">${esc(semNeg(s.titulo))}${hora(s.hora)}</th></tr>`;
   let h = `<div class="ex-folha${op.editar ? " ex-ed" : ""}"${op.mini ? "" : ' id="ex-folha"'}><div class="ex-mold"><div class="ex-in">
     <div class="ex-cab">${S.bras.esq ? `<img src="${S.bras.esq}" alt="Brasão do Estado do Pará">` : "<span></span>"}
       <div>${S.cfg.cabecalho.split("\n").filter(Boolean).map((l,i,a)=>i===a.length-1 ? `<b>${htmlNeg(l,true)}</b>` : htmlNeg(l)+"<br>").join("")}</div>
       ${S.bras.dir ? `<img src="${S.bras.dir}" alt="Brasão da PMPA">` : "<span></span>"}</div>
-    <h1 class="ex-h1"${A(X.tituloG)}>${esc(semNeg(X.titulo))}</h1><div class="ex-info">`;
+    <h1 class="ex-h1"${P(X.tituloG)}>${esc(semNeg(X.titulo))}</h1><div class="ex-info">`;
   X.info.forEach(q=>{
     const cls = q.largo ? ' class="l"' : "", b = q.data ? "dt" : q.hora!=null ? "m" : q.largo ? "m" : "";
     if (q.hora!=null){   // turma: o texto da turma e o horário são duas células diferentes
-      h += `<div${cls}><span class="r">${esc(q.r)}</span><b class="${b}"><span${A(q.gt)}>${T(q.v)}</span>${q.v && (q.hora || q.depois) ? " · " : ""}<span${A(q.gh)}>${q.hora ? `<i class="hr">${esc(q.hora)}</i>` : ""}${q.depois ? (q.hora ? " " : "")+esc(q.depois) : ""}${!q.hora && !q.depois && op.editar ? "—" : ""}</span></b></div>`;
+      h += `<div${cls}><span class="r">${esc(q.r)}</span><b class="${b}"><span${A(q.gt)}>${T(q.v)}</span>${q.v && (q.hora || q.depois) ? " · " : ""}<span${P(q.gh)}>${q.hora ? `<i class="hr">${esc(q.hora)}</i>` : ""}${q.depois ? (q.hora ? " " : "")+esc(q.depois) : ""}${!q.hora && !q.depois && op.editar ? "—" : ""}</span></b></div>`;
     } else h += `<div${cls}${A(q.g, q.ln)}><span class="r">${esc(q.r)}</span><b class="${b}">${T(q.v)}</b></div>`;
   });
-  h += `</div>${X.disp ? `<div class="ex-disp"${A(X.dispG)}>${esc(X.disp)}</div>` : ""}`;
+  h += `</div>${X.disp ? `<div class="ex-disp"${P(X.dispG)}>${esc(X.disp)}</div>` : ""}`;
   X.secoes.forEach(s=>{ const G = s.grupo ? ` data-grupo="${esc(s.grupo)}"` : "";
     if (s.tipo==="baliz"){ h += `<table class="ex-tb"${G}>${faixa(s,2)}`; for (let i=0;i<s.nomes.length;i+=2) h += `<tr><td${A(s.nomesG[i])}>${T(s.nomes[i])}</td><td${A(s.nomesG[i+1])}>${T(s.nomes[i+1]||"")}</td></tr>`; h += `</table>`; }
-    else if (s.tipo==="adia"){ const cl = ["f","p","",""]; h += `<table class="ex-tb"${G}>${faixa(s,4)}<tr>${s.cab.map((c,j)=>`<th${A(s.cabG[j])}>${esc(semNeg(c))}</th>`).join("")}</tr>`
+    else if (s.tipo==="adia"){ const cl = ["f","p","",""]; h += `<table class="ex-tb"${G}>${faixa(s,4)}<tr>${s.cab.map((c,j)=>`<th${P(s.cabG[j])}>${esc(semNeg(c))}</th>`).join("")}</tr>`
       + s.linhas.map((r,i)=>`<tr>${r.map((t,j)=>`<td${cl[j] ? ` class="${cl[j]}"` : ""}${A(s.linhasG[i][j])}>${j===2 ? `<b>${T(t)}</b>` : T(t)}</td>`).join("")}</tr>`).join("") + `</table>`; }
     else if (s.tipo==="missao"){ h += `<table class="ex-tb"${G}>${faixa(s,3)}<tr><th style="width:36%">MISSÃO</th><th colspan="2">ALUNOS ESCALADOS</th></tr>`
       + s.linhas.map((r,i)=>`<tr><td class="f"${A(s.linhasG[i][0])}>${T(r[0])}</td><td${A(s.linhasG[i][1])}>${T(r[1]||"")}</td><td${A(s.linhasG[i][2])}>${T(r[2]||"")}</td></tr>`).join("") + `</table>`; }
-    else if (s.tipo==="manut"){ h += `<table class="ex-tb"${G}>${faixa(s, Math.max(1,s.itens.length))}<tr>${s.itens.map(([l,p],i)=>`<td><span class="ex-rot"${A(s.itensG[i][0])}>${esc(semNeg(l))}</span><br><b${A(s.itensG[i][1])}>${T(p)}</b></td>`).join("")}</tr></table>`; }
+    else if (s.tipo==="manut"){ h += `<table class="ex-tb"${G}>${faixa(s, Math.max(1,s.itens.length))}<tr>${s.itens.map(([l,p],i)=>`<td><span class="ex-rot"${P(s.itensG[i][0])}>${esc(semNeg(l))}</span><br><b${A(s.itensG[i][1])}>${T(p)}</b></td>`).join("")}</tr></table>`; }
     else { const n = s.larg.length || 1;
       h += `<table class="ex-tb"${G}><colgroup>${s.larg.map(w=>`<col style="width:${w.toFixed(2)}%">`).join("")}</colgroup>${s.titulo || (op.editar && s.tituloG) ? faixa(s,n) : ""}`
         + s.linhas.map(r=>`<tr>${r.map(c=>{ const tx = c.pend && op.editar ? '<span class="ex-escreva">escreva aqui</span>' : T(c.t).replace(/\n/g,"<br>");
-          return c.cab ? `<th colspan="${c.cs}" rowspan="${c.rs}"${A(c.g)}>${esc(semNeg(c.t))}</th>`
+          return c.cab ? `<th colspan="${c.cs}" rowspan="${c.rs}"${P(c.g)}>${esc(semNeg(c.t))}</th>`
           : `<td colspan="${c.cs}" rowspan="${c.rs}"${c.nota ? ' class="x"' : ""}${A(c.g)}>${c.neg && !c.nota && !c.pend ? "<b>"+tx+"</b>" : tx}</td>`; }).join("")}</tr>`).join("") + `</table>`; }
   });
-  if (X.obs.length) h += `<div class="ex-obs">${X.obs.map((o,i)=>{ const m = /^(OBS[^:]*:)(.*)$/i.exec(o); return `<span${A(X.obsG[i])}>${m ? `<b>${esc(m[1])}</b>${esc(semNeg(m[2]))}` : esc(semNeg(o))}</span>`; }).join("<br>")}</div>`;
-  if (X.attr.length) h += `<div class="ex-attr">${X.attr.map(a=>`<p><b${A(a.g)}>${esc(semNeg(a.t))}</b>${a.ls.map((l,i)=>`<span${A(a.lsG[i])}>${esc(semNeg(l))}</span>`).join("<br>")}</p>`).join("")}</div>`;
+  if (X.obs.length) h += `<div class="ex-obs">${X.obs.map((o,i)=>{ const m = /^(OBS[^:]*:)(.*)$/i.exec(o); return `<span${P(X.obsG[i])}>${m ? `<b>${esc(m[1])}</b>${esc(semNeg(m[2]))}` : esc(semNeg(o))}</span>`; }).join("<br>")}</div>`;
+  if (X.attr.length) h += `<div class="ex-attr">${X.attr.map(a=>`<p><b${P(a.g)}>${esc(semNeg(a.t))}</b>${a.ls.map((l,i)=>`<span${P(a.lsG[i])}>${esc(semNeg(l))}</span>`).join("<br>")}</p>`).join("")}</div>`;
   h += `<div class="ex-esc"><span class="r">ESCALANTE</span><b${A(X.escalanteG)}>${T(X.escalante)}</b></div></div>
     <div class="ex-ass">${htmlNeg(S.cfg.assinante||"________________________________")}<br>${htmlNeg(S.cfg.cargo||"")}</div></div></div>`;
   return h;
@@ -1724,6 +1738,12 @@ function exTd(g){
   return {dataset:{g: ri+","+ci}, closest: s => s==="tr" ? tr : null, classList:{add(){}, remove(){}, toggle(){}, contains(){ return false; }}, style:{}, focus(){}, textContent:"", innerHTML:""};
 }
 let exAlvo = null;
+// a tela foi refeita (salvou, ou chegou mudança de outra pessoa): o menu aberto volta aberto na mesma parte
+function exDepoisRender(){
+  const a = exAlvo, m = document.getElementById("ex-menu"); if (m) m.remove(); if (!a) return;
+  const el = ui.view==="documento" && folhaEnxuta() && document.querySelector(`#ex-folha [data-g="${a.g}"]${a.ln!=null ? `[data-ln="${a.ln}"]` : ""}`);
+  if (el) exAbrir(el, a.sub, true); else exAlvo = null;
+}
 function exFechar(){ const m = document.getElementById("ex-menu"); if (m) m.remove(); document.querySelectorAll(".ex-folha .ex-on").forEach(x=>x.classList.remove("ex-on")); exAlvo = null; }
 // texto que aparece na caixinha para escrever
 function exValor(c, ln){
@@ -1732,11 +1752,15 @@ function exValor(c, ln){
   if (ln!=null && c.tipo==="oficial"){ const s = t.split("\n")[+ln]||""; return s.slice(s.indexOf(":")+1).trim().replace(/^_+$/,""); }
   return t;
 }
-function exItens(c, l){
+function exItens(c, l, sub, f){
+  if (sub==="formatar") return [["—", "Cor do fundo"], ["#fundo"], ["—", "Cor da letra"], ["#letra"], ["—", "Letra"],
+    ["fmt:negrito", c.negrito ? "Tirar negrito" : "Negrito"], ["fmt:italico", c.italico ? "Tirar itálico" : "Itálico"], ["fmt:menor", "Letra menor (A−)"], ["fmt:maior", "Letra maior (A+)"],
+    ["fmt:alinhar:left", "Texto à esquerda"], ["fmt:alinhar:center", "Texto no centro"], ["fmt:alinhar:right", "Texto à direita"], ["fmt:limpar", "Limpar formatação"], ["sub-voltar", "← Voltar"]];
   const it = [], g = l.grupo, ordem = (ui.edGrade && ui.edGrade.ordemGrupos) || [], k = ordem.indexOf(g), x = c.tipo==="extra";
   const nLarg = x && c.bloco!=null && edBloco(c.bloco) ? estruturaEd(edBloco(c.bloco)).n : 0, T = t => it.push(["—", t]);
   edDoDia();
   if (c.tipo==="aluno") it.push(["trocar", "Trocar aluno"]);
+  if (f) it.push(["sub:formatar", "Cor e letra"]);
   if (x && c.parte==="celula"){
     if (c.j + (c.hs||1) < nLarg && !(c.rs>1)) it.push(["juntar-direita", "Juntar com a da direita"]);
     if (c.hs>1) it.push(["separar-direita", "Separar (lado)"]);
@@ -1764,27 +1788,32 @@ function exItens(c, l){
   if (ed.hist.length || (ed.refazer||[]).length){ T("Mudanças"); if (ed.hist.length) it.push(["desfazer", "Desfazer"]); if ((ed.refazer||[]).length) it.push(["refazer", "Refazer"]); }
   return it;
 }
-function exAbrir(el){
+function exAbrir(el, sub, deNovo){
+  const y0 = deNovo && exAlvo && exAlvo.top != null ? exAlvo.top : null;
   exFechar(); ed.sel = [];
   const td = exTd(el.dataset.g); if (!td) return;
   const c = edCel(td), [ri] = el.dataset.g.split(",").map(Number), l = ui.edGrade[ri], ln = el.dataset.ln;
-  exAlvo = {g: el.dataset.g, ln: ln==null ? null : ln};
+  const cs = getComputedStyle(el);
+  exAlvo = {g: el.dataset.g, ln: ln==null ? null : ln, f: el.hasAttribute("data-f"), sub: sub||null, neg: +cs.fontWeight >= 600 || !!el.querySelector("b"), ita: cs.fontStyle==="italic"};
   el.classList.add("ex-on");
-  const escreve = edEditavel(c), val = escreve ? exValor(c, ln) : "";
+  const escreve = !sub && edEditavel(c), val = escreve ? exValor(c, ln) : "";
   const nome = c.tipo==="aluno" ? "Aluno" : c.tipo==="oficial" ? (ln!=null ? (String(c.t).split("\n")[+ln]||"").split(":")[0].trim() : "Oficial") : "Texto";
   const m = document.createElement("div"); m.id = "ex-menu"; m.className = "ed-menu ex-menu"; m.setAttribute("role", "menu");
   m.innerHTML = `<button type="button" class="ed-menu-x" data-ex="fechar" aria-label="Fechar o menu" title="Fechar">✕</button>
     <div class="ed-menu-tit" style="border-top:0;margin-top:0">${esc(nome)}</div>
     ${escreve ? `<div class="ex-escrever"><textarea id="ex-texto" rows="${Math.min(6, Math.max(2, val.split("\n").length + 1))}" aria-label="Escreva o texto">${esc(val)}</textarea>
       <button type="button" class="btn sm" data-ex="salvar">✓ Salvar texto</button></div>` : ""}` +
-    exItens(c, l).map(([a, t, perigo])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
+    exItens(Object.assign({}, c, {negrito: exAlvo.neg, italico: exAlvo.ita}), l, sub, exAlvo.f).map(([a, t, perigo])=> a==="—" ? `<div class="ed-menu-tit">${esc(t)}</div>`
       : a==="#fundo" ? `<div class="ed-menu-cores">${CORES_ED.map(k=>`<button type="button" role="menuitem" data-ex="fundo:${k[2]}" title="${esc(k[1])}" aria-label="Fundo: ${esc(k[1])}" class="ed-menu-cor" style="background:#${k[2]}"></button>`).join("")}</div>`
+      : a==="#letra" ? `<div class="ed-menu-cores">${CORES_TXT_ED.map(k=>`<button type="button" role="menuitem" data-ex="letra:${k[2]}" title="${esc(k[1])}" aria-label="Letra: ${esc(k[1])}" class="ed-menu-cor" style="color:#${k[2]}">A</button>`).join("")}</div>`
       : `<button type="button" role="menuitem" data-ex="${a}"${perigo ? ' class="perigo"' : ""}${DICA_ED[a] ? ` title="${esc(DICA_ED[a][1])}"` : ""}>${DICA_ED[a] ? `<span class="ed-mi"><span class="ed-mi-ic" aria-hidden="true">${DICA_ED[a][0]}</span><span class="ed-mi-tx">${esc(t)}</span></span>` : esc(t)}</button>`).join("");
   document.body.appendChild(m);
   // computador com espaço: ao lado da folha, na altura da parte tocada; celular: logo abaixo da parte tocada
   const r = el.getBoundingClientRect(), f = $("#ex-folha").getBoundingClientRect(), tela = document.documentElement.clientWidth, mw = 260;
   if (tela - f.right >= mw + 12){ m.classList.add("ed-menu-lado"); m.style.width = mw + "px"; m.style.left = (f.right + 6 + scrollX) + "px"; m.style.top = (Math.max(r.top, 8) + scrollY) + "px"; }
   else { m.classList.add("ed-menu-baixo"); const larg = Math.min(tela - 12, 480); m.style.width = larg + "px"; m.style.left = ((tela - larg)/2 + scrollX) + "px"; m.style.top = (r.bottom + 6 + scrollY) + "px"; }
+  if (y0 != null){ m.style.top = (y0 + scrollY) + "px"; exAlvo.top = y0; return; }   // reaberto: fica onde estava
+  exAlvo.top = m.getBoundingClientRect().top;
   const mr = m.getBoundingClientRect(); if (mr.bottom > innerHeight) scrollBy({top: Math.min(mr.bottom - innerHeight + 10, mr.top - 60), behavior: "smooth"});
   const ta = $("#ex-texto");
   if (ta){ ta.addEventListener("keydown", ev=>{ ev.stopPropagation(); if (ev.key==="Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); exAcao(m.querySelector('[data-ex="salvar"]')); } if (ev.key==="Escape") exFechar(); });
@@ -1804,8 +1833,18 @@ function exAcao(b){
     ed.sel = [td]; edSnapshot(); edAplicarTexto(c, t); ed.sel = [];
     ui.edAviso = "Texto mudado."; return edSalvar(true);
   }
+  // submenu "Cor e letra": abre no mesmo lugar; depois de cada mudança o menu volta aberto para continuar
+  const el0 = document.querySelector(`#ex-folha [data-g="${alvo.g}"]${alvo.ln!=null ? `[data-ln="${alvo.ln}"]` : ""}`);
+  if (a==="sub:formatar" || a==="sub-voltar"){ if (el0) exAbrir(el0, a==="sub:formatar" ? "formatar" : null); return; }
   exFechar(); ed.sel = [td]; ed.sub = null;
   if (a==="trocar") return edAbrirTroca(c);
+  if (alvo.f && (a.startsWith("letra:") || a.startsWith("fmt:") || (a.startsWith("fundo:") && !(c.tipo==="extra" && c.parte==="titulo")))){
+    const [, f, v] = a.split(":");
+    if (f==="maior" || f==="menor"){ edSnapshot(); const d = docDe(S.escalas[ui.data]); d.estilos = d.estilos || {}; const st = d.estilos[c.k] = d.estilos[c.k] || {};
+      st.ex = Math.round(Math.min(2.5, Math.max(0.5, (st.ex||1) + (f==="maior" ? 0.15 : -0.15)))*100)/100; if (st.ex===1) delete st.ex; }
+    else if (f==="negrito" || f==="italico"){ c.negrito = alvo.neg; c.italico = alvo.ita; edFormatar(f, v); }   // vira o contrário do que aparece na folha
+    else if (a.startsWith("fmt:")) edFormatar(f, v); else edPintar(a.slice(0,5), a.slice(6));
+    if (!/limpar/.test(a)) ui.edAviso = "Cor e letra mudadas."; exAlvo = Object.assign(alvo, {sub: "formatar"}); return edSalvar(true); }   // o menu volta aberto para continuar
   if (a.startsWith("fundo:")){ edPintar("fundo", a.slice(6)); ui.edAviso = "Cor mudada."; return edSalvar(true); }
   if (acoesEd[a]) return acoesEd[a]();
 }
@@ -1834,6 +1873,8 @@ function exAjustar(){
   f.style.zoom = ""; f.style.transformOrigin = "top left"; f.style.transform = k!==1 ? `scale(${k})` : "";
   t.style.width = Math.ceil(794*k) + "px"; t.style.height = Math.ceil(f.offsetHeight*k) + "px";
   z.classList.toggle("ex-ampliado", (ui.exZoom||1) > 1.01);
+  f.querySelectorAll("[data-esc]:not([data-esc-ok])").forEach(el=>{ el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * +el.dataset.esc).toFixed(2) + "px"; el.setAttribute("data-esc-ok", ""); });
+  if (novo || f.querySelector("[data-esc]")) t.style.height = Math.ceil(f.offsetHeight*k) + "px";
   if (novo && ui.exSL && (ui.exZoom||1) > 1.01) z.scrollLeft = ui.exSL;   // depois de salvar, continua no mesmo pedaço
 }
 let exPinca = null;
@@ -1890,8 +1931,10 @@ function montarPDFEnxuta(e, escala){
   // quadros do topo: rótulo pequeno em cima, valor grande embaixo
   const rot = fs(5.3)*PT*1.3, linhasInfo = [];
   for (let i=0;i<X.info.length;){ const q = X.info[i]; if (q.largo || !X.info[i+1] || X.info[i+1].largo){ linhasInfo.push([q]); i++; } else { linhasInfo.push([q, X.info[i+1]]); i += 2; } }
+  // cor e letra escolhidas à mão, por cima do estilo normal da parte (tamanho = normal × fator)
+  const ES = (base, g) => { const o = exEst(X, g), r = Object.assign({}, base, exPdfEst(o, rgb, fs)); if (o && o.esc) r.fontSize = (base.fontSize || fs(6.8)) * o.esc; return r; };
   const cInfo = q => ({content: q.hora!=null ? " " : semNeg(q.v), q,
-    styles:{halign:"left", fontStyle:"bold", fontSize: fs(q.data ? 10 : q.largo || q.hora!=null ? 6.9 : 8.3), fillColor:CIN, cellPadding:{top:rot+0.9*k, bottom:0.9*k, left:2, right:2}}});
+    styles:Object.assign({halign:"left", fontStyle:"bold", fontSize: fs(q.data ? 10 : q.largo || q.hora!=null ? 6.9 : 8.3), fillColor:CIN, cellPadding:{top:rot+0.9*k, bottom:0.9*k, left:2, right:2}}, q.hora!=null ? {} : ES({fontSize: fs(q.data ? 10 : q.largo ? 6.9 : 8.3)}, q.g))});
   tab({body: linhasInfo.map(r=>r.length===1 ? [Object.assign(cInfo(r[0]), {colSpan:2})] : r.map(cInfo)), styles:{lineColor:[205,205,205]},
     columnStyles:{0:{cellWidth:W/2}, 1:{cellWidth:W/2}},
     willDrawCell: d => { if (d.cell.raw && d.cell.raw.q && d.cell.raw.q.hora!=null) d.cell.text = []; },
@@ -1912,20 +1955,20 @@ function montarPDFEnxuta(e, escala){
   const neg = (t, o) => ({content:semNeg(t), styles:Object.assign({fontStyle:"bold"}, o||{})});
   const fcol = {fillColor:CIN, fontStyle:"bold", fontSize:fs(5.8)};
   X.secoes.forEach(s=>{ y += 1.4*k;
-    if (s.tipo==="baliz"){ const b = [faixaC(s,2)]; for (let i=0;i<s.nomes.length;i+=2) b.push([semNeg(s.nomes[i]), semNeg(s.nomes[i+1]||"")]);
+    if (s.tipo==="baliz"){ const b = [faixaC(s,2)]; for (let i=0;i<s.nomes.length;i+=2) b.push([{content:semNeg(s.nomes[i]), styles:ES({}, s.nomesG[i])}, {content:semNeg(s.nomes[i+1]||""), styles:ES({}, s.nomesG[i+1])}]);
       tab({body:b, didDrawCell:desenhaHora}); }
-    else if (s.tipo==="adia") tab({body:[faixaC(s,4), s.cab.map(c=>th(c)), ...s.linhas.map(r=>[{content:semNeg(r[0]), styles:fcol}, {content:semNeg(r[1]), styles:{fontSize:fs(5.9)}}, neg(r[2]), semNeg(r[3])])],
+    else if (s.tipo==="adia") tab({body:[faixaC(s,4), s.cab.map(c=>th(c)), ...s.linhas.map((r,i)=>{ const G = s.linhasG[i]; return [{content:semNeg(r[0]), styles:ES(fcol, G[0])}, {content:semNeg(r[1]), styles:ES({fontSize:fs(5.9)}, G[1])}, neg(r[2], ES({}, G[2])), {content:semNeg(r[3]||""), styles:ES({}, G[3])}]; })],
       columnStyles:{0:{cellWidth:W*0.235}, 1:{cellWidth:W*0.15}}, didDrawCell:desenhaHora});
-    else if (s.tipo==="missao") tab({body:[faixaC(s,3), [th("MISSÃO"), th("ALUNOS ESCALADOS", {colSpan:2})], ...s.linhas.map(r=>[{content:semNeg(r[0]), styles:fcol}, semNeg(r[1]||""), semNeg(r[2]||"")])],
+    else if (s.tipo==="missao") tab({body:[faixaC(s,3), [th("MISSÃO"), th("ALUNOS ESCALADOS", {colSpan:2})], ...s.linhas.map((r,i)=>{ const G = s.linhasG[i]; return [{content:semNeg(r[0]), styles:ES(fcol, G[0])}, {content:semNeg(r[1]||""), styles:ES({}, G[1])}, {content:semNeg(r[2]||""), styles:ES({}, G[2])}]; })],
       columnStyles:{0:{cellWidth:W*0.36}}, didDrawCell:desenhaHora});
     else if (s.tipo==="manut"){ const n = Math.max(1, s.itens.length);
-      tab({body:[faixaC(s,n), s.itens.map(([l,p])=>({content:semNeg(p), rot:l, styles:{fontStyle:"bold", fontSize:fs(6.9), cellPadding:{top:fs(5)*PT*1.3+0.5*k, bottom:0.5*k, left:1, right:1}}}))],
+      tab({body:[faixaC(s,n), s.itens.map(([l,p],i)=>({content:semNeg(p), rot:l, styles:ES({fontStyle:"bold", fontSize:fs(6.9), cellPadding:{top:fs(5)*PT*1.3+0.5*k, bottom:0.5*k, left:1, right:1}}, s.itensG[i][1])}))],
         didDrawCell: d => { desenhaHora(d); const l = d.cell.raw && d.cell.raw.rot; if (!l) return; doc.setFont("helvetica","normal"); doc.setFontSize(fs(5)); doc.setTextColor(85);
           doc.text(semNeg(l), d.cell.x + d.cell.width/2, d.cell.y + 0.5*k, {align:"center", baseline:"top"}); doc.setTextColor(0); }}); }
     else { const n = s.larg.length || 1, b = [];
       if (s.titulo) b.push(faixaC(s, n));
       s.linhas.forEach(r=>b.push(r.map(c=>c.cab ? th(c.t, {colSpan:c.cs, rowSpan:c.rs})
-        : {content:semNeg(c.t), colSpan:c.cs, rowSpan:c.rs, styles: c.nota ? {halign:"left", fontSize:fs(5.3)} : c.neg ? {fontStyle:"bold"} : {}})));
+        : {content:semNeg(c.t), colSpan:c.cs, rowSpan:c.rs, styles: ES(c.nota ? {halign:"left", fontSize:fs(5.3)} : c.neg ? {fontStyle:"bold"} : {}, c.g)})));
       tab({body:b, columnStyles:Object.fromEntries(s.larg.map((w,i)=>[i, {cellWidth:w/100*W}])), didDrawCell:desenhaHora}); }
   });
   // OBS (amarelo, com a barra na esquerda)
@@ -1953,7 +1996,7 @@ function montarPDFEnxuta(e, escala){
   y += 1.2*k;
   doc.setFont("helvetica","bold"); doc.setFontSize(fs(7.2)); const ve = semNeg(X.escalante), we = Math.max(W*0.4, doc.getTextWidth(ve) + 28);
   tab({tableWidth: Math.min(we, W), body:[[{content:"ESCALANTE", styles:{fillColor:CIN, fontStyle:"bold", fontSize:fs(5.5), textColor:[68,68,68], cellWidth:20}},
-    {content:ve, styles:{halign:"left", fontStyle:"bold", fontSize:fs(7.2)}}]], styles:{lineColor:[150,150,150]}});
+    {content:ve, styles:ES({halign:"left", fontStyle:"bold", fontSize:fs(7.2)}, X.escalanteG)}]], styles:{lineColor:[150,150,150]}});
   // assinatura embaixo, dentro da moldura (o espaço do meio fica para a assinatura eletrônica)
   const yAss = MY + FH - 8.5;
   doc.setFont("helvetica","normal"); doc.setFontSize(fs(7.1)); doc.setTextColor(0);
@@ -3914,8 +3957,8 @@ function render(){
   if (ui.flash){ html += `<div class="flash ${ui.flash.cls}" role="status">${esc(ui.flash.text)}</div>`; ui.flash = null; }
   main.innerHTML = html + v();
   negIniciar();
-  exFechar();
   exAjustar();
+  exDepoisRender();
   document.querySelectorAll(".ed-med,.ed-guia").forEach(x=>x.remove());
   navContar();
   avisosAtualizar();
